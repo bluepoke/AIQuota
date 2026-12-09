@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Konto Arbeit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#A9BCFF;text-decoration:none}a:hover{color:#C9D5FF}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1120px; box-sizing: border-box; background: #0E1014; color: #F2F3F5; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="display: flex; align-items: center; gap: 8px; padding: 16px 12px 8px">
+    <a href="Main.dc.html" aria-label="Zurück" style="width: 44px; height: 44px; border-radius: 22px; color: #F2F3F5; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </a>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 20px; font-weight: 600">Arbeit</h1>
+      <span style="font-size: 12px; color: #A3A9B5">Stand 09:31 · nächste Abfrage in 4 Min.</span>
+    </div>
+    <button aria-label="Aktualisieren" style="width: 44px; height: 44px; border: none; border-radius: 22px; background: #1F232B; color: #F2F3F5; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </header>
+
+  <main style="display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 28px">
+
+    <!-- Ringe -->
+    <section style="background: #171A20; border: 1px solid #232833; border-radius: 28px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="position: relative; width: 140px; height: 140px">
+            <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Sitzung 30 Prozent, Prognose 52 Prozent" style="transform: rotate(-90deg)">
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#2A2F39" stroke-width="12"/>
+              <defs><pattern id="hatchS" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="#5BD08A"/></pattern></defs>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="url(#hatchS)" stroke-width="12" stroke-dasharray="81 365" stroke-dashoffset="-109"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#5BD08A" stroke-width="12" stroke-linecap="round" stroke-dasharray="109 365"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#171A20" stroke-width="14" stroke-dasharray="2.5 70.38" stroke-dashoffset="1.25"/>
+            </svg>
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+              <span class="num" style="font-size: 34px; font-weight: 600; line-height: 1">30<span style="font-size: 18px; color: #A3A9B5">%</span></span>
+              <span class="num" style="font-size: 13px; color: #C9CED8">4:18:29</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 2px">
+            <span style="font-size: 14px; font-weight: 600">Sitzung · 5 h</span>
+            <span style="font-size: 12px; color: #A3A9B5">Reset heute 13:50</span>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="position: relative; width: 140px; height: 140px">
+            <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Woche 31 Prozent, Prognose 64 Prozent, Pace 72 Prozent" style="transform: rotate(-90deg)">
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#2A2F39" stroke-width="12"/>
+              <defs><pattern id="hatchW" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="#5BD08A"/></pattern></defs>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="url(#hatchW)" stroke-width="12" stroke-dasharray="121 365" stroke-dashoffset="-113"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#5BD08A" stroke-width="12" stroke-linecap="round" stroke-dasharray="113 365"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#171A20" stroke-width="14" stroke-dasharray="2.5 49.56" stroke-dashoffset="1.25"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#F2F3F5" stroke-width="16" stroke-dasharray="2.5 365" stroke-dashoffset="-261"/>
+            </svg>
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+              <span class="num" style="font-size: 34px; font-weight: 600; line-height: 1">31<span style="font-size: 18px; color: #A3A9B5">%</span></span>
+              <span class="num" style="font-size: 13px; color: #C9CED8">1d 23h</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 2px">
+            <span style="font-size: 14px; font-weight: 600">Woche</span>
+            <span style="font-size: 12px; color: #A3A9B5">Reset Fr 09:00</span>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
+        <span style="font-size: 12px; color: #C9CED8; background: #1F232B; border-radius: 10px; padding: 7px 10px">Pace Sitzung 14 %</span>
+        <span style="font-size: 12px; color: #C9CED8; background: #1F232B; border-radius: 10px; padding: 7px 10px">Pace Woche 72 %</span>
+        <span style="font-size: 12px; color: #BDEFD0; background: #1B2E24; border-radius: 10px; padding: 7px 10px; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 16px; height: 8px; border-radius: 2px; background: repeating-linear-gradient(-45deg, #5BD08A 0 2px, transparent 2px 5px)"></span>Prognose: Sitzung 52 % · Woche 64 %</span>
+      </div>
+    </section>
+
+    <!-- Weitere Limits -->
+    <section style="background: #171A20; border: 1px solid #232833; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Weitere Limits</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Woche · Opus</span><span class="num">8 %</span></div>
+        <div style="position: relative; height: 6px; border-radius: 3px; background: #2E3440"><div style="width: 8%; height: 6px; border-radius: 3px; background: #5BD08A"></div><div style="position: absolute; left: 8%; top: 0; width: 10%; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, #5BD08A 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), #171A20 calc(14.2857% - 2px) 14.2857%)"></div></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Extra-Nutzung</span><span class="num">12 %</span></div>
+        <div style="height: 6px; border-radius: 3px; background: #2E3440"><div style="width: 12%; height: 6px; border-radius: 3px; background: #A9BCFF"></div></div>
+      </div>
+    </section>
+
+    <!-- Limit-Reset -->
+    <a href="https://claude.ai/settings/usage" style="background: #1C2236; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; color: #DCE3FF">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A9BCFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 14px; font-weight: 600">1 Komplett-Reset verfügbar</span>
+        <span style="font-size: 12px; color: #AEB9DA">Einlösbar bis Do 23:00 · in 1d 13h</span>
+      </span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <!-- 7 Tage -->
+    <section style="background: #171A20; border: 1px solid #232833; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Letzte 7 Tage</h2>
+        <span style="font-size: 12px; color: #A3A9B5">Woche kumuliert</span>
+      </div>
+      <div style="position: relative; height: 150px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid #2E3440">
+        <svg width="100%" height="150" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0">
+          <line x1="0" y1="100" x2="100" y2="0" stroke="#8A909C" stroke-width="1.2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+          <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 150px">
+            <div style="width: 100%; height: {{d.h}}; position: relative; border-radius: 8px 8px 3px 3px; background: {{d.hatch}}"><div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{d.inner}}; border-radius: {{d.innerRadius}}; background: {{d.color}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+          <span style="flex: 1; text-align: center; font-size: 11px; color: {{d.labelColor}}">{{d.label}}</span>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 16px; font-size: 12px; color: #A3A9B5">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5BD08A"></span>Nutzung</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(-45deg, #5BD08A 0 2px, transparent 2px 4px)"></span>Prognose</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; border-top: 2px dashed #8A909C"></span>Gleichmäßiges Tempo</span>
+      </div>
+    </section>
+
+    <!-- Heatmap -->
+    <a href="Heatmap.dc.html" style="background: #171A20; border: 1px solid #232833; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; color: #F2F3F5">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 14px; font-weight: 600">Jahres-Heatmap</span>
+        <span style="font-size: 13px; color: #A9BCFF; display: flex; align-items: center; gap: 4px">Öffnen
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </span>
+      </div>
+      <div style="display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 9px); grid-auto-columns: 9px; gap: 3px">
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="182">
+          <span style="border-radius: 2px; background: {{c.color}}"></span>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 4px; font-size: 11px; color: #A3A9B5">
+        <span style="margin-right: 4px">Weniger</span>
+        <span style="width: 9px; height: 9px; border-radius: 2px; background: #22262E"></span>
+        <span style="width: 9px; height: 9px; border-radius: 2px; background: #1F4A33"></span>
+        <span style="width: 9px; height: 9px; border-radius: 2px; background: #2E7A50"></span>
+        <span style="width: 9px; height: 9px; border-radius: 2px; background: #45A86F"></span>
+        <span style="width: 9px; height: 9px; border-radius: 2px; background: #7BE0A3"></span>
+        <span style="margin-left: 4px">Mehr</span>
+      </div>
+    </a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Kumulierte Wochennutzung; der letzte Tag ist die Prognose (schraffiert), heute = 31 %.
+    const vals = [6, 9, 15, 22, 28, 31, 64];
+    const names = ['Sa', 'So', 'Mo', 'Di', 'Mi', 'Heute', 'Fr'];
+    const hatch = 'repeating-linear-gradient(-45deg, #5BD08A 0 2px, transparent 2px 5px)';
+    const days = vals.map((v, i) => {
+      const fc = i === 6;
+      return {
+        label: names[i],
+        h: v + '%',
+        hatch: fc ? hatch : 'transparent',
+        inner: fc ? (31 / 64 * 100).toFixed(1) + '%' : '100%',
+        innerRadius: fc ? '3px' : '8px 8px 3px 3px',
+        color: i >= 5 ? '#5BD08A' : '#3E8F60',
+        labelColor: i === 5 ? '#F2F3F5' : '#A3A9B5'
+      };
+    });
+    const shades = ['#22262E', '#1F4A33', '#2E7A50', '#45A86F', '#7BE0A3'];
+    const cells = [];
+    for (let i = 0; i < 182; i++) {
+      const wd = i % 7;
+      const r = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      let lvl = wd >= 5 ? (r > 0.8 ? 1 : 0) : Math.floor(r * 4.6);
+      if (i > 120) lvl = Math.min(4, lvl + 1);
+      cells.push({ color: shades[lvl] });
+    }
+    return { days, cells };
+  }
+}
+</script>
+</body>
+</html>

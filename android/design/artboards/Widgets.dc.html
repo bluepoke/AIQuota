@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Widgets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width: 960px; height: 700px; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 32px 40px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+  <div style="background: {{t.wall}}; border-radius: 32px; padding: 24px 22px; display: flex; flex-direction: column; gap: 12px; color: {{t.text}}">
+    <span style="font-size: 13px; font-weight: 600; color: {{t.wallText}}">{{t.name}}</span>
+
+    <!-- Details 4×2 -->
+    <section style="background: {{t.surface}}; border-radius: 28px; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <span style="flex: 1; font-size: 15px; font-weight: 600">Arbeit</span>
+        <span style="font-size: 12px; color: {{t.sub}}">Stand 09:31</span>
+        <button aria-label="Aktualisieren" style="width: 36px; height: 36px; border: none; border-radius: 18px; background: {{t.chip}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 500"><span>Sitzung (5h)</span><span class="num">30 %</span></div>
+        <div style="position: relative; height: 8px; border-radius: 4px; background: {{t.track}}"><div style="width: 30%; height: 8px; border-radius: 4px; background: {{t.ok}}"></div><div style="position: absolute; left: 30%; top: 0; width: 22%; height: 8px; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(-45deg, {{t.ok}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(20.0000% - 2px), {{t.surface}} calc(20.0000% - 2px) 20.0000%)"></div><div style="position: absolute; left: 14%; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: {{t.text}}"></div></div>
+        <span style="font-size: 11px; color: {{t.sub}}">Reset 13:50 · in <span class="num">4:18:29</span> · Pace 14 % · Prognose 52 %</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 500"><span>Woche</span><span class="num">31 %</span></div>
+        <div style="position: relative; height: 8px; border-radius: 4px; background: {{t.track}}"><div style="width: 31%; height: 8px; border-radius: 4px; background: {{t.ok}}"></div><div style="position: absolute; left: 31%; top: 0; width: 33%; height: 8px; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(-45deg, {{t.ok}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), {{t.surface}} calc(14.2857% - 2px) 14.2857%)"></div><div style="position: absolute; left: 72%; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: {{t.text}}"></div></div>
+        <span style="font-size: 11px; color: {{t.sub}}">Reset Fr 09:00 · in <span class="num">1d 23h</span> · Pace 72 % · Prognose 64 %</span>
+      </div>
+      <span style="align-self: flex-start; font-size: 11px; font-weight: 500; color: {{t.accent}}; background: {{t.chip}}; border-radius: 8px; padding: 5px 8px">↺ 1 Komplett-Reset · bis Do 23:00</span>
+    </section>
+
+    <div style="display: flex; gap: 12px">
+      <!-- Icon 1×1 -->
+      <section style="width: 96px; height: 108px; flex: none; background: {{t.surface}}; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <div style="position: relative; width: 64px; height: 64px">
+          <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Sitzung 30 %, Prognose 52 %; Woche 31 %, Prognose 64 %" style="transform: rotate(-90deg)">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="{{t.track}}" stroke-width="6"/>
+            <defs><pattern id="{{t.hid}}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="4" fill="{{t.ok}}"/></pattern><pattern id="{{t.hid2}}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="4" fill="{{t.okDim}}"/></pattern></defs>
+            <circle cx="32" cy="32" r="28" fill="none" stroke="url(#{{t.hid}})" stroke-width="6" stroke-dasharray="38.7 176" stroke-dashoffset="-52.8"/>
+            <circle cx="32" cy="32" r="28" fill="none" stroke="{{t.ok}}" stroke-width="6" stroke-linecap="round" stroke-dasharray="52.8 176"/>
+            <circle cx="32" cy="32" r="28" fill="none" stroke="{{t.surface}}" stroke-width="7" stroke-dasharray="1.6 33.59" stroke-dashoffset="0.8"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="{{t.track}}" stroke-width="5"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="url(#{{t.hid2}})" stroke-width="5" stroke-dasharray="39.4 120" stroke-dashoffset="-37"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="{{t.okDim}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="37 120"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="{{t.surface}}" stroke-width="6" stroke-dasharray="1.4 15.65" stroke-dashoffset="0.7"/>
+          </svg>
+          <span class="num" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600">4:18</span>
+        </div>
+        <span style="font-size: 11px; color: {{t.sub}}">Arbeit</span>
+      </section>
+      <!-- Balken 2×1 -->
+      <section style="flex: 1; height: 108px; box-sizing: border-box; background: {{t.surface}}; border-radius: 28px; padding: 14px 18px; display: flex; flex-direction: column; justify-content: center; gap: 8px">
+        <span style="font-size: 12px; color: {{t.sub}}">Arbeit</span>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="flex: 1; position: relative; height: 6px; border-radius: 3px; background: {{t.track}}"><div style="width: 30%; height: 6px; border-radius: 3px; background: {{t.ok}}"></div><div style="position: absolute; left: 30%; top: 0; width: 22%; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, {{t.ok}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(20.0000% - 2px), {{t.surface}} calc(20.0000% - 2px) 20.0000%)"></div><div style="position: absolute; left: 14%; top: -3px; width: 2px; height: 12px; background: {{t.text}}"></div></div>
+          <span class="num" style="font-size: 13px; font-weight: 600; width: 104px">30 % · 4:18:29</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="flex: 1; position: relative; height: 6px; border-radius: 3px; background: {{t.track}}"><div style="width: 31%; height: 6px; border-radius: 3px; background: {{t.ok}}"></div><div style="position: absolute; left: 31%; top: 0; width: 33%; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, {{t.ok}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), {{t.surface}} calc(14.2857% - 2px) 14.2857%)"></div><div style="position: absolute; left: 72%; top: -3px; width: 2px; height: 12px; background: {{t.text}}"></div></div>
+          <span class="num" style="font-size: 13px; font-weight: 600; width: 104px">31 % · 1d 23h</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Alle Konten 4×2 -->
+    <section style="background: {{t.surface}}; border-radius: 28px; padding: 14px 18px; display: flex; flex-direction: column; gap: 4px">
+      <sc-for list="{{accounts}}" as="a" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 10px; height: 40px; opacity: {{a.opacity}}">
+          <span class="num" style="width: 28px; height: 28px; border-radius: 9px; background: {{t.chip}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{a.initial}}</span>
+          <span style="width: 58px; font-size: 13px; font-weight: 500">{{a.name}}</span>
+          <div style="flex: 1; display: flex; align-items: center; gap: 6px">
+            <div style="flex: 1; position: relative; height: 6px; border-radius: 3px; background: {{t.track}}"><div style="width: {{a.s}}; height: 6px; border-radius: 3px; background: {{a.sColor}}"></div><div style="position: absolute; left: {{a.s}}; top: 0; width: {{a.sf}}; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, {{a.sColor}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(20.0000% - 2px), {{t.surface}} calc(20.0000% - 2px) 20.0000%)"></div></div>
+            <span class="num" style="width: 34px; font-size: 12px; text-align: right">{{a.sLabel}}</span>
+          </div>
+          <div style="flex: 1; display: flex; align-items: center; gap: 6px">
+            <div style="flex: 1; position: relative; height: 6px; border-radius: 3px; background: {{t.track}}"><div style="width: {{a.w}}; height: 6px; border-radius: 3px; background: {{t.ok}}"></div><div style="position: absolute; left: {{a.w}}; top: 0; width: {{a.wf}}; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, {{t.ok}} 0 2px, transparent 2px 5px)"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), {{t.surface}} calc(14.2857% - 2px) 14.2857%)"></div></div>
+            <span class="num" style="width: 34px; font-size: 12px; text-align: right">{{a.wLabel}}</span>
+          </div>
+        </div>
+      </sc-for>
+      <span style="font-size: 11px; color: {{t.sub}}; padding-top: 4px">Team: Werte von gestern 18:02 · Anmeldung nötig</span>
+    </section>
+  </div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const themes = [
+      { name: 'Hell · Systemfarben (Android 12+)', wall: '#C9D0DC', wallText: '#2A303B', surface: '#F4F5F8', text: '#15181D', sub: '#555C69', track: '#DEE1E7', chip: '#E6E9F0', ok: '#1E9B53', okDim: '#5CBF85', hid: 'hatchL1', hid2: 'hatchL2', warn: '#B86E00', accent: '#3050C8' },
+      { name: 'Dunkel', wall: '#1A1D23', wallText: '#C9CED8', surface: '#22262E', text: '#F2F3F5', sub: '#A9AFBA', track: '#353B47', chip: '#2D323C', ok: '#5BD08A', okDim: '#3E9A63', hid: 'hatchD1', hid2: 'hatchD2', warn: '#F5B544', accent: '#A9BCFF' }
+    ];
+    return {
+      themes,
+      accounts: [
+        { initial: 'A', name: 'Arbeit', s: '30%', sLabel: '30 %', w: '31%', wLabel: '31 %', sf: '22%', wf: '33%', sColor: '#3FB872', opacity: 1 },
+        { initial: 'P', name: 'Privat', s: '86%', sLabel: '86 %', w: '54%', wLabel: '54 %', sf: '14%', wf: '27%', sColor: '#E09A2A', opacity: 1 },
+        { initial: 'T', name: 'Team', s: '12%', sLabel: '12 %', w: '40%', wLabel: '40 %', sf: '0%', wf: '0%', sColor: '#8A909C', opacity: 0.5 }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

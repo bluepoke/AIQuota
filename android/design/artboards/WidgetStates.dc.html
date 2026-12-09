@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Widget-Zustände</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+@keyframes pulse{50%{opacity:.45}}
+.sk{animation:pulse 1.6s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 960px; height: 640px; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 32px 40px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+  <div style="background: {{t.wall}}; border-radius: 32px; padding: 24px 22px; display: flex; flex-direction: column; gap: 12px; color: {{t.text}}">
+    <span style="font-size: 13px; font-weight: 600; color: {{t.wallText}}">{{t.name}}</span>
+
+    <!-- Details 4×2: lädt -->
+    <section style="background: {{t.surface}}; border-radius: 28px; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 8px; height: 36px">
+        <span style="flex: 1; font-size: 15px; font-weight: 600">Arbeit</span>
+        <span style="font-size: 12px; color: {{t.sub}}">Wird geladen…</span>
+        <svg class="spin" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="{{t.accent}}" stroke-width="3" stroke-linecap="round" stroke-dasharray="20 57"/></svg>
+      </div>
+      <div class="sk" aria-hidden="true" style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between"><span style="width: 90px; height: 11px; border-radius: 6px; background: {{t.track}}"></span><span style="width: 32px; height: 11px; border-radius: 6px; background: {{t.track}}"></span></div>
+        <div style="position: relative; height: 8px; border-radius: 4px; background: {{t.track}}"><div style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), {{t.surface}} calc(20% - 2px) 20%)"></div></div>
+        <span style="width: 180px; height: 9px; border-radius: 5px; background: {{t.track}}"></span>
+      </div>
+      <div class="sk" aria-hidden="true" style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between"><span style="width: 60px; height: 11px; border-radius: 6px; background: {{t.track}}"></span><span style="width: 32px; height: 11px; border-radius: 6px; background: {{t.track}}"></span></div>
+        <div style="position: relative; height: 8px; border-radius: 4px; background: {{t.track}}"><div style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), {{t.surface}} calc(14.2857% - 2px) 14.2857%)"></div></div>
+        <span style="width: 200px; height: 9px; border-radius: 5px; background: {{t.track}}"></span>
+      </div>
+    </section>
+
+    <div style="display: flex; gap: 12px">
+      <!-- Icon 1×1: noch keine Werte -->
+      <section style="width: 96px; height: 108px; flex: none; background: {{t.surface}}; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <div style="position: relative; width: 64px; height: 64px">
+          <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Noch keine Werte" style="transform: rotate(-90deg)">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="{{t.track}}" stroke-width="6"/>
+            <circle cx="32" cy="32" r="28" fill="none" stroke="{{t.surface}}" stroke-width="7" stroke-dasharray="1.6 33.59" stroke-dashoffset="0.8"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="{{t.track}}" stroke-width="5"/>
+            <circle cx="32" cy="32" r="19" fill="none" stroke="{{t.surface}}" stroke-width="6" stroke-dasharray="1.4 15.65" stroke-dashoffset="0.7"/>
+          </svg>
+          <span class="num" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: {{t.sub}}">?</span>
+        </div>
+        <span style="font-size: 11px; color: {{t.sub}}">Noch keine Werte</span>
+      </section>
+      <!-- Balken 2×1: Konto entfernt -->
+      <a href="#" style="flex: 1; height: 108px; box-sizing: border-box; background: {{t.surface}}; border-radius: 28px; padding: 14px 18px; display: flex; align-items: center; gap: 12px">
+        <span style="width: 40px; height: 40px; flex: none; border-radius: 14px; background: {{t.chip}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 11l4 4M21 11l-4 4"/></svg>
+        </span>
+        <span style="display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 600">Konto entfernt</span>
+          <span style="font-size: 12px; line-height: 1.35; color: {{t.sub}}">Tippen, um ein Konto zu wählen</span>
+        </span>
+      </a>
+    </div>
+
+    <!-- Alle Konten 4×2: noch kein Konto -->
+    <section style="background: {{t.surface}}; border-radius: 28px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+      <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 6px; align-self: stretch; opacity: 0.7">
+        <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; height: 24px; border-radius: 8px; border: 1.5px dashed {{t.track}}; box-sizing: border-box"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: {{t.track}}"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: {{t.track}}"></span></div>
+        <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; height: 24px; border-radius: 8px; border: 1.5px dashed {{t.track}}; box-sizing: border-box"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: {{t.track}}"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: {{t.track}}"></span></div>
+      </div>
+      <span style="font-size: 13px; font-weight: 500">Noch kein Konto – in der App hinzufügen</span>
+      <a href="#" style="height: 40px; padding: 0 18px; border-radius: 20px; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 13px; font-weight: 600; display: flex; align-items: center">App öffnen</a>
+    </section>
+  </div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [
+        { name: 'Hell · Systemfarben (Android 12+)', wall: '#C9D0DC', wallText: '#2A303B', surface: '#F4F5F8', text: '#15181D', sub: '#555C69', track: '#DEE1E7', chip: '#E6E9F0', accent: '#3050C8', onAccent: '#FFFFFF' },
+        { name: 'Dunkel', wall: '#1A1D23', wallText: '#C9CED8', surface: '#22262E', text: '#F2F3F5', sub: '#A9AFBA', track: '#353B47', chip: '#2D323C', accent: '#A9BCFF', onAccent: '#10151F' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

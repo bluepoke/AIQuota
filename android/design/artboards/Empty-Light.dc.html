@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Noch kein Konto (hell)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F8}
+a{color:#3050C8;text-decoration:none}a:hover{color:#1F3A9E}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F8; color: #15181D; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 14px">
+    <h1 class="num" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.5px">AIQuota</h1>
+    <button aria-label="Einstellungen" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #EEF0F4; color: #15181D; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+    </button>
+  </header>
+
+  <main style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 28px 32px; gap: 24px">
+    <div style="position: relative; width: 168px; height: 168px">
+      <svg width="168" height="168" viewBox="0 0 168 168" aria-hidden="true" style="transform: rotate(-90deg)">
+        <circle cx="84" cy="84" r="72" fill="none" stroke="#E3E6EC" stroke-width="14"/>
+        <circle cx="84" cy="84" r="72" fill="none" stroke="#F4F5F8" stroke-width="16" stroke-dasharray="3 87.48" stroke-dashoffset="1.5"/>
+        <circle cx="84" cy="84" r="48" fill="none" stroke="#EEF0F4" stroke-width="12"/>
+        <circle cx="84" cy="84" r="48" fill="none" stroke="#F4F5F8" stroke-width="14" stroke-dasharray="2.5 40.58" stroke-dashoffset="1.25"/>
+      </svg>
+      <span class="num" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 600; color: #6B717D">?</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 600">Noch kein Konto</h2>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5A616E">Melde dich mit deinem Claude-Konto an, um seine Nutzung zu sehen.</p>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; gap: 10px">
+      <li style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 16px; padding: 12px 14px; font-size: 14px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3050C8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        Sitzung und Woche mit Reset-Countdown
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 16px; padding: 12px 14px; font-size: 14px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3050C8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        Hinweis bei 90 % und vor dem Sitzungslimit
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 16px; padding: 12px 14px; font-size: 14px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3050C8" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/></svg>
+        Widgets für den Startbildschirm
+      </li>
+    </ul>
+
+    <div style="margin-top: auto; align-self: stretch; display: flex; flex-direction: column; gap: 12px; align-items: center">
+      <a href="LoginWaiting-Light.dc.html" style="align-self: stretch; height: 52px; border-radius: 26px; background: #3050C8; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Mit Claude anmelden</a>
+      <span style="font-size: 12px; color: #5A616E; text-align: center">Die Anmeldung öffnet deinen Browser.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

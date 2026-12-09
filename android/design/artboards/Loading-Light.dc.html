@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Laden und Aktualisieren (hell)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F8}
+a{color:#3050C8;text-decoration:none}a:hover{color:#1F3A9E}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+@keyframes pulse{50%{opacity:.45}}
+.sk{animation:pulse 1.6s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F8; color: #15181D; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 10px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 class="num" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.5px">AIQuota</h1>
+      <p style="margin: 0; font-size: 13px; color: #5A616E">3 Konten · Wird aktualisiert…</p>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button aria-label="Konto hinzufügen" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #EEF0F4; color: #15181D; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button aria-label="Einstellungen" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #EEF0F4; color: #15181D; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Pull-to-refresh -->
+  <div style="display: flex; justify-content: center; padding: 4px 0 10px">
+    <div role="progressbar" aria-label="Wird aktualisiert" style="width: 40px; height: 40px; border-radius: 20px; background: #EEF0F4; display: flex; align-items: center; justify-content: center">
+      <svg class="spin" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#3050C8" stroke-width="3" stroke-linecap="round" stroke-dasharray="20 57"/></svg>
+    </div>
+  </div>
+
+  <main style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 24px">
+
+    <!-- Arbeit: alte Werte bleiben sichtbar, während neu abgerufen wird -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 24px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div aria-hidden="true" class="num" style="width: 38px; height: 38px; border-radius: 12px; background: #DDE4FF; color: #3050C8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px">A</div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px; font-weight: 600">Arbeit</span>
+          <span style="font-size: 12px; color: #5A616E">Wird aktualisiert… · zuletzt 09:26</span>
+        </div>
+        <svg class="spin" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="margin-right: 12px"><circle cx="12" cy="12" r="9" fill="none" stroke="#5A616E" stroke-width="3" stroke-linecap="round" stroke-dasharray="20 57"/></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; opacity: 0.6">
+        <div style="background: #EEF0F4; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; color: #5A616E">Sitzung · 5 h</span>
+          <span class="num" style="font-size: 32px; font-weight: 600; line-height: 1">28<span style="font-size: 18px; color: #5A616E">%</span></span>
+          <div style="position: relative; height: 6px; border-radius: 3px; background: #DDE1E8"><div style="width: 28%; height: 6px; border-radius: 3px; background: #1E9B53"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(20.0000% - 2px), #EEF0F4 calc(20.0000% - 2px) 20.0000%)"></div></div>
+          <span style="font-size: 12px; color: #3B414C"><span class="num">4:23:41</span> · Reset 13:50</span>
+        </div>
+        <div style="background: #EEF0F4; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; color: #5A616E">Woche</span>
+          <span class="num" style="font-size: 32px; font-weight: 600; line-height: 1">31<span style="font-size: 18px; color: #5A616E">%</span></span>
+          <div style="position: relative; height: 6px; border-radius: 3px; background: #DDE1E8"><div style="width: 31%; height: 6px; border-radius: 3px; background: #1E9B53"></div><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; right: -2px; background: repeating-linear-gradient(90deg, transparent 0 calc(14.2857% - 2px), #EEF0F4 calc(14.2857% - 2px) 14.2857%)"></div></div>
+          <span style="font-size: 12px; color: #3B414C"><span class="num">1d 23h</span> · Fr 09:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privat: erster Abruf, noch keine Werte -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 24px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div aria-hidden="true" class="num" style="width: 38px; height: 38px; border-radius: 12px; background: #FCEBCF; color: #B86E00; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px">P</div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px; font-weight: 600">Privat</span>
+          <span style="font-size: 12px; color: #5A616E">Erster Abruf…</span>
+        </div>
+      </div>
+      <div class="sk" aria-hidden="true" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <div style="background: #EEF0F4; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="width: 70px; height: 10px; border-radius: 5px; background: #DDE1E8"></div>
+          <div style="width: 56px; height: 28px; border-radius: 8px; background: #DDE1E8"></div>
+          <div style="height: 6px; border-radius: 3px; background: #DDE1E8"></div>
+          <div style="width: 96px; height: 10px; border-radius: 5px; background: #DDE1E8"></div>
+        </div>
+        <div style="background: #EEF0F4; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="width: 50px; height: 10px; border-radius: 5px; background: #DDE1E8"></div>
+          <div style="width: 56px; height: 28px; border-radius: 8px; background: #DDE1E8"></div>
+          <div style="height: 6px; border-radius: 3px; background: #DDE1E8"></div>
+          <div style="width: 84px; height: 10px; border-radius: 5px; background: #DDE1E8"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Team: Abruf fehlgeschlagen -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div aria-hidden="true" class="num" style="width: 38px; height: 38px; border-radius: 12px; background: #E6E9EE; color: #5A616E; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px">T</div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px; font-weight: 600">Team</span>
+          <span style="font-size: 12px; color: #5A616E">Werte von 08:12 · 31 % / 40 %</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; background: #FDF1DC; border-radius: 12px; padding: 10px 12px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B86E00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <span style="flex: 1; font-size: 13px; color: #6B4300">Fehler beim Abrufen (keine Verbindung)</span>
+        <button style="height: 36px; padding: 0 12px; border: none; border-radius: 18px; background: transparent; color: #8A5200; font: 600 13px Inter, sans-serif">Erneut</button>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

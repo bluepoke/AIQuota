@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Neues Konto sammelt Daten (hell)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F8}
+a{color:#3050C8;text-decoration:none}a:hover{color:#1F3A9E}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+@keyframes pulse{50%{opacity:.45}}
+.sk{animation:pulse 1.6s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 920px; box-sizing: border-box; background: #F4F5F8; color: #15181D; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="display: flex; align-items: center; gap: 8px; padding: 16px 12px 8px">
+    <a href="Loading-Light.dc.html" aria-label="Zurück" style="width: 44px; height: 44px; border-radius: 22px; color: #15181D; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </a>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 20px; font-weight: 600">Privat</h1>
+      <span style="font-size: 12px; color: #5A616E">Stand 09:31 · vor 6 Min. hinzugefügt</span>
+    </div>
+  </header>
+
+  <main style="display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 28px">
+
+    <!-- Ringe mit ersten Werten -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 28px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="position: relative; width: 140px; height: 140px">
+            <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Sitzung 4 Prozent" style="transform: rotate(-90deg)">
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#E3E6EC" stroke-width="12"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#1E9B53" stroke-width="12" stroke-linecap="round" stroke-dasharray="14.6 365"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="2.5 70.38" stroke-dashoffset="1.25"/>
+            </svg>
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+              <span class="num" style="font-size: 34px; font-weight: 600; line-height: 1">4<span style="font-size: 18px; color: #5A616E">%</span></span>
+              <span class="num" style="font-size: 13px; color: #3B414C">4:51:02</span>
+            </div>
+          </div>
+          <span style="font-size: 14px; font-weight: 600">Sitzung · 5 h</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="position: relative; width: 140px; height: 140px">
+            <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Woche 1 Prozent" style="transform: rotate(-90deg)">
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#E3E6EC" stroke-width="12"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#1E9B53" stroke-width="12" stroke-linecap="round" stroke-dasharray="3.6 365"/>
+              <circle cx="70" cy="70" r="58" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="2.5 49.56" stroke-dashoffset="1.25"/>
+            </svg>
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+              <span class="num" style="font-size: 34px; font-weight: 600; line-height: 1">1<span style="font-size: 18px; color: #5A616E">%</span></span>
+              <span class="num" style="font-size: 13px; color: #3B414C">6d 21h</span>
+            </div>
+          </div>
+          <span style="font-size: 14px; font-weight: 600">Woche</span>
+        </div>
+      </div>
+      <span style="align-self: center; font-size: 12px; color: #3B414C; background: #EEF0F4; border-radius: 10px; padding: 7px 12px">Prognose folgt, sobald genug Daten da sind</span>
+    </section>
+
+    <!-- 7 Tage: Daten sammeln -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Letzte 7 Tage</h2>
+      <div class="sk" aria-hidden="true" style="height: 110px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid #DDE1E8">
+        <div style="flex: 1; height: 18%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 30%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 42%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 55%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 68%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 80%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+        <div style="flex: 1; height: 92%; border-radius: 8px 8px 3px 3px; border: 1.5px dashed #C5CAD3; border-bottom: none"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 500"><span>Sammle Daten…</span><span class="num" style="color: #5A616E">2 von 3</span></div>
+        <div role="progressbar" aria-label="Datenpunkte gesammelt" aria-valuenow="2" aria-valuemin="0" aria-valuemax="3" style="height: 6px; border-radius: 3px; background: #DDE1E8"><div style="width: 66%; height: 6px; border-radius: 3px; background: #3050C8"></div></div>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #5A616E">Das Diagramm erscheint ab 3 Datenpunkten mit insgesamt mindestens 1 h Abstand. Noch ca. 45 Min.</p>
+    </section>
+
+    <!-- Heatmap leer -->
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 14px; font-weight: 600">Jahres-Heatmap</span>
+      <div aria-hidden="true" style="display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 9px); grid-auto-columns: 9px; gap: 3px">
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="182">
+          <span style="border-radius: 2px; box-shadow: inset 0 0 0 1px {{c.color}}; background: {{c.fill}}"></span>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #5A616E">Im letzten Jahr wurde noch keine Nutzung aufgezeichnet. Ab heute füllt sich die Übersicht mit jedem Abruf.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cells = [];
+    for (let i = 0; i < 182; i++) {
+      const today = i === 178;
+      cells.push({ color: today ? '#1E9B53' : '#E6E9EE', fill: today ? '#BFE8CF' : 'transparent' });
+    }
+    return { cells };
+  }
+}
+</script>
+</body>
+</html>

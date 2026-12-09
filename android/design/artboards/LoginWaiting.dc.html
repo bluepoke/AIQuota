@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AIQuota – Anmeldung läuft</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#A9BCFF;text-decoration:none}a:hover{color:#C9D5FF}
+.num{font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+@keyframes pulse{50%{opacity:.45}}
+.sk{animation:pulse 1.6s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E1014; color: #F2F3F5; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 14px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 class="num" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.5px">AIQuota</h1>
+      <p style="margin: 0; font-size: 13px; color: #A3A9B5">Konto wird hinzugefügt</p>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button disabled aria-label="Konto hinzufügen (läuft bereits)" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #171A20; color: #6B717D; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button aria-label="Einstellungen" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #1F232B; color: #F2F3F5; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main style="display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 24px">
+
+    <!-- Anmelde-Banner -->
+    <section style="background: #1C2236; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <svg class="spin" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" style="flex: none">
+          <circle cx="16" cy="16" r="12" fill="none" stroke="#2E3440" stroke-width="4"/>
+          <circle cx="16" cy="16" r="12" fill="none" stroke="#A9BCFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="22 76"/>
+        </svg>
+        <div style="display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 15px; font-weight: 600; color: #DCE3FF">Warte auf die Anmeldung im Browser…</span>
+          <span style="font-size: 12px; line-height: 1.4; color: #AEB9DA">Kein Browser geöffnet? Kopiere den Link und öffne ihn selbst.</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end">
+        <a href="Empty.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center">Abbrechen</a>
+        <button style="height: 40px; padding: 0 16px; border: none; border-radius: 20px; background: #A9BCFF; color: #10151F; font: 600 14px Inter, sans-serif; display: flex; align-items: center; gap: 8px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          Link kopieren
+        </button>
+      </div>
+    </section>
+
+    <!-- Platzhalter für das neue Konto -->
+    <section aria-hidden="true" style="background: #171A20; border: 1px solid #232833; border-radius: 24px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div class="sk" style="display: flex; align-items: center; gap: 12px">
+        <div style="width: 38px; height: 38px; border-radius: 12px; background: #262A31"></div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+          <div style="width: 120px; height: 14px; border-radius: 7px; background: #262A31"></div>
+          <div style="width: 84px; height: 10px; border-radius: 5px; background: #262A31"></div>
+        </div>
+      </div>
+      <div class="sk" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <div style="height: 112px; border-radius: 16px; background: #1F232B"></div>
+        <div style="height: 112px; border-radius: 16px; background: #1F232B"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Snackbar -->
+  <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 24px; background: #E6E9F0; color: #15181D; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E9B53" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12l5 5 9-10"/></svg>
+    <span style="font-size: 13px; line-height: 1.4">Anmeldelink kopiert. Öffne ihn im Browser – danach geht es hier weiter.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
