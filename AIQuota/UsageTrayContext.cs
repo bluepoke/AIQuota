@@ -1107,6 +1107,14 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (!UpdateConfirmDialog.Confirm(update))
             return;
 
+        // No zip for this build in the release (e.g. renamed assets, or only the Stream Dock
+        // plugin): let the user download it from the release page instead of failing.
+        if (!update.CanInstallInApp)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(update.ReleaseUrl) { UseShellExecute = true });
+            return;
+        }
+
         _updateInProgress = true;
         _newVersionAvailableItem.Enabled = false;
         SetNotifyIconText(Strings.TooltipUpdating);

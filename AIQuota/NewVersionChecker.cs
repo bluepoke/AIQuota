@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace AIQuota;
@@ -5,8 +6,10 @@ namespace AIQuota;
 /// <summary>
 /// A newer published release than the one currently running. <see cref="SelfContainedAssetUrl"/>
 /// and <see cref="FrameworkDependentAssetUrl"/> are the direct download URLs for the two zip
-/// variants published by the release workflow - either can be missing if the release doesn't
-/// (yet) have that asset, in which case <see cref="SelfUpdater"/> falls back to <see cref="ReleaseUrl"/>.
+/// variants published by the release workflow for the running build's runtime identifier -
+/// either can be missing if the release doesn't (yet) have that asset. Without either
+/// (<see cref="CanInstallInApp"/> false), the update can't be installed from within the app and
+/// the user is sent to <see cref="ReleaseUrl"/> instead.
 /// <see cref="Changelog"/> is the "yyyy-MM-dd: subject" commit log between <see cref="PreviousVersion"/>
 /// and <see cref="Version"/>, oldest first, or null if it couldn't be fetched.
 /// </summary>
@@ -16,7 +19,10 @@ public sealed record NewVersionInfo(
     string ReleaseUrl,
     string? Changelog,
     string? SelfContainedAssetUrl,
-    string? FrameworkDependentAssetUrl);
+    string? FrameworkDependentAssetUrl)
+{
+    public bool CanInstallInApp => SelfContainedAssetUrl is not null || FrameworkDependentAssetUrl is not null;
+}
 
 /// <summary>
 /// Checks the GitHub Releases API for a newer published version than the one currently running.
@@ -24,7 +30,13 @@ public sealed record NewVersionInfo(
 public static class NewVersionChecker
 {
     private const string RepoApiUrl = "https://api.github.com/repos/bluepoke/AIQuota";
-    private const string LatestReleaseApiUrl = RepoApiUrl + "/releases/latest";
+
+    /// <summary>The release list, not "/releases/latest": the repository also holds the Android
+    /// app's releases (android-vX.Y.Z), and whichever release GitHub marks as latest says
+    /// nothing about the Windows app. <see cref="WindowsReleaseSelector"/> picks the newest
+    /// Windows release from this list. 100 is the API's maximum page size, so the newest Windows
+    /// release is still on the first page after many Android releases in between.</summary>
+    private const string ReleasesApiUrl = RepoApiUrl + "/releases?per_page=100";
 
     public static async Task<NewVersionInfo?> CheckAsync(CancellationToken cancellationToken)
     {
@@ -34,38 +46,33 @@ public static class NewVersionChecker
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"AIQuota/{AppInfo.Version}");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
-            using var response = await http.GetAsync(LatestReleaseApiUrl, cancellationToken);
+            using var response = await http.GetAsync(ReleasesApiUrl, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return null;
 
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
-            if (!document.RootElement.TryGetProperty("tag_name", out var tagProperty) ||
-                tagProperty.GetString() is not { Length: > 0 } tag)
+            // The running build's runtime identifier, e.g. "win-x64" - so a later win-arm64
+            // build only ever updates to the win-arm64 zips.
+            if (WindowsReleaseSelector.SelectNewest(document.RootElement, RuntimeInformation.RuntimeIdentifier) is not { } release)
                 return null;
 
-            var latestVersion = tag.TrimStart('v', 'V');
+            var latestVersion = release.Version;
             if (!IsNewer(latestVersion, AppInfo.Version))
                 return null;
 
             var previousVersion = StripPreReleaseSuffix(AppInfo.Version);
 
-            var releaseUrl = document.RootElement.TryGetProperty("html_url", out var urlProperty)
-                ? urlProperty.GetString()
-                : null;
-
             var changelog = await FetchChangelogAsync(http, previousVersion, latestVersion, cancellationToken);
-
-            var (selfContainedUrl, frameworkDependentUrl) = FindAssetUrls(document.RootElement);
 
             return new NewVersionInfo(
                 latestVersion,
                 previousVersion,
-                releaseUrl ?? $"{AppInfo.RepositoryUrl}/releases/latest",
+                release.ReleaseUrl ?? $"{AppInfo.RepositoryUrl}/releases/tag/v{latestVersion}",
                 changelog,
-                selfContainedUrl,
-                frameworkDependentUrl);
+                release.SelfContainedAssetUrl,
+                release.FrameworkDependentAssetUrl);
         }
         catch (HttpRequestException)
         {
@@ -145,34 +152,6 @@ public static class NewVersionChecker
         {
             return null;
         }
-    }
-
-    private static (string? SelfContained, string? FrameworkDependent) FindAssetUrls(JsonElement release)
-    {
-        string? selfContainedUrl = null;
-        string? frameworkDependentUrl = null;
-
-        if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var asset in assets.EnumerateArray())
-            {
-                if (!asset.TryGetProperty("name", out var nameProperty) ||
-                    nameProperty.GetString() is not { } name ||
-                    !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (!asset.TryGetProperty("browser_download_url", out var urlProperty) ||
-                    urlProperty.GetString() is not { } assetUrl)
-                    continue;
-
-                if (name.Contains("framework-dependent", StringComparison.OrdinalIgnoreCase))
-                    frameworkDependentUrl = assetUrl;
-                else
-                    selfContainedUrl = assetUrl;
-            }
-        }
-
-        return (selfContainedUrl, frameworkDependentUrl);
     }
 
     private static bool IsNewer(string latest, string current) =>

@@ -3,6 +3,8 @@ name: Release
 # Runs, as soon as a tag like vX.Y.Z is pushed, i.e.:
 #   git tag v1.2.0
 #   git push origin v1.2.0
+# The in-app update check only considers published releases tagged exactly vX.Y.Z (see
+# AIQuota/WindowsReleaseSelector.cs), so other tags such as android-vX.Y.Z never reach it.
 on:
   push:
     tags:
@@ -78,6 +80,9 @@ jobs:
           -p:Version=${{ steps.version.outputs.VERSION }}
           -o ./publish/${{ steps.variant.outputs.DIR }}
 
+      # The in-app update finds the zips by exactly this name: AIQuota-<version>-<rid>.zip
+      # (self-contained) and AIQuota-<version>-<rid>-framework-dependent.zip. Keep in sync with
+      # SelfContainedZipName / FrameworkDependentZipName in AIQuota/WindowsReleaseSelector.cs.
       - name: zip artifact
         run: |
           cp README.md publish/${{ steps.variant.outputs.DIR }}/README.md

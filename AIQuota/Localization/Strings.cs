@@ -285,6 +285,10 @@ public static class Strings
         $"Version {version} ist verfügbar. Jetzt herunterladen, installieren und die App neu starten?",
         $"Version {version} is available. Download, install it, and restart the app now?");
     public static string ConfirmUpdateYes => T("Installieren", "Install");
+    public static string ManualUpdatePrompt(string version) => T(
+        $"Version {version} ist verfügbar, kann aber nicht direkt in der App installiert werden. Die Release-Seite öffnen, um sie herunterzuladen?",
+        $"Version {version} is available but can't be installed from within the app. Open the release page to download it?");
+    public static string ManualUpdateOpenReleasePage => T("Release-Seite öffnen", "Open release page");
     public static string ConfirmUpdateNo => T("Abbrechen", "Cancel");
     public static string ChangelogHeader(string previousVersion) => T(
         $"Änderungen seit Version {previousVersion}:", $"Changes since version {previousVersion}:");

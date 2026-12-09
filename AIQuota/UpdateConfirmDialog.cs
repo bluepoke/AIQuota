@@ -5,7 +5,9 @@ namespace AIQuota;
 /// <summary>
 /// Asks the user to confirm installing an available update, showing the commit log since
 /// the running version (date and subject of each commit, oldest first) in a scrollable,
-/// read-only text pane.
+/// read-only text pane. For an update without a matching zip
+/// (<see cref="NewVersionInfo.CanInstallInApp"/> false) it offers to open the release page
+/// instead of installing.
 /// </summary>
 public sealed class UpdateConfirmDialog : Form
 {
@@ -20,7 +22,9 @@ public sealed class UpdateConfirmDialog : Form
         ShowInTaskbar = false;
         ClientSize = new Size(480, 360);
 
-        var promptText = Strings.ConfirmUpdatePrompt(update.Version);
+        var promptText = update.CanInstallInApp
+            ? Strings.ConfirmUpdatePrompt(update.Version)
+            : Strings.ManualUpdatePrompt(update.Version);
         var promptPadding = new Padding(12, 12, 12, 8);
         var promptWidth = ClientSize.Width - promptPadding.Horizontal;
         var promptTextHeight = TextRenderer.MeasureText(
@@ -53,9 +57,10 @@ public sealed class UpdateConfirmDialog : Form
 
         var yesButton = new Button
         {
-            Text = Strings.ConfirmUpdateYes,
+            Text = update.CanInstallInApp ? Strings.ConfirmUpdateYes : Strings.ManualUpdateOpenReleasePage,
             DialogResult = DialogResult.Yes,
-            Width = 110,
+            AutoSize = true,
+            MinimumSize = new Size(110, 0),
         };
         var noButton = new Button
         {
@@ -82,7 +87,8 @@ public sealed class UpdateConfirmDialog : Form
         CancelButton = noButton;
     }
 
-    /// <summary>Shows the dialog and returns whether the user chose to install the update.</summary>
+    /// <summary>Shows the dialog and returns whether the user chose to install the update (or,
+    /// without an in-app download, to open the release page).</summary>
     public static bool Confirm(NewVersionInfo update)
     {
         using var dialog = new UpdateConfirmDialog(update);
