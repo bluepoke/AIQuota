@@ -657,8 +657,12 @@ sha256sum -c AIQuota-Android-<version>.apk.sha256
 apksigner verify --print-certs AIQuota-Android-<version>.apk
 ```
 
-Release signing certificate, SHA-256:
-`TODO: fingerprint of the release key`
+The release signing certificate's SHA-256 digest (`apksigner` prints it as
+"Signer #1 certificate SHA-256 digest"):
+
+```
+03560535d6a1784622cfce4ea3b7670277c3db531b4ecca279089cc03ae6e575
+```
 
 #### Building and releasing
 
