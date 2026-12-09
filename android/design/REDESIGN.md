@@ -19,7 +19,7 @@ in `core/.../Strings.kt` (DE + EN) – new strings are listed in [New strings](#
 | Overview card | Name + status, then one bar per section with detail lines | Avatar + name + status, then **two metric tiles** (Session, Week) side by side with big percentage, segmented bar, countdown; chips for pace / limit resets; forecast warning row |
 | Details | Card with all bars, 7-day chart card, "open heatmap" button | **Two rings** (Session, Week) as hero, forecast chip, "further limits" card, limit-reset banner, 7-day chart **with a forecast bar**, heatmap preview card |
 | Heatmap | 53 week columns, scrolls horizontally | **12 small month calendars** (3 columns), stat tiles on top, selected-day card below; no horizontal scroll |
-| Settings | Material list | Grouped cards with section labels, segmented button for theme, M3 switches |
+| Settings | Material list (incl. app updates, #24) | Same content; grouped cards with section labels, segmented button for theme, M3 switches, app-update status as a tile |
 | Bars | Painter as today | Same painter, changed projection (see 4.2) |
 | Forecast | Hatched projection from 0 to the projected level, in the projected level's colour | Hatched segment **from the current value to the projected value, in the current value's colour** – on bars **and rings** |
 | Segments | Bars have `sections` ticks (session 5, week 7) | Same rule, now also on **rings** (5 / 7 arc segments) |
@@ -128,7 +128,7 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
 
 ### 3.1 Overview – `ui/OverviewScreen.kt`, `ui/AccountCard.kt`
 
-- **Top area** (not a `TopAppBar` title): "AIQuota" big, below it `"{n} Konten · Stand {time}"` [N],
+- **Top area** (not a `TopAppBar` title): `appTitle` "AIQuota" (changed, see 7) big, below it `"{n} Konten · Stand {time}"` [N],
   and a one-line legend: hatched swatch + "Schraffur = Prognose bis Reset" [N]. Right: two 48dp
   round tonal icon buttons, *add account* and *settings*.
 - **Account card** (`surface`, border, 24dp):
@@ -188,15 +188,45 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
 
 ### 3.4 Settings – `ui/SettingsScreen.kt`
 
-Groups with uppercase accent labels, each a `surface` card (22dp):
-- **Darstellung**: Design as a 3-way segmented button (System / Hell / Dunkel) [S]; Sprache row with
-  current value and chevron [S]; switches "Pace-Markierung" + hint, "Barrierefreiheitsmodus" +
-  hint "Graustufen statt Farben" [N hints].
-- **Aktualisierung**: "App geöffnet" / "Im Hintergrund" with the interval as a tonal pill [S/N].
-  Note below: background note [S] + "Widgets nutzen dieselben Werte und fragen nie selbst ab." [N].
-- **Benachrichtigungen**: one switch per notification kind (90 %, shortly before the session
-  limit, limit resets) – map to the existing channels/settings.
-- Footer: version [S].
+Same sections, settings and behaviour as today (incl. the app updates of #24); only the look
+changes. Groups with uppercase accent labels (the existing headings), each a `surface` card
+(22dp). The screen scrolls; it no longer fits one screen height.
+
+- **Anzeige** (`settingsDisplay` [S]):
+  - Design (`settingsTheme` [S]) as a 3-way segmented button System / Hell / Dunkel [S] instead of
+    the picker dialog. Language stays a row with its current value (`followSystem` [S]) + chevron
+    that opens the picker.
+  - Switch `accessibilityMode` [S]: shown as label "Barrierefreiheitsmodus" + hint "Kontrastreiche
+    Graustufen" – split the existing string into two [N], or keep it as one label.
+  - Switch `showPaceMarkers` [S] "Pace-Markierungen anzeigen", optional hint [N].
+- **Abruf der Nutzung** (`settingsUsageUpdates` [S]): rows `pollInterval` [S] and
+  `backgroundUpdates` [S] with `everyInterval` [S] ("Alle 5 min") as a tonal pill; they open the
+  pickers as today. `backgroundNote` [S] below the card.
+- **Benachrichtigungen** (`settingsNotifications` [S]): **one** switch `settingsNotifications`
+  with hint `notificationsEnabled` [S] (as today), then the row `notificationChannels` [S]
+  ("Arten von Benachrichtigungen…") with an external-link icon, opening the system's channel
+  settings. `notificationsBlocked` [S] as today when needed.
+- **App-Updates** (`appUpdates` [S]) – only when `viewModel.updatesOffered`, last section, scrolled to
+  when opened from an update notification (`focusUpdates`):
+  - Switch `dailyUpdateCheck` [S] with hint `dailyUpdateCheckNote` [S]; below it
+    `notificationsBlocked` [S] in the error colour if notifications are off.
+  - Row "Nach Updates suchen" (`checkForUpdates` [S]) with a refresh icon, disabled while checking
+    or downloading.
+  - Status, one at a time (artboard `UpdateStates`):
+    - *Checking*: `checkingForUpdates` [S] + indeterminate 4dp progress bar in `accent`.
+    - *Available*: tile (`surfaceTile`, 16dp) with a download icon in a tinted 40dp square,
+      `updateAvailable` [S] (14sp 600), link `viewRelease` [S]; buttons `update` [S] (filled) and
+      `notNow` [S] (text; hidden once dismissed, as today).
+    - *Downloading*: same tile, `downloading` [S] + determinate progress bar + outlined `dialogCancel` [S].
+    - *Ready*: same tile, `updateReady` [S] with a check icon, buttons `install` [S] + `notNow` [S].
+    - Notes (`UpdateNote`): `upToDate` [S] with a check icon in `textTertiary`; all failures
+      (`updateCheckFailed`, `updateFailed`, `installerUnavailable`, `updateDownloadGone` [S]) in a
+      warning container (2.1) with a warning icon.
+- Footer: `versionLabel` [S].
+
+Update notifications (channel `updateChannelName` [S]) use the system style; only the small icon
+and accent colour follow the app. Titles/texts as today (`updateNotificationTitle`/`Text`,
+`updateReadyTitle`/`Text` [S]).
 
 ---
 
@@ -311,8 +341,12 @@ Add to `Strings.kt` (DE / EN). Wording of the artboards; adjust freely.
 | `retry` | Erneut | Retry |
 | `refreshingSince(time)` | Wird aktualisiert… · zuletzt {time} | Refreshing… · last {time} |
 | `pullToRefresh` | Zum Aktualisieren ziehen | Pull to refresh |
-| `paceMarkerHint`, `accessibilityHint` | Gleichmäßiges Tempo auf den Balken / Graustufen statt Farben | Even pace on the bars / Greyscale instead of colours |
-| `widgetsNeverFetch` | Widgets nutzen dieselben Werte und fragen nie selbst ab. | Widgets use the same values and never fetch on their own. |
+| `paceMarkerHint` (optional) | Gleichmäßiges Tempo auf den Balken | Even pace on the bars |
+| `accessibilityModeTitle`, `accessibilityModeHint` (split of `accessibilityMode`, optional) | Barrierefreiheitsmodus / Kontrastreiche Graustufen | Accessibility mode / High-contrast greyscale |
+
+Changed string: `appTitle` becomes **"AIQuota"** (DE and EN; today "Claude Nutzung" / "Claude
+Usage"). The launcher name `app_name` ("AI Quota") and texts that name the app ("AI Quota Version …",
+notifications) stay as they are unless decided otherwise.
 
 ---
 
@@ -350,7 +384,8 @@ values (colours, sizes, spacing, copy). The sample numbers in them are invented.
 | `Main`, `Main-Light` | Overview |
 | `Details`, `Details-Light` | Account details |
 | `Heatmap`, `Heatmap-Light` | Yearly heatmap |
-| `Settings`, `Settings-Light` | Settings |
+| `Settings`, `Settings-Light` | Settings (interactive: the app-update flow can be clicked through) |
+| `UpdateStates`, `UpdateStates-Light` | App updates: every status, failures, blocked notifications, notifications |
 | `Widgets` | The four widgets, light and dark |
 | `Empty`, `LoginWaiting`, `Loading`, `DetailsEmpty` (+ `-Light`) | States |
 | `WidgetStates` | Widget states, light and dark |
