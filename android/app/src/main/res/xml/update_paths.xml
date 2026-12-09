@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The download folder of app updates (#24), for the package installer. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

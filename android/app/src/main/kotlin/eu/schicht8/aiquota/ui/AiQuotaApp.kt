@@ -42,7 +42,13 @@ class AppContext(
 
 /** The app: the current screen of [AppViewModel.screens], with system back going one step back. */
 @Composable
-fun AiQuotaApp(viewModel: AppViewModel, openUrl: (String) -> Unit, canNotify: () -> Boolean, openNotificationSettings: () -> Unit) {
+fun AiQuotaApp(
+    viewModel: AppViewModel,
+    openUrl: (String) -> Unit,
+    canNotify: () -> Boolean,
+    openNotificationSettings: () -> Unit,
+    askNotificationPermission: () -> Unit,
+) {
     val screens by viewModel.screens.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
@@ -72,7 +78,7 @@ fun AiQuotaApp(viewModel: AppViewModel, openUrl: (String) -> Unit, canNotify: ()
         Screen.Overview -> OverviewScreen(app)
         is Screen.Details -> DetailsScreen(app, screen.accountKey)
         is Screen.Heatmap -> HeatmapScreen(app, screen.accountKey)
-        Screen.Settings -> SettingsScreen(app, canNotify, openNotificationSettings)
+        Screen.Settings -> SettingsScreen(app, canNotify, openNotificationSettings, askNotificationPermission)
     }
 
     loginChoice?.let { choice ->

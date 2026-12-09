@@ -7,6 +7,10 @@
     <!-- Usage notifications (#10), also from the background job. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- App updates from GitHub Releases (#24): hands the verified APK to Android's package
+         installer, which asks the user to confirm. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- No cloud backup: tokens (in noBackupFilesDir anyway) and the usage history never leave
          the device (#19). -->
     <application
@@ -102,5 +106,25 @@
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />
+
+        <!-- App updates (#24): a swiped-away update notification, and the app's own update. -->
+        <receiver
+            android:name=".update.AppUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Lets the package installer read the downloaded APK (#24). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

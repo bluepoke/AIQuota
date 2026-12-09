@@ -33,16 +33,17 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
-    private val notifier get() = (application as AiQuotaApplication).graph.notifier
+    private val graph get() = (application as AiQuotaApplication).graph
+    private val notifier get() = graph.notifier
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) openAccountFrom(intent)
+        if (savedInstanceState == null) openFrom(intent)
         // The channel names follow a change of the system language (which recreates this
         // activity), not only of the app's own setting.
-        notifier.createChannels((application as AiQuotaApplication).graph.strings())
+        graph.createNotificationChannels()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val dark = when (settings.theme) {
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     openUrl = ::openInCustomTab,
                     canNotify = notifier::canNotify,
                     openNotificationSettings = ::openNotificationSettings,
+                    askNotificationPermission = ::requestNotificationPermission,
                 )
             }
         }
@@ -81,6 +83,19 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            // The package installer for a downloaded update (#24): only while in front -
+            // otherwise the updater notifies instead.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                graph.updater.installRequests.collect { install ->
+                    try {
+                        startActivity(install)
+                    } catch (e: ActivityNotFoundException) {
+                        graph.updater.installerUnavailable(e)
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch {
             // Android 13+ asks for the permission - once there is an account to notify about.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(viewModel.accounts, viewModel.settings) { accounts, settings -> accounts.isNotEmpty() && settings.notifications }
@@ -94,18 +109,42 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openAccountFrom(intent)
+        openFrom(intent)
     }
 
-    private fun openAccountFrom(intent: Intent) {
+    override fun onStart() {
+        super.onStart()
+        graph.updater.inForeground = true
+    }
+
+    override fun onStop() {
+        graph.updater.inForeground = false
+        super.onStop()
+    }
+
+    /** A notification's target: an account, or the update section - and its installer. */
+    private fun openFrom(intent: Intent) {
         intent.getStringExtra(EXTRA_ACCOUNT_KEY)?.let(viewModel::openAccount)
-        intent.removeExtra(EXTRA_ACCOUNT_KEY)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) viewModel.openUpdates()
+        if (intent.getBooleanExtra(EXTRA_INSTALL_UPDATE, false)) {
+            viewModel.openUpdates()
+            viewModel.installUpdate()
+        }
+        listOf(EXTRA_ACCOUNT_KEY, EXTRA_OPEN_UPDATES, EXTRA_INSTALL_UPDATE).forEach(intent::removeExtra)
     }
 
     private fun askForNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || viewModel.notificationPermissionAsked || notifier.canNotify()) return
         viewModel.notificationPermissionAsked = true
         requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Asked when the daily update check is switched on (#24); without the permission only
+     * Settings shows a new version. */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifier.canNotify()) {
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun openNotificationSettings() {
@@ -123,6 +162,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** On a notification's intent: the account to open. */
         const val EXTRA_ACCOUNT_KEY = "eu.schicht8.aiquota.ACCOUNT_KEY"
+        /** On an update notification's intent: open Settings at the update, or also install it. */
+        const val EXTRA_OPEN_UPDATES = "eu.schicht8.aiquota.OPEN_UPDATES"
+        const val EXTRA_INSTALL_UPDATE = "eu.schicht8.aiquota.INSTALL_UPDATE"
         private const val FETCH_TICK_MILLIS = 15_000L
     }
 }

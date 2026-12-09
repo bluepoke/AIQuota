@@ -644,10 +644,37 @@ bars keep the usage colours (or the accessibility palette).
    Android" in the list.)
 2. Open it on the phone or tablet and allow installing apps from that source (your browser
    or file manager) when Android asks.
-3. Later versions install over it the same way; accounts, settings and history are kept.
+3. Later versions install over it, from the app itself (see [App updates](#app-updates)) or
+   the same way; accounts, settings and history are kept.
 
-A self-built debug version is signed with a different key, so uninstall it once before
-installing the release APK (this deletes its logins and history).
+A self-built debug build has its own application ID (`eu.schicht8.aiquota.debug`, shown as
+"AI Quota (debug)"), so it installs next to the release app without touching it. A debug
+build from before 1.0.0 used the release app's ID with a different key: uninstall that once
+before installing the release APK (this deletes its logins and history).
+
+#### App updates
+
+Settings → **App updates** ([#24](https://github.com/bluepoke/AIQuota/issues/24)):
+
+- **Check for updates** asks GitHub's release list for the newest **AIQuota for Android**
+  release (Windows releases, drafts and pre-releases don't count) and shows its version,
+  download size and a link to the release - or that you have the newest version, or why
+  the check failed (no network, GitHub refusing requests for now).
+- **Check for updates once a day** (off by default, since it contacts GitHub unasked) does
+  the same in the background and notifies a newer version in its own notification channel,
+  "App updates". **Not now**, or swiping the notification away, stops notifications for
+  that version - Settings still offers it, and the next version is notified again.
+- **Update** downloads the APK (with progress, and **Cancel**; it goes on when you leave
+  the app). Nothing is downloaded before that. The download must match the release's
+  `.sha256` file, be this app, be signed with the release certificate below and have a
+  higher version code; otherwise it's deleted and Settings says why. Then Android's package
+  installer opens and asks for confirmation - the first time also for the permission to
+  install apps from AI Quota. **Install** opens it again later, also after a restart,
+  without another download. A download that finishes in the background notifies instead.
+
+The requests go to GitHub over HTTPS with the User-Agent `AIQuota` only, nothing about you
+or the device. The section only appears in an app signed with the release certificate and
+not installed by a store - not in debug builds.
 
 To check a download, compare it with the `.sha256` file from the same release, and the
 signing certificate with the one below:

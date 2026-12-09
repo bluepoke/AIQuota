@@ -3,8 +3,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- Widget testing from adb (#20), e.g.
-             adb shell am start -n eu.schicht8.aiquota/.widget.WidgetDebugActivity -e pin Bars
-             adb shell am start -n eu.schicht8.aiquota/.widget.WidgetDebugActivity -e redraw true -->
+             adb shell am start -n eu.schicht8.aiquota.debug/eu.schicht8.aiquota.widget.WidgetDebugActivity -e pin Bars
+             adb shell am start -n eu.schicht8.aiquota.debug/eu.schicht8.aiquota.widget.WidgetDebugActivity -e redraw true
+             App updates (#24), see WidgetDebugActivity:
+             adb shell am start -n eu.schicht8.aiquota.debug/eu.schicht8.aiquota.widget.WidgetDebugActivity -e update-pretend 0.9.0 -->
         <activity
             android:name=".widget.WidgetDebugActivity"
             android:exported="true"

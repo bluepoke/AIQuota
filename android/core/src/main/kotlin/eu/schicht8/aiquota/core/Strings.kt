@@ -221,7 +221,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val settingsDisplay get() = t("Anzeige", "Display")
     val accessibilityMode get() = t("Barrierefreiheitsmodus (kontrastreiche Graustufen)", "Accessibility mode (high-contrast greyscale)")
     val showPaceMarkers get() = t("Pace-Markierungen anzeigen", "Show pace markers")
-    val settingsUpdates get() = t("Aktualisierung", "Updates")
+    val settingsUsageUpdates get() = t("Abruf der Nutzung", "Usage updates")
     val pollInterval get() = t("Bei geöffneter App", "While the app is open")
     val backgroundUpdates get() = t("Im Hintergrund", "In the background")
     val backgroundOff get() = t("Aus", "Off")
@@ -237,6 +237,87 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     )
     val notificationChannels get() = t("Arten von Benachrichtigungen…", "Notification types…")
     fun versionLabel(version: String) = t("AI Quota Version $version", "AI Quota version $version")
+
+    // App updates (#24)
+
+    val appUpdates get() = t("App-Updates", "App updates")
+    val checkForUpdates get() = t("Nach Updates suchen", "Check for updates")
+    val dailyUpdateCheck get() = t("Einmal täglich nach Updates suchen", "Check for updates once a day")
+    val dailyUpdateCheckNote get() = t(
+        "Fragt GitHub auch bei geschlossener App nach einer neueren Version und benachrichtigt dich.",
+        "Asks GitHub for a newer version, also while the app is closed, and notifies you.",
+    )
+    val checkingForUpdates get() = t("Suche nach Updates…", "Checking for updates…")
+    val upToDate get() = t("Du hast die neueste Version.", "You have the newest version.")
+    fun updateCheckFailed(error: FetchError): String = when (error) {
+        FetchError.Http(403), FetchError.Http(429) -> t(
+            "GitHub lehnt Anfragen gerade ab. Versuch es später noch einmal.",
+            "GitHub is refusing requests right now. Try again later.",
+        )
+        else -> t("Suche fehlgeschlagen (${fetchError(error)})", "Check failed (${fetchError(error)})")
+    }
+    fun updateAvailable(version: AppVersion, bytes: Long) = t(
+        "Version $version ist verfügbar (${megabytes(bytes)})",
+        "Version $version is available (${megabytes(bytes)})",
+    )
+    val viewRelease get() = t("Release auf GitHub ansehen", "View release on GitHub")
+    val update get() = t("Aktualisieren", "Update")
+    val notNow get() = t("Nicht jetzt", "Not now")
+    val install get() = t("Installieren", "Install")
+    fun downloading(done: Long, total: Long) = t(
+        "Wird geladen… ${megabytes(done)} von ${megabytes(total)}",
+        "Downloading… ${megabytes(done)} of ${megabytes(total)}",
+    )
+    fun updateReady(version: AppVersion) = t(
+        "Version $version ist geladen und geprüft.",
+        "Version $version is downloaded and verified.",
+    )
+    fun updateFailed(reason: UpdateFailure): String = when (reason) {
+        is UpdateFailure.Network -> t("Download fehlgeschlagen (${fetchError(reason.error)})", "Download failed (${fetchError(reason.error)})")
+        UpdateFailure.ChecksumUnreadable -> t(
+            "Die Prüfsummen-Datei des Release ist nicht lesbar. Das Update wurde verworfen.",
+            "The release's checksum file can't be read. The update was discarded.",
+        )
+        UpdateFailure.ChecksumMismatch -> t(
+            "Der Download passt nicht zu seiner Prüfsumme und wurde gelöscht.",
+            "The download doesn't match its checksum and was deleted.",
+        )
+        UpdateFailure.UnreadableApk -> t(
+            "Der Download ist keine lesbare App und wurde gelöscht.",
+            "The download isn't a readable app and was deleted.",
+        )
+        UpdateFailure.OtherApp -> t(
+            "Der Download ist nicht AI Quota und wurde gelöscht.",
+            "The download isn't AI Quota and was deleted.",
+        )
+        UpdateFailure.OtherCertificate -> t(
+            "Der Download ist nicht mit dem Zertifikat von AI Quota signiert und wurde gelöscht.",
+            "The download isn't signed with AI Quota's certificate and was deleted.",
+        )
+        UpdateFailure.NotNewer -> t(
+            "Der Download ist nicht neuer als die installierte Version und wurde gelöscht.",
+            "The download isn't newer than the installed version and was deleted.",
+        )
+    }
+    val updateDownloadGone get() = t(
+        "Das geladene Update ist nicht mehr da. Tippe auf „Aktualisieren“, um es erneut zu laden.",
+        "The downloaded update is gone. Tap \"Update\" to download it again.",
+    )
+    val installerUnavailable get() = t(
+        "Das Installationsprogramm von Android ließ sich nicht öffnen.",
+        "Android's package installer couldn't be opened.",
+    )
+    val updateChannelName get() = t("App-Updates", "App updates")
+    fun updateNotificationTitle(version: AppVersion) = t("AI Quota $version ist verfügbar", "AI Quota $version is available")
+    val updateNotificationText get() = t("Tippe, um es in den Einstellungen zu installieren.", "Tap to install it from Settings.")
+    fun updateReadyTitle(version: AppVersion) = t("AI Quota $version ist bereit", "AI Quota $version is ready")
+    val updateReadyText get() = t("Tippe, um es zu installieren.", "Tap to install it.")
+
+    /** "9.2 MB", "9,2 MB". */
+    fun megabytes(bytes: Long): String {
+        val symbols = DecimalFormatSymbols(Locale.ROOT).apply { decimalSeparator = if (language == AppLanguage.German) ',' else '.' }
+        return DecimalFormat("0.0", symbols).apply { roundingMode = RoundingMode.HALF_UP }.format(bytes / 1_000_000.0) + " MB"
+    }
 
     /** "Every 5 min", "Every 1 h". */
     fun everyInterval(interval: Duration): String {

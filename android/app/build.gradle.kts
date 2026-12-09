@@ -41,6 +41,11 @@ android {
     }
 
     buildTypes {
+        // Its own application ID, so a debug build installs next to the release APK (#22) and
+        // never touches its accounts and history.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")

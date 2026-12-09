@@ -17,7 +17,8 @@ enum class ThemeSetting { System, Light, Dark }
  * The app's settings (#19). [language] and [theme] follow the system by default.
  * [accessibilityMode]: the high-contrast greyscale palette (#12). [pollInterval]: how often
  * each account is fetched while the app is open. [backgroundInterval]: how often all accounts
- * are fetched while it's closed; null turns that off.
+ * are fetched while it's closed; null turns that off. [dailyUpdateCheck]: look for a newer
+ * app version once a day (#24) - off by default, since it contacts GitHub unasked.
  */
 data class AppSettings(
     val language: LanguageSetting = LanguageSetting.System,
@@ -27,6 +28,7 @@ data class AppSettings(
     val notifications: Boolean = true,
     val pollInterval: Duration = POLL_INTERVALS[0],
     val backgroundInterval: Duration? = BACKGROUND_INTERVALS[0],
+    val dailyUpdateCheck: Boolean = false,
 ) {
     companion object {
         /** The choices offered; the first is the default - every 5 minutes, as on Windows. */
@@ -69,6 +71,7 @@ class JsonFileSettingsStore(private val file: File) : SettingsStore {
                 background == 0L -> null
                 else -> background?.let(Duration::ofMinutes)?.takeIf { it in AppSettings.BACKGROUND_INTERVALS } ?: defaults.backgroundInterval
             },
+            dailyUpdateCheck = json.bool("dailyUpdateCheck") ?: defaults.dailyUpdateCheck,
         )
     }
 
@@ -82,6 +85,7 @@ class JsonFileSettingsStore(private val file: File) : SettingsStore {
             put("notifications", settings.notifications)
             put("pollMinutes", settings.pollInterval.toMinutes())
             put("backgroundMinutes", settings.backgroundInterval?.toMinutes() ?: 0L)
+            put("dailyUpdateCheck", settings.dailyUpdateCheck)
         }
         writeAtomically(file, json.toString().toByteArray(Charsets.UTF_8))
     }

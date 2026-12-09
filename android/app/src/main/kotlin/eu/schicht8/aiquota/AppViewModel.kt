@@ -12,6 +12,7 @@ import eu.schicht8.aiquota.core.DailyUsageRecord
 import eu.schicht8.aiquota.core.UsageHistoryRecord
 import eu.schicht8.aiquota.core.LoopbackListener
 import eu.schicht8.aiquota.core.OAuthConfig
+import eu.schicht8.aiquota.update.UpdateUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _screens = MutableStateFlow<List<Screen>>(listOf(Screen.Overview))
     /** The way back: the current screen last. */
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
+
+    /** App updates (#24): what Settings shows, and whether it shows the section at all. */
+    val updates: StateFlow<UpdateUi> = graph.updater.state
+    val updatesOffered: Boolean get() = graph.updater.isOffered
+
+    private val _focusUpdates = MutableStateFlow(false)
+    /** Settings scrolls to the update section once - opened from an update notification. */
+    val focusUpdates: StateFlow<Boolean> = _focusUpdates.asStateFlow()
 
     /** Asked for the notification permission once this run. */
     var notificationPermissionAsked = false
@@ -165,6 +174,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSettings(change: (AppSettings) -> AppSettings) {
         viewModelScope.launch(Dispatchers.IO + showFailure) { graph.updateSettings(change) }
+    }
+
+    fun checkForUpdates() {
+        viewModelScope.launch(Dispatchers.IO + showFailure) { graph.updater.check(userStarted = true) }
+    }
+
+    fun downloadUpdate() = graph.updater.download()
+
+    fun cancelUpdateDownload() = graph.updater.cancelDownload()
+
+    fun installUpdate() {
+        viewModelScope.launch(Dispatchers.IO + showFailure) { graph.updater.install() }
+    }
+
+    fun dismissUpdate() {
+        viewModelScope.launch(Dispatchers.IO + showFailure) { graph.updater.dismiss() }
+    }
+
+    /** Opens Settings at the update section - from an update notification. */
+    fun openUpdates() {
+        _screens.value = listOf(Screen.Overview, Screen.Settings)
+        _focusUpdates.value = true
+    }
+
+    fun updatesFocused() {
+        _focusUpdates.value = false
     }
 
     /** An account's raw history, for the 7-day chart (reads the file the first time). */

@@ -11,7 +11,7 @@ class SettingsTest {
     private val store = JsonFileSettingsStore(file)
 
     @Test
-    fun `defaults - system language and theme, pace markers and notifications on, every 5 minutes, background every 15`() {
+    fun `defaults - system language and theme, pace markers and notifications on, every 5 minutes, background every 15, no daily update check`() {
         val settings = store.load()
 
         assertEquals(
@@ -23,6 +23,7 @@ class SettingsTest {
                 notifications = true,
                 pollInterval = Duration.ofMinutes(5),
                 backgroundInterval = Duration.ofMinutes(15),
+                dailyUpdateCheck = false,
             ),
             settings,
         )
@@ -38,6 +39,7 @@ class SettingsTest {
             notifications = false,
             pollInterval = Duration.ofMinutes(15),
             backgroundInterval = null,
+            dailyUpdateCheck = true,
         )
 
         store.save(changed)

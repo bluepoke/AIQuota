@@ -17,6 +17,9 @@ import eu.schicht8.aiquota.core.OAuthClient
 import eu.schicht8.aiquota.core.Strings
 import eu.schicht8.aiquota.core.UrlConnectionTransport
 import eu.schicht8.aiquota.core.UsageApiClient
+import eu.schicht8.aiquota.update.AppUpdateJobs
+import eu.schicht8.aiquota.update.AppUpdateNotifier
+import eu.schicht8.aiquota.update.AppUpdater
 import eu.schicht8.aiquota.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,16 +35,20 @@ import java.util.Locale
 class AiQuotaApplication : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
 
-    /** Work that lives as long as the process: redrawing the widgets. */
+    /** Work that lives as long as the process: redrawing the widgets, tidying the update folder. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         // Channels exist from the start, so they can be set up in the system settings before
         // the first notification; the background job is (re)scheduled with the saved interval.
-        graph.notifier.createChannels(graph.strings())
+        graph.createNotificationChannels()
         BackgroundUpdates.schedule(this, graph.settings.value.backgroundInterval)
         Widgets.observe(this, graph, scope)
+        scope.launch(Dispatchers.IO) {
+            AppUpdateJobs.scheduleDailyCheck(this@AiQuotaApplication, graph.settings.value.dailyUpdateCheck && graph.updater.isOffered)
+            graph.updater.cleanUp()
+        }
     }
 
     /** The system's theme or language changed: the widgets' bitmaps and texts follow (from
@@ -74,6 +81,7 @@ class AppGraph(private val context: Context) {
     val oauth = OAuthClient(transport, tokens)
     val usageApi = UsageApiClient(transport, oauth, userAgent = claudeCodeVersion::userAgent)
     val notifier = UsageNotifier(context, ::strings, enabled = { _settings.value.notifications })
+    val updater = AppUpdater(context, transport, AppUpdateNotifier(context, ::strings, canNotify = notifier::canNotify))
     val monitor = AccountMonitor(
         accounts, tokens, usageApi, File(context.filesDir, "history"),
         pollInterval = { _settings.value.pollInterval },
@@ -81,6 +89,13 @@ class AppGraph(private val context: Context) {
         alerts = notifier,
         strings = ::strings,
     )
+
+    /** Creates the notification channels, or renames them after a language change. */
+    fun createNotificationChannels() {
+        val strings = strings()
+        notifier.createChannels(strings)
+        updater.notifier.createChannel(strings)
+    }
 
     /** The texts in the chosen language, at the time they're needed. */
     fun strings(): Strings = stringsFor(_settings.value.language, Locale.getDefault())
@@ -92,7 +107,8 @@ class AppGraph(private val context: Context) {
         val after = _settings.updateAndGet(change)
         settingsStore.save(after)
         if (after.backgroundInterval != before.backgroundInterval) BackgroundUpdates.schedule(context, after.backgroundInterval)
-        if (after.language != before.language) notifier.createChannels(strings())
+        if (after.language != before.language) createNotificationChannels()
+        if (after.dailyUpdateCheck != before.dailyUpdateCheck) AppUpdateJobs.scheduleDailyCheck(context, after.dailyUpdateCheck && updater.isOffered)
         if (after.pollInterval != before.pollInterval) monitor.pollIntervalChanged()
     }
 
