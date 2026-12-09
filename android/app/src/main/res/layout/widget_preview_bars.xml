@@ -8,7 +8,16 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/widget_padding"
-    android:paddingVertical="8dp">
+    android:paddingVertical="10dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="2dp"
+        android:singleLine="true"
+        android:text="@string/widget_preview_account"
+        android:textColor="@color/widget_secondary"
+        android:textSize="12sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,19 +27,21 @@
 
         <ImageView
             android:layout_width="0dp"
-            android:layout_height="17dp"
+            android:layout_height="15dp"
             android:layout_weight="1"
             android:importantForAccessibility="no"
             android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_session" />
+            android:src="@drawable/widget_preview_bar_session_compact" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="37% · 1.5h"
+            android:layout_marginStart="10dp"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
+            android:text="@string/widget_preview_session_short"
             android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -41,18 +52,20 @@
 
         <ImageView
             android:layout_width="0dp"
-            android:layout_height="17dp"
+            android:layout_height="15dp"
             android:layout_weight="1"
             android:importantForAccessibility="no"
             android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_week" />
+            android:src="@drawable/widget_preview_bar_week_compact" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="64% · 2d3h"
+            android:layout_marginStart="10dp"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
+            android:text="@string/widget_preview_week_short"
             android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

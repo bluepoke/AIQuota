@@ -126,3 +126,64 @@ object Heatmap {
         return 0xFF000000 or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 }
+
+/** A day in the month grid. [day]: its values, null without samples. [future]: after today -
+ * drawn faintly, not selectable. */
+data class HeatmapDay(val date: LocalDate, val day: DailyUsageRecord?, val future: Boolean) {
+    /** 0-4, null without data. */
+    val level: Int? get() = day?.let { Heatmap.level(it.weekPoints) }
+}
+
+/** One month block: its days from the 1st, and how many blank cells precede the 1st in a
+ * week starting on Monday. */
+data class HeatmapMonth(val year: Int, val month: Int, val leadingBlanks: Int, val days: List<HeatmapDay>)
+
+/**
+ * The yearly heatmap as month calendars (android/design/REDESIGN.md 3.3): the current month and
+ * the 11 before it, plus the figures above them - active days of the days so far, the busiest
+ * week (Monday to Sunday, summed weekly points) and the average share of the weekly quota on an
+ * active day. Null figures when there's no active day.
+ */
+data class HeatmapYear(
+    val months: List<HeatmapMonth>,
+    val activeDays: Int,
+    val totalDays: Int,
+    val busiestWeekPoints: Double?,
+    val busiestWeekStart: LocalDate?,
+    val averageActiveDay: Double?,
+) {
+    val first: LocalDate get() = months.first().let { LocalDate.of(it.year, it.month, 1) }
+
+    companion object {
+        const val MONTHS = 12
+
+        fun build(days: List<DailyUsageRecord>, today: LocalDate): HeatmapYear {
+            val byDate = days.associateBy { it.date }
+            val first = today.withDayOfMonth(1).minusMonths((MONTHS - 1).toLong())
+            val months = (0 until MONTHS).map { i ->
+                val start = first.plusMonths(i.toLong())
+                val monthDays = (0 until start.lengthOfMonth()).map { d ->
+                    val date = start.plusDays(d.toLong())
+                    HeatmapDay(date, byDate[date].takeIf { date <= today }, future = date > today)
+                }
+                HeatmapMonth(start.year, start.monthValue, start.dayOfWeek.value - 1, monthDays)
+            }
+            val past = months.flatMap { it.days }.filter { !it.future }
+            val active = past.filter { (it.level ?: 0) > 0 }
+            val busiest = past.filter { it.day != null }
+                .groupBy { it.date.minusDays((it.date.dayOfWeek.value - 1).toLong()) }
+                .map { (monday, week) -> monday to week.sumOf { it.day!!.weekPoints } }
+                .sortedWith(compareByDescending<Pair<LocalDate, Double>> { it.second }.thenByDescending { it.first })
+                .firstOrNull()
+                ?.takeIf { active.isNotEmpty() }
+            return HeatmapYear(
+                months,
+                activeDays = active.size,
+                totalDays = past.size,
+                busiestWeekPoints = busiest?.second,
+                busiestWeekStart = busiest?.first,
+                averageActiveDay = active.takeIf { it.isNotEmpty() }?.map { it.day!!.weekPoints }?.average(),
+            )
+        }
+    }
+}

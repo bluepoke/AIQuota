@@ -1,23 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An account in the All accounts widget: short name, then its bars (widget_account_bar) or
-     a message. Name and bars share the width 2:5. -->
+<!-- An account in the All accounts widget: its letter, short name, then its bars
+     (widget_account_bar) or a message. Name and bars share the width 2:5. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="36dp"
     android:orientation="horizontal"
-    android:paddingVertical="3dp">
+    android:paddingVertical="2dp">
+
+    <TextView
+        android:id="@+id/avatar"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/widget_avatar"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:textColor="@color/widget_text"
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/name"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
         android:layout_weight="2"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:singleLine="true"
         android:textColor="@color/widget_text"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 
     <LinearLayout
         android:id="@+id/bars"

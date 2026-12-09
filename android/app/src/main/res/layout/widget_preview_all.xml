@@ -8,105 +8,179 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/widget_padding"
-    android:paddingVertical="8dp">
+    android:paddingVertical="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingVertical="3dp">
+        android:minHeight="36dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_avatar"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="W"
+            android:textColor="@color/widget_text"
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:layout_weight="2"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
             android:text="@string/widget_preview_account"
             android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
-        <ImageView
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="17dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="2"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_session" />
-
-        <TextView
-            android:layout_width="36dp"
             android:layout_height="wrap_content"
-            android:gravity="end"
-            android:text="37%"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:layout_weight="5"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageView
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="17dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="2"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_week" />
-
-        <TextView
-            android:layout_width="36dp"
             android:layout_height="wrap_content"
-            android:gravity="end"
-            android:text="64%"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="15dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_bar_session_compact" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="37%"
+                android:textColor="@color/widget_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="15dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_bar_week_compact" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="64%"
+                android:textColor="@color/widget_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingVertical="3dp">
+        android:minHeight="36dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_avatar"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="H"
+            android:textColor="@color/widget_text"
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:layout_weight="2"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
             android:text="@string/widget_preview_account_2"
             android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
-        <ImageView
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="17dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="2"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_low" />
-
-        <TextView
-            android:layout_width="36dp"
             android:layout_height="wrap_content"
-            android:gravity="end"
-            android:text="12%"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:layout_weight="5"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageView
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="17dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="2"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_preview_bar_medium" />
-
-        <TextView
-            android:layout_width="36dp"
             android:layout_height="wrap_content"
-            android:gravity="end"
-            android:text="20%"
-            android:textColor="@color/widget_text"
-            android:textSize="12sp" />
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="15dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_bar_low" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="12%"
+                android:textColor="@color/widget_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="15dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_bar_medium" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="20%"
+                android:textColor="@color/widget_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

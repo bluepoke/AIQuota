@@ -6,4 +6,11 @@
     <!-- The widget picker's previews (static, so without dynamic colours). -->
     <color name="widget_preview_track">#FF505050</color>
     <color name="widget_preview_background">#FF2B2B2B</color>
+    <color name="widget_chip">#FF3A3F48</color>
+    <color name="widget_accent">#FFA9BCFF</color>
+    <color name="widget_on_accent">#FF10151F</color>
+    <color name="widget_track">#FF505050</color>
+    <color name="widget_preview_low">#FF5BD08A</color>
+    <color name="widget_preview_medium">#FFF5B544</color>
+    <color name="widget_preview_medium_dim">#FFAE853B</color>
 </resources>

@@ -5,18 +5,22 @@
     <string name="app_name" translatable="false">AI Quota</string>
 
     <string name="widget_icon_label">Usage icon</string>
-    <string name="widget_icon_description">The tray icon: session and week bars with the session countdown</string>
+    <string name="widget_icon_description">Session and week as rings with the session countdown</string>
     <string name="widget_bars_label">Usage bars</string>
     <string name="widget_bars_description">Session and week with percentages and reset times</string>
     <string name="widget_details_label">Usage details</string>
     <string name="widget_details_description">All bars with reset times and forecast, like the flyout</string>
     <string name="widget_all_label">All accounts</string>
     <string name="widget_all_description">One row per account with session and week</string>
+    <!-- A widget before its first update. -->
+    <string name="widget_loading">Loading…</string>
     <!-- Sample content of the widget picker's previews. -->
     <string name="widget_preview_account">Work</string>
     <string name="widget_preview_account_2">Home</string>
     <string name="widget_preview_session">Session (5h)</string>
     <string name="widget_preview_week">Week</string>
-    <string name="widget_preview_session_reset">Resets 15:30 · in 1.5h</string>
-    <string name="widget_preview_week_reset">Resets Friday 09:00 · in 2d3h</string>
+    <string name="widget_preview_session_reset">Resets 15:30 · in 1:29:59 · pace 70% · forecast 52%</string>
+    <string name="widget_preview_week_reset">Resets Friday 09:00 · in 2d3h · pace 70% · forecast 78%</string>
+    <string name="widget_preview_session_short">37% · 1:29:59</string>
+    <string name="widget_preview_week_short">64% · 2d3h</string>
 </resources>

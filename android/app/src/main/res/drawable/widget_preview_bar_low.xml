@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A usage bar at 12% for the widget picker's preview (#20). -->
+<!-- Session bar (6dp) at 12%. Generated for the widget picker's preview (REDESIGN.md 6). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="120dp"
-    android:height="17dp"
+    android:height="15dp"
     android:viewportWidth="120"
-    android:viewportHeight="17">
-    <path android:fillColor="@color/widget_preview_track" android:pathData="M4,4.5 H116 A4,4 0 0 1 116,12.5 H4 A4,4 0 0 1 4,4.5 Z" />
-    <path android:fillColor="#FF5ABE6E" android:pathData="M4,4.5 H10 A4,4 0 0 1 10,12.5 H4 A4,4 0 0 1 4,4.5 Z" />
+    android:viewportHeight="15">
+    <path android:fillColor="@color/widget_preview_track" android:pathData="M3,4.5 H117 A3,3 0 0 1 117,10.5 H3 A3,3 0 0 1 3,4.5 Z" />
+    <group><clip-path android:pathData="M14.4,4.5 H18.6 A3,3 0 0 1 18.6,10.5 H14.4 A3,3 0 0 1 14.4,4.5 Z" /><path android:fillColor="@color/widget_preview_low" android:pathData="M-6,10.5 h2.83 l6,-6 h-2.83 Z M1.07,10.5 h2.83 l6,-6 h-2.83 Z M8.14,10.5 h2.83 l6,-6 h-2.83 Z M15.21,10.5 h2.83 l6,-6 h-2.83 Z M22.28,10.5 h2.83 l6,-6 h-2.83 Z M29.36,10.5 h2.83 l6,-6 h-2.83 Z M36.43,10.5 h2.83 l6,-6 h-2.83 Z M43.5,10.5 h2.83 l6,-6 h-2.83 Z M50.57,10.5 h2.83 l6,-6 h-2.83 Z M57.64,10.5 h2.83 l6,-6 h-2.83 Z M64.71,10.5 h2.83 l6,-6 h-2.83 Z M71.78,10.5 h2.83 l6,-6 h-2.83 Z M78.85,10.5 h2.83 l6,-6 h-2.83 Z M85.92,10.5 h2.83 l6,-6 h-2.83 Z M92.99,10.5 h2.83 l6,-6 h-2.83 Z M100.07,10.5 h2.83 l6,-6 h-2.83 Z M107.14,10.5 h2.83 l6,-6 h-2.83 Z M114.21,10.5 h2.83 l6,-6 h-2.83 Z" /></group>
+    <path android:fillColor="@color/widget_preview_low" android:pathData="M3,4.5 H11.4 A3,3 0 0 1 11.4,10.5 H3 A3,3 0 0 1 3,4.5 Z" />
+    <path android:fillColor="@color/widget_background" android:pathData="M23,4 h2 v7 h-2 Z M47,4 h2 v7 h-2 Z M71,4 h2 v7 h-2 Z M95,4 h2 v7 h-2 Z" />
 </vector>

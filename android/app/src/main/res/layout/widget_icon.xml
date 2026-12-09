@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon widget: the tray icon, enlarged, with the account's short name below. -->
+<!-- Icon widget (REDESIGN.md 6): session (outer) and week (inner) as rings, the session's
+     countdown in the centre - "4h", in its last hour ticking "18:05" - or "?" without values;
+     the account's short name below. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -7,14 +9,44 @@
     android:background="@drawable/widget_background"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="4dp">
 
-    <ImageView
-        android:id="@+id/icon"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:scaleType="fitCenter" />
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/center"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:singleLine="true"
+            android:textColor="@color/widget_text"
+            android:textSize="11sp" />
+
+        <Chronometer
+            android:id="@+id/center_countdown"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:singleLine="true"
+            android:textColor="@color/widget_text"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/name"
@@ -22,6 +54,6 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:singleLine="true"
-        android:textColor="@color/widget_text"
+        android:textColor="@color/widget_secondary"
         android:textSize="11sp" />
 </LinearLayout>

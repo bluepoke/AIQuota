@@ -184,12 +184,26 @@ object WidgetContent {
         val short = resetsAt?.let { "$percent · ${Strings.formatDuration(Duration.between(now, it))}" } ?: percent
         var lines = section.details.map { WidgetLine(it.text, it.emphasized) }
         var shortCountdown: WidgetLine? = null
-        if (section.key == UsageSections.SESSION_KEY && resetsAt != null) {
-            // The session's time left ticks on, between fetches: Android counts it down.
-            shortCountdown = WidgetLine("${escape(percent)} · %s", countdownTo = resetsAt)
-            val pace = section.paceFraction?.let { strings.paceSuffix((it * 100).roundHalfEven()) }.orEmpty()
-            val resetLine = WidgetLine(strings.resetLineCountdown(resetsAt, now) + escape(pace), countdownTo = resetsAt)
-            lines = listOf(resetLine) + lines.drop(1)
+        if (section.key == UsageSections.SESSION_KEY || section.key == UsageSections.WEEK_KEY) {
+            // One caption (REDESIGN.md 6): reset, pace and forecast - "Reset 13:50 · in 4:18:29 ·
+            // Pace 14% · Forecast 52%". Below it only a forecast that reaches the limit; limit
+            // resets are the widget's chip.
+            val forecast = section.projectedPercent?.let { strings.forecastSuffix(it.coerceIn(0.0, 100.0).roundHalfEven()) }.orEmpty()
+            val hasResetLine = section.key == UsageSections.SESSION_KEY || resetsAt != null
+            val caption = if (section.key == UsageSections.SESSION_KEY && resetsAt != null) {
+                // The session's time left ticks on, between fetches: Android counts it down.
+                shortCountdown = WidgetLine("${escape(percent)} · %s", countdownTo = resetsAt)
+                val pace = section.paceFraction?.let { strings.paceSuffix((it * 100).roundHalfEven()) }.orEmpty()
+                WidgetLine(strings.resetLineCountdown(resetsAt, now) + escape(pace + forecast), countdownTo = resetsAt)
+            } else if (hasResetLine) {
+                WidgetLine(section.details.first().text + forecast)
+            } else {
+                forecast.removePrefix(" · ").takeIf { it.isNotEmpty() }?.let { WidgetLine(it) }
+            }
+            val rest = section.details.drop(if (hasResetLine) 1 else 0)
+                .filter { it.emphasized && !it.opensUsagePage }
+                .map { WidgetLine(it.text, emphasized = true) }
+            lines = listOfNotNull(caption) + rest
         }
         return WidgetSection(section, percent, short, shortCountdown, lines)
     }

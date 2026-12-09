@@ -7,11 +7,22 @@
     <color name="widget_text">#FF1A1A1A</color>
     <color name="widget_secondary">#FF606060</color>
     <dimen name="widget_radius">16dp</dimen>
-    <dimen name="widget_padding">10dp</dimen>
+    <dimen name="widget_padding">14dp</dimen>
     <!-- Below Android 12 the value column has a fixed width (12+ measures the text). -->
-    <dimen name="widget_value_width">84dp</dimen>
+    <dimen name="widget_value_width">92dp</dimen>
     <dimen name="widget_value_width_narrow">36dp</dimen>
     <!-- The widget picker's previews (static, so without dynamic colours). -->
     <color name="widget_preview_track">#FFD6D6D6</color>
     <color name="widget_preview_background">#FFF9F9F9</color>
+    <!-- Redesign (REDESIGN.md 6): tonal buttons, avatars and chips; the accent for the limit-reset
+         chip and buttons; the bars' empty track, also for the skeletons. -->
+    <color name="widget_chip">#FFE6E9F0</color>
+    <color name="widget_accent">#FF3050C8</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_track">#FFD6D6D6</color>
+    <!-- The previews' low level (the app's light palette). -->
+    <color name="widget_preview_low">#FF1E9B53</color>
+    <color name="widget_preview_medium">#FFB86E00</color>
+    <!-- The week ring's lighter shade: the level colour 35 % towards the background. -->
+    <color name="widget_preview_medium_dim">#FFCF9F57</color>
 </resources>

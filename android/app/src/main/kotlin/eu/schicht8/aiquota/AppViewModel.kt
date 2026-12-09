@@ -30,9 +30,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.minutes
 
-/** A login waiting for the browser. [linkCopied]: the link went to the clipboard instead.
- * [id] tells two logins for the same account apart. */
-data class LoginInProgress(val targetKey: String?, val linkCopied: Boolean, val id: Long)
+/** A login waiting for the browser. [linkReady]: its link exists and can be copied;
+ * [copies] counts how often it was copied (each copy shows a snackbar). [id] tells two logins
+ * for the same account apart. */
+data class LoginInProgress(val targetKey: String?, val id: Long, val linkReady: Boolean = false, val copies: Int = 0)
 
 /** A screen of the app; the overview is the start. */
 sealed interface Screen {
@@ -74,6 +75,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val login: StateFlow<LoginInProgress?> = _login.asStateFlow()
     private var loginJob: Job? = null
     private var loginCount = 0L
+    /** The consent page of the login with this id, for "Copy link". */
+    private var loginUrl: Pair<Long, String>? = null
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-off messages for a snackbar: where a login went, why it failed. */
@@ -116,14 +119,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun startLogin(targetKey: String?, copyLink: Boolean) {
         if (_login.value != null) return
-        val login = LoginInProgress(targetKey, copyLink, ++loginCount)
+        val login = LoginInProgress(targetKey, ++loginCount)
         _login.value = login
         loginJob = viewModelScope.launch {
             val strings = strings()
             try {
                 withContext(Dispatchers.IO) { LoopbackListener.bindFirstAvailable() }.use { listener ->
                     val request = graph.oauth.beginLogin(OAuthConfig.redirectUri(listener.port))
-                    if (copyLink) copyToClipboard(request.authorizeUrl) else _openUrls.send(request.authorizeUrl)
+                    loginUrl = login.id to request.authorizeUrl
+                    _login.update { if (it?.id == login.id) it.copy(linkReady = true) else it }
+                    if (copyLink) copyLoginLink() else _openUrls.send(request.authorizeUrl)
 
                     val redirect = withTimeout(5.minutes) { listener.waitForRedirect(strings, RETURN_URL) }
                     val tokens = withContext(Dispatchers.IO) { graph.oauth.completeLogin(request, redirect) }
@@ -147,12 +152,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Ends [login] only - not a newer one started after it was cancelled. */
     private fun endLogin(login: LoginInProgress) {
-        _login.compareAndSet(login, null)
+        _login.update { if (it?.id == login.id) null else it }
     }
 
     fun cancelLogin() {
         loginJob?.cancel()
         _login.value = null
+    }
+
+    /** "Copy link" on the login banner: the consent page to open in a browser of one's choice. */
+    fun copyLoginLink() {
+        val current = _login.value ?: return
+        val (id, url) = loginUrl ?: return
+        if (id != current.id) return
+        copyToClipboard(url)
+        _login.update { if (it?.id == id) it.copy(copies = it.copies + 1) else it }
     }
 
     fun rename(key: String, shortName: String) {

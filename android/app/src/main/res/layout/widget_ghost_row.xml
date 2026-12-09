@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A placeholder account row: dashed avatar, two empty tracks. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="30dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:background="@drawable/widget_ghost_avatar" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_skeleton" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_skeleton" />
+</LinearLayout>

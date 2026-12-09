@@ -617,8 +617,9 @@ intervals and notifications.
 Four widgets ([#20](https://github.com/bluepoke/ClaudeUsage/issues/20)) bring the tray
 icon's glance to the home screen:
 
-- **Icon** (1×1): the tray icon, enlarged - session, week and credit bars with the session
-  countdown ring and weekly pace marker - with the account's short name below.
+- **Icon** (1×1): two rings - session outside, week inside, each with its pace marker - and
+  the time left in the session in the middle ("4h", counting down as "MM:SS" in the last
+  hour), with the account's short name below.
 - **Bars** (2×1): session and week with percentages and reset times ("37% · 1:29:59",
   "82% · 2d3h"); the session counts down by itself. Too narrow, it shows only percentages.
 - **Details** (4×2): like the flyout - every bar with reset day and time, pace, forecast and

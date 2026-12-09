@@ -13,37 +13,62 @@ import eu.schicht8.aiquota.core.CardPalette
 import eu.schicht8.aiquota.core.UsagePalette
 import eu.schicht8.aiquota.core.UsageSection
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Draws a usage bar as the Windows flyout draws it (AIQuota/UsageBarRenderer.cs DrawBar):
- * track, the forecast's projection as a dimmed, hatched extension, the fill in the level's
- * colour (with a notch above 80% in the greyscale palette), scale ticks, and the pace marker.
- * An outline-only track while no session has started.
+ * Draws a usage bar (android/design/REDESIGN.md 4.1, 4.2): track, the forecast's projection as
+ * diagonal stripes from the current value to the projected one, the fill in the level's colour
+ * (with a notch above 80% in the greyscale palette), segment gaps, and the pace marker. An
+ * outline-only track while no session has started.
  *
  * One drawing code for the app's cards (on a Compose canvas) and the home screen widgets (as a
  * bitmap, #20), sized by the caller in pixels for the screen's density, so it stays sharp.
  */
 object UsageBarPainter {
+    /** The bar in the Details widget. */
     const val BAR_HEIGHT_DP = 8f
+
+    /** The bar in the overview's tiles and the compact widgets. */
+    const val COMPACT_BAR_HEIGHT_DP = 6f
 
     /** Room above and below the bar for the pace marker, which sticks out by 3dp plus its outline. */
     const val MARKER_MARGIN_DP = 4.5f
 
-    /** The whole height, marker included. */
+    /** The whole height of a [BAR_HEIGHT_DP] bar, marker included. */
     const val HEIGHT_DP = BAR_HEIGHT_DP + 2 * MARKER_MARGIN_DP
+
+    /** The whole height of a bar [barHeightDp] high, marker included. */
+    fun heightDp(barHeightDp: Float) = barHeightDp + 2 * MARKER_MARGIN_DP
+
+    /** The projection's stripes, measured across them: 2dp stripe, 3dp gap. */
+    private const val STRIPE_DP = 2f
+    private const val STRIPE_PERIOD_DP = 5f
+
+    /** The segment gaps' width. */
+    private const val SEGMENT_GAP_DP = 2f
 
     /**
      * Draws [section] [width] pixels wide at the top of [canvas]. [background]: the colour
      * behind the bar, for the gaps of the scale ticks and around the pace marker; null cuts
      * those out instead (transparent) - for a bitmap whose background isn't known, like a
-     * widget's.
+     * widget's. [barHeightDp]: [BAR_HEIGHT_DP] or [COMPACT_BAR_HEIGHT_DP]; the canvas needs
+     * [heightDp] of it.
      */
-    fun draw(canvas: Canvas, section: UsageSection, width: Float, density: Float, card: CardPalette, usage: UsagePalette, background: Int?) {
+    fun draw(
+        canvas: Canvas,
+        section: UsageSection,
+        width: Float,
+        density: Float,
+        card: CardPalette,
+        usage: UsagePalette,
+        background: Int?,
+        barHeightDp: Float = BAR_HEIGHT_DP,
+    ) {
         fun dp(value: Float) = value * density
-        val height = dp(BAR_HEIGHT_DP)
+        val height = dp(barHeightDp)
         val top = dp(MARKER_MARGIN_DP)
         val radius = height / 2f
         val clamped = section.percent.coerceIn(0, 100)
@@ -66,28 +91,25 @@ object UsageBarPainter {
             }
         }
 
-        // Projection: from the start to the projected level, dimmed and striped.
+        // Projection: from the current value to the projected one, in the current value's
+        // colour - diagonal stripes with the track showing between them, the right end rounded
+        // like the track. The fill covers its rounded start.
+        val fillWidth = if (clamped > 0) min(max(width * clamped / 100f, height), width) else 0f
         val projected = section.projectedPercent
         if (projected != null && projected > clamped) {
             val level = projected.coerceIn(0.0, 100.0)
             val projectionWidth = min(max(width * (level / 100).toFloat(), height), width)
-            val color = usage.forPercent(ceil(level).toInt()).toInt()
-            canvas.withClip(roundRectPath(0f, top, projectionWidth, height, radius)) {
-                paint.fill(withAlpha(color, 70))
-                canvas.drawRect(0f, top, projectionWidth, top + height, paint)
-                paint.stroke(withAlpha(color, 170), dp(1.5f))
-                val spacing = dp(9f)
-                var x = -height
-                while (x < projectionWidth) {
-                    canvas.drawLine(x, top + height, x + height, top, paint)
-                    x += spacing
+            val start = max(0f, fillWidth - radius)
+            if (projectionWidth > fillWidth) {
+                canvas.withClip(roundRectPath(0f, top, projectionWidth, height, radius)) {
+                    canvas.clipRect(start, top, projectionWidth, top + height)
+                    drawStripes(canvas, paint, start, projectionWidth, top, height, usage.forPercent(clamped).toInt(), density)
                 }
             }
         }
 
         // Fill
         if (clamped > 0) {
-            val fillWidth = min(max(width * clamped / 100f, height), width)
             paint.fill(usage.forPercent(clamped).toInt())
             canvas.drawRoundRect(RectF(0f, top, fillWidth, top + height), radius, radius, paint)
             if (usage.marksHighLevel && UsagePalette.isHigh(clamped)) {
@@ -100,15 +122,15 @@ object UsageBarPainter {
             }
         }
 
-        // Scale ticks: thin gaps in the background colour (on an outline there's nothing to cut
-        // a gap into, so they take the outline's colour).
+        // Segments: gaps in the background colour (on an outline there's nothing to cut a gap
+        // into, so they take the outline's colour).
         if (section.sections >= 2) {
             when {
                 section.outlineOnly -> paint.fill(outlineColor)
-                background != null -> paint.fill(withAlpha(background, 190))
-                else -> paint.cut(190)
+                background != null -> paint.fill(background)
+                else -> paint.cut(255)
             }
-            val tickWidth = max(1f, dp(1f).roundToInt().toFloat())
+            val tickWidth = max(1f, dp(SEGMENT_GAP_DP).roundToInt().toFloat())
             for (i in 1 until section.sections) {
                 val x = (width * i / section.sections - tickWidth / 2f).roundToInt().toFloat()
                 canvas.drawRect(x, top, x + tickWidth, top + height, paint)
@@ -129,13 +151,40 @@ object UsageBarPainter {
         }
     }
 
+    /**
+     * Diagonal stripes at -45° (rising to the right) in [color], [STRIPE_DP] wide every
+     * [STRIPE_PERIOD_DP], measured across them, between [left] and [right]; the caller clips.
+     * Shared with the rings, which draw the same pattern along their projection arc.
+     */
+    fun drawStripes(canvas: Canvas, paint: Paint, left: Float, right: Float, top: Float, height: Float, color: Int, density: Float) {
+        paint.stroke(color, STRIPE_DP * density)
+        // Measured across the stripes; along the bar a 45° stripe repeats every period * √2.
+        val spacing = STRIPE_PERIOD_DP * density * SQRT_2
+        // Anchored at x = 0, so a bar's stripes don't shift as its value changes.
+        var x = floor((left - height) / spacing) * spacing
+        while (x < right) {
+            canvas.drawLine(x, top + height, x + height, top, paint)
+            x += spacing
+        }
+    }
+
+    private const val SQRT_2 = 1.4142135f
+
     /** The bar as a bitmap [widthPx] wide, its background cut out. [dimmed]: faded, for stale
      * values. */
-    fun bitmap(section: UsageSection, widthPx: Int, density: Float, card: CardPalette, usage: UsagePalette, dimmed: Boolean): Bitmap {
-        val bitmap = createBitmap(max(widthPx, 1), ceil(HEIGHT_DP * density).toInt())
+    fun bitmap(
+        section: UsageSection,
+        widthPx: Int,
+        density: Float,
+        card: CardPalette,
+        usage: UsagePalette,
+        dimmed: Boolean,
+        barHeightDp: Float = BAR_HEIGHT_DP,
+    ): Bitmap {
+        val bitmap = createBitmap(max(widthPx, 1), ceil(heightDp(barHeightDp) * density).toInt())
         val canvas = Canvas(bitmap)
         if (dimmed) canvas.saveLayerAlpha(null, DIMMED_ALPHA)
-        draw(canvas, section, bitmap.width.toFloat(), density, card, usage, background = null)
+        draw(canvas, section, bitmap.width.toFloat(), density, card, usage, background = null, barHeightDp = barHeightDp)
         if (dimmed) canvas.restore()
         return bitmap
     }

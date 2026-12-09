@@ -28,16 +28,24 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
 
     // ------------------------------------------------------------------ app and accounts
 
-    val appTitle get() = t("Claude Nutzung", "Claude Usage")
+    val appTitle get() = "AIQuota"
     val accountUnnamed get() = t("Konto (Name noch unbekannt)", "Account (name not known yet)")
 
     /** The account's short name or profile label, or that it isn't known yet. */
     fun accountName(account: SavedAccount): String = account.displayName ?: accountUnnamed
     val addAccount get() = t("Konto hinzufügen", "Add account")
+    val noAccountsTitle get() = t("Noch kein Konto", "No account yet")
+    /** Below [noAccountsTitle] on the empty overview. */
     val noAccounts get() = t(
-        "Noch kein Konto. Melde dich mit deinem Claude-Konto an, um seine Nutzung zu sehen.",
-        "No account yet. Log in with your Claude account to see its usage.",
+        "Melde dich mit deinem Claude-Konto an, um seine Nutzung zu sehen.",
+        "Log in with your Claude account to see its usage.",
     )
+    val featureCountdown get() = t("Sitzung und Woche mit Reset-Countdown", "Session and week with reset countdown")
+    val featureNotify get() = t("Hinweis bei 90 % und vor dem Sitzungslimit", "Alerts at 90% and before the session limit")
+    val featureWidgets get() = t("Widgets für den Startbildschirm", "Home screen widgets")
+    val addingAccount get() = t("Konto wird hinzugefügt", "Adding account")
+    val logInWithClaude get() = t("Mit Claude anmelden", "Log in with Claude")
+    val loginOpensBrowser get() = t("Die Anmeldung öffnet deinen Browser.", "Logging in opens your browser.")
     val loginRequired get() = t("Anmeldung erforderlich", "Login required")
     val logIn get() = t("Anmelden", "Log in")
     val logInAgain get() = t("Erneut anmelden", "Log in again")
@@ -67,6 +75,10 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val addAccountOpenBrowser get() = t("Im Browser öffnen", "Open in browser")
     val addAccountCopyLink get() = t("Link kopieren", "Copy link")
     val loginInProgress get() = t("Warte auf die Anmeldung im Browser…", "Waiting for the sign-in in the browser…")
+    val loginNoBrowserHint get() = t(
+        "Kein Browser geöffnet? Kopiere den Link und öffne ihn selbst.",
+        "No browser opened? Copy the link and open it yourself.",
+    )
     val loginLinkCopied get() = t(
         "Anmeldelink kopiert. Öffne ihn im Browser - danach geht es hier weiter.",
         "Sign-in link copied. Open it in the browser - this continues afterwards.",
@@ -153,8 +165,138 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         return t("Reset $day · ${countdown(resetsAt, now)}", "Resets $day · ${countdown(resetsAt, now)}")
     }
 
+    /** A usage ring's content description: "Session 30 percent, forecast 52 percent, pace 14
+     * percent" - forecast and pace only when given. [paceFraction]: 0-1 of the window. */
+    fun ringDescription(label: String, percent: Int, projectedPercent: Double?, paceFraction: Double?): String {
+        val parts = mutableListOf(t("$label $percent Prozent", "$label $percent percent"))
+        projectedPercent?.let { p ->
+            val value = p.coerceIn(0.0, 100.0).roundHalfEven()
+            parts += t("Prognose $value Prozent", "forecast $value percent")
+        }
+        paceFraction?.let { f ->
+            val value = (f.coerceIn(0.0, 1.0) * 100).roundHalfEven()
+            parts += t("Pace $value Prozent", "pace $value percent")
+        }
+        return parts.joinToString(", ")
+    }
+
+    // ------------------------------------------------------------------ overview (redesign)
+
+    /** "3 accounts · updated 09:31", without the time while nothing has been fetched yet. */
+    /** "3 Konten · Stand 09:31"; while [fetching], "3 Konten · Wird aktualisiert…". */
+    fun overviewSubtitle(accounts: Int, updated: Instant?, fetching: Boolean = false): String {
+        val count = if (accounts == 1) t("1 Konto", "1 account") else t("$accounts Konten", "$accounts accounts")
+        if (fetching) return "$count · $refreshing"
+        return updated?.let { count + t(" · Stand ${it.local().format(HM)}", " · updated ${it.local().format(HM)}") } ?: count
+    }
+
+    // Card states
+    val firstFetch get() = t("Erster Abruf…", "First fetch…")
+    val retry get() = t("Erneut", "Retry")
+    /** "Wird aktualisiert… · zuletzt 09:26" - refreshing, with the shown values' time. */
+    fun refreshingSince(time: Instant) = t("Wird aktualisiert… · zuletzt ${time.local().format(HM)}", "Refreshing… · last ${time.local().format(HM)}")
+    /** "Werte von 08:12 · 31 % / 40 %" - after a failed fetch: the last values (session / week). */
+    fun staleValues(time: Instant, sessionPercent: Int, weekPercent: Int) =
+        t("Werte von ${time.local().format(HM)} · $sessionPercent % / $weekPercent %", "Values from ${time.local().format(HM)} · $sessionPercent% / $weekPercent%")
+
+    val forecastLegend get() = t("Schraffur = Prognose bis Reset", "Hatched = forecast until reset")
+    val sessionTileLabel get() = t("Sitzung · 5 h", "Session · 5 h")
+    val notStartedShort get() = t("Nicht gestartet", "Not started")
+
+    /** A tile's caption: "4:18:29 · Reset 13:50", "1d 23h · Reset Fr 09:00". */
+    fun tileCaption(resetsAt: Instant, now: Instant): String {
+        val remaining = Duration.between(now, resetsAt)
+        val clock = if (remaining.isNegative || remaining.isZero) t("in Kürze", "shortly") else formatClock(remaining)
+        return t("$clock · Reset ${shortDayTime(resetsAt, now)}", "$clock · resets ${shortDayTime(resetsAt, now)}")
+    }
+
+    /** The session window's short name, "Session" (the week's is [weekTitle]). */
+    val sessionName get() = t("Sitzung", "Session")
+
+    /** "Week pace 72% · on track" - on track while usage isn't above the pace; without the
+     * verdict when [onTrack] is null. */
+    fun paceChip(session: Boolean, pacePercent: Int, onTrack: Boolean?): String {
+        val window = if (session) sessionName else weekTitle
+        val chip = t("Pace $window $pacePercent %", "$window pace $pacePercent%")
+        val verdict = onTrack?.let { if (it) t("gut im Plan", "on track") else t("über Plan", "above pace") }
+        return verdict?.let { "$chip · $it" } ?: chip
+    }
+
+    /** "1 full reset · until Thu 23:00" - an available limit reset as a chip. */
+    fun limitResetChip(offer: LimitResetOffer, now: Instant): String {
+        val text = "${offer.count} ${limitResetName(offer.kind, offer.count)}"
+        return offer.firstEndsAt?.let { text + t(" · bis ${shortDayTime(it, now)}", " · until ${shortDayTime(it, now)}") } ?: text
+    }
+
+    /** "Forecast: session limit reached at 10:58" ("on Fri at 14:00" for another day). */
+    fun forecastHitsLimit(session: Boolean, at: Instant, now: Instant): String {
+        val local = at.local()
+        val today = local.toLocalDate() == now.local().toLocalDate()
+        val time = local.format(HM)
+        val window = if (session) t("Sitzungslimit", "session limit") else t("Wochenlimit", "weekly limit")
+        val moment = if (today) t("um $time", "at $time") else t("am ${weekdayShort(local)} um $time", "on ${weekdayShort(local)} at $time")
+        return t("Prognose: $window $moment erreicht", "Forecast: $window reached $moment")
+    }
+
+    val pullToRefresh get() = t("Zum Aktualisieren ziehen", "Pull to refresh")
+
+    // ------------------------------------------------------------------ details (redesign)
+
+    /** "Updated 09:31 · next fetch in 4 min" - without the next fetch when it's due. */
+    fun detailsStatus(fetchedAt: Instant, nextFetchAt: Instant?, now: Instant): String {
+        val updated = t("Stand ${fetchedAt.local().format(HM)}", "Updated ${fetchedAt.local().format(HM)}")
+        val minutes = nextFetchAt?.let { Duration.between(now, it) }?.takeIf { !it.isNegative && !it.isZero }
+            ?.let { (it.toSeconds() + 59) / 60 } ?: return updated
+        return updated + t(" · nächste Abfrage in $minutes Min.", " · next fetch in $minutes min")
+    }
+
+    /** Below a ring: "Reset today 13:50", "Reset Fri 09:00". */
+    fun ringResetLine(resetsAt: Instant, now: Instant): String {
+        val local = resetsAt.local()
+        return if (local.toLocalDate() == now.local().toLocalDate()) {
+            t("Reset heute ${local.format(HM)}", "Resets today ${local.format(HM)}")
+        } else {
+            t("Reset ${weekdayShort(local)} ${local.format(HM)}", "Resets ${weekdayShort(local)} ${local.format(HM)}")
+        }
+    }
+
+    /** "Forecast: session 52% · week 64%" - either part only when known. */
+    fun forecastChip(sessionPercent: Int?, weekPercent: Int?): String {
+        val parts = listOfNotNull(
+            sessionPercent?.let { t("Sitzung $it %", "session $it%") },
+            weekPercent?.let { t("Woche $it %", "week $it%") },
+        )
+        return t("Prognose: ", "Forecast: ") + parts.joinToString(" · ")
+    }
+
+    val furtherLimitsTitle get() = t("Weitere Limits", "Further limits")
+
+    /** "1 full reset available". */
+    fun limitResetBannerTitle(offer: LimitResetOffer) =
+        t("${offer.count} ${limitResetName(offer.kind, offer.count)} verfügbar", "${offer.count} ${limitResetName(offer.kind, offer.count)} available")
+
+    /** "Use by Thu 23:00 · in 1d13h", or null without an end. */
+    fun limitResetBannerDetail(offer: LimitResetOffer, now: Instant): String? = offer.firstEndsAt?.let { end ->
+        t("Einlösbar bis ${shortDayTime(end, now)} · ${countdown(end, now)}", "Use by ${shortDayTime(end, now)} · ${countdown(end, now)}")
+    }
+
+    val historySubtitle get() = t("Woche kumuliert", "Week, cumulative")
+    val today get() = t("Heute", "Today")
+    val legendForecast get() = t("Prognose", "Forecast")
+
+    /** The 7-day chart's forecast bar when tapped: "Forecast Fri 09:00 · 64%". */
+    fun chartForecastPoint(time: Instant, percent: Double): String {
+        val local = time.local()
+        return t("Prognose ", "Forecast ") + "${weekdayShort(local)} ${local.format(HM)} · ${percent.roundHalfEven()}%"
+    }
+
+    val heatmapPreviewTitle get() = t("Jahres-Heatmap", "Yearly heatmap")
+    val open get() = t("Öffnen", "Open")
+
     /** " · pace 43%", or empty without a pace. */
     fun paceSuffix(pacePercent: Int?) = pacePercent?.let { t(" · Pace $it%", " · pace $it%") } ?: ""
+    /** " · Prognose 52%" - a widget caption's forecast at the reset. */
+    fun forecastSuffix(projectedPercent: Int) = t(" · Prognose $projectedPercent%", " · forecast $projectedPercent%")
 
     fun forecastLimitIn(timeToLimit: Duration) = t(
         "Limit in ~${formatDuration(timeToLimit)} beim aktuellen Verbrauch",
@@ -216,11 +358,14 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val followSystem get() = t("Wie das System", "System default")
     val languageGerman get() = "Deutsch"
     val languageEnglish get() = "English"
+    val themeSystem get() = "System"
     val themeLight get() = t("Hell", "Light")
     val themeDark get() = t("Dunkel", "Dark")
     val settingsDisplay get() = t("Anzeige", "Display")
-    val accessibilityMode get() = t("Barrierefreiheitsmodus (kontrastreiche Graustufen)", "Accessibility mode (high-contrast greyscale)")
+    val accessibilityModeTitle get() = t("Barrierefreiheitsmodus", "Accessibility mode")
+    val accessibilityModeHint get() = t("Kontrastreiche Graustufen", "High-contrast greyscale")
     val showPaceMarkers get() = t("Pace-Markierungen anzeigen", "Show pace markers")
+    val paceMarkerHint get() = t("Gleichmäßiges Tempo auf den Balken", "Even pace on the bars")
     val settingsUsageUpdates get() = t("Abruf der Nutzung", "Usage updates")
     val pollInterval get() = t("Bei geöffneter App", "While the app is open")
     val backgroundUpdates get() = t("Im Hintergrund", "In the background")
@@ -329,22 +474,35 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     // ------------------------------------------------------------------ 7-day chart
 
     val historyTitle get() = t("Letzte 7 Tage", "Last 7 days")
-    val legendUsage get() = t("Woche", "Week")
-    val legendPace get() = t("Pace", "Even pace")
+    val legendUsage get() = t("Nutzung", "Usage")
+    val legendPace get() = t("Gleichmäßiges Tempo", "Even pace")
 
     /** Shown instead of the chart until there's enough history - with an estimate of how long
      * that takes while the app keeps fetching ([remaining] zero or less: the next fetch does). */
-    fun collectingData(minPoints: Int, minSpan: Duration, remaining: Duration): String {
+    fun collectingData(minPoints: Int, minSpan: Duration, remaining: Duration): String =
+        "$collectingTitle ${collectingDataHint(minPoints, minSpan, remaining)}"
+
+    val collectingTitle get() = t("Sammle Daten…", "Collecting data…")
+
+    /** [collectingData] without its title - below the progress bar of the empty chart. */
+    fun collectingDataHint(minPoints: Int, minSpan: Duration, remaining: Duration): String {
         val eta = if (remaining > Duration.ZERO) {
             t("Noch ca. ${formatDuration(remaining)}.", "About ${formatDuration(remaining)} to go.")
         } else {
             t("Mit dem nächsten Update.", "With the next refresh.")
         }
         return t(
-            "Sammle Daten… Das Diagramm erscheint ab $minPoints Datenpunkten mit insgesamt mindestens ${formatDuration(minSpan)} Abstand. $eta",
-            "Collecting data… The chart appears once there are at least $minPoints data points spanning at least ${formatDuration(minSpan)} in total. $eta",
+            "Das Diagramm erscheint ab $minPoints Datenpunkten mit insgesamt mindestens ${formatDuration(minSpan)} Abstand. $eta",
+            "The chart appears once there are at least $minPoints data points spanning at least ${formatDuration(minSpan)} in total. $eta",
         )
     }
+
+    /** "2 von 3" - data points collected of those needed. */
+    fun collectingProgress(points: Int, needed: Int) = t("$points von $needed", "$points of $needed")
+    /** "40 Min. von 1 h" - once there are enough points, the time they span of that needed. */
+    fun collectingSpan(span: Duration, needed: Duration) =
+        t("${formatDuration(span)} von ${formatDuration(needed)}", "${formatDuration(span)} of ${formatDuration(needed)}")
+    val forecastPending get() = t("Prognose folgt, sobald genug Daten da sind", "Forecast follows once there's enough data")
 
     /** "Mon 14:30 · 62%". */
     fun chartPoint(time: Instant, percent: Double): String {
@@ -363,6 +521,9 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val heatmapMore get() = t("Mehr", "More")
     val heatmapNoData get() = t("Keine Daten", "No data")
     val heatmapNoUsageYet get() = t("Im letzten Jahr wurde noch keine Nutzung aufgezeichnet", "No usage recorded in the last year yet")
+    val heatmapStartsToday get() = t("Ab heute füllt sich die Übersicht mit jedem Abruf.", "From today on, every fetch fills it in.")
+    /** The empty heatmap's text: nothing yet, and that it fills from today. */
+    val heatmapNoUsageYetText get() = "$heatmapNoUsageYet. $heatmapStartsToday"
     val heatmapTapHint get() = t("Tippe auf einen Tag, um seine Werte zu sehen.", "Tap a day to see its values.")
 
     /** Short month name, 1 = January. */
@@ -399,6 +560,31 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
             "${monday.dayOfMonth} ${monthShort(monday.monthValue)} – ${sunday.dayOfMonth} ${monthShort(sunday.monthValue)}",
         )
     }
+
+    // Month grid (redesign)
+
+    /** "Work · last 12 months". */
+    fun heatmapSubtitle(accountName: String) = t("$accountName · letzte 12 Monate", "$accountName · last 12 months")
+    val heatmapActiveDays get() = t("Aktive Tage", "Active days")
+    fun heatmapOfDays(total: Int) = t("von $total", "of $total")
+    val heatmapBusiestWeek get() = t("Stärkste Woche", "Busiest week")
+    val heatmapAvgDay get() = t("Ø aktiver Tag", "Avg. active day")
+    val heatmapOfWeek get() = t("der Woche", "of the week")
+    val heatmapSessionPeak get() = t("Sitzungsspitze", "Session peak")
+    val heatmapActiveHours get() = t("aktiv", "active")
+    val heatmapWeeksStartMonday get() = t("Wochen beginnen montags", "Weeks start on Monday")
+    val heatmapNoDataDay get() = t("Keine Daten – die App lief an diesem Tag nicht.", "No data – the app wasn't running that day.")
+
+    /** The selected day's heading, with " · today" for today. */
+    fun heatmapSelectedDate(date: LocalDate, isToday: Boolean) = heatmapDate(date) + if (isToday) t(" · heute", " · today") else ""
+
+    /** A share in the heatmap's figures: "98 %" ("98%" in English). */
+    fun heatmapPercent(value: Double): String = value.roundHalfEven().let { t("$it %", "$it%") }
+
+    /** "2026", or "2025 – 2026" when the months span two years. */
+    fun heatmapYears(from: Int, to: Int) = if (from == to) "$to" else "$from – $to"
+
+    fun monthName(month: Int): String = (if (language == AppLanguage.German) MONTHS_DE else MONTHS_EN)[month - 1]
 
     /** "128 active days in the last year · busiest week: 98% (3–9 Mar)". */
     fun heatmapSummary(activeDays: Int, busiestWeekPoints: Double, busiestWeekStart: LocalDate): String {
@@ -480,6 +666,17 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     /** "Updated 14:05", with the weekday when it isn't today ("Updated Mon 14:05"). */
     fun widgetUpdated(time: Instant, now: Instant) = t("Stand ${shortDayTime(time, now)}", "Updated ${shortDayTime(time, now)}")
 
+    /** The All accounts widget's footnote for a greyed-out row: "Team: Werte von Mo 18:02 ·
+     * Anmeldung nötig". */
+    fun widgetStaleNote(name: String, time: Instant, now: Instant, loginRequired: Boolean): String {
+        val values = t("$name: Werte von ${shortDayTime(time, now)}", "$name: values from ${shortDayTime(time, now)}")
+        return if (loginRequired) values + t(" · Anmeldung nötig", " · login required") else values
+    }
+
+    /** The Icon widget's session countdown while more than an hour is left: "4h" (whole hours;
+     * the last hour ticks as "18:05"). */
+    fun widgetHoursLeft(hours: Long) = "${hours}h"
+
     /** [resetLine] with the countdown as an Android Chronometer format: "Resets 14:30 · in %s". */
     fun resetLineCountdown(resetsAt: Instant, now: Instant): String {
         val local = resetsAt.local()
@@ -500,8 +697,8 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val widgetSetupBars get() = t("Anzeigen", "Show")
     val widgetSetupAllBars get() = t("Alle gemeldeten Balken", "All reported bars")
     val widgetSetupIconNote get() = t(
-        "Das Symbol zeigt Sitzung, Woche und – falls gemeldet – Guthaben, wie das Tray-Symbol unter Windows.",
-        "The icon shows session, week and – if reported – credits, like the tray icon on Windows.",
+        "Das Symbol zeigt Sitzung (außen) und Woche (innen) als Ringe, mit dem Countdown der Sitzung in der Mitte.",
+        "The icon shows session (outer) and week (inner) as rings, with the session's countdown in the centre.",
     )
     val widgetSetupDone get() = t("Fertig", "Done")
     val widgetOpenApp get() = t("App öffnen", "Open app")
@@ -547,8 +744,22 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         private val WEEKDAYS_EN = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
         private val WEEKDAYS_SHORT_DE = listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
         private val WEEKDAYS_SHORT_EN = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        private val MONTHS_DE = listOf(
+            "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember",
+        )
+        private val MONTHS_EN = listOf(
+            "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+        )
         private val MONTHS_SHORT_DE = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
         private val MONTHS_SHORT_EN = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+        /** A countdown: "4:18:29" below a day, "1d 23h" from a day on. */
+        fun formatClock(remaining: Duration): String {
+            val seconds = maxOf(remaining.seconds, 0)
+            val days = seconds / 86_400
+            if (days >= 1) return "${days}d ${(seconds % 86_400) / 3600}h"
+            return "%d:%02d:%02d".format(Locale.ROOT, seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+        }
 
         /** Shortest-possible duration, e.g. "1.5h", "45min" or "4d15h" - as on Windows. */
         fun formatDuration(remaining: Duration): String {

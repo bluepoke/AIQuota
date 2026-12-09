@@ -22,10 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,6 +118,8 @@ private fun WidgetSetup(
     var bars by remember { mutableStateOf(if (existing != null) existing.bars else kind.defaultBars) }
     val secondary = Color(LocalAiQuotaColors.current.card.secondary)
 
+    // The text colour on the background: the screen has no Scaffold or Surface that would set it.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -162,6 +166,7 @@ private fun WidgetSetup(
         Button(onClick = { onDone(WidgetConfig(if (kind.hasAccount) accountKey else null, chosen)) }, enabled = complete) {
             Text(strings.widgetSetupDone)
         }
+    }
     }
 }
 

@@ -66,6 +66,23 @@ class WidgetContentTest {
     }
 
     @Test
+    fun `the caption adds the forecast, below it only a limit warning - limit resets are the chip`() {
+        val offer = LimitResetGrant("g1", LimitResetKind.Full, 1, 1, null, now.plus(Duration.ofDays(1)), paused = false, useRequiresLimit = false)
+        val withOffer = snapshot().copy(limitResets = LimitResetStatus(eligible = true, grants = listOf(offer)))
+        val state = state(withOffer).copy(
+            sessionForecast = UsageForecast(ForecastKind.ResetFirst, projectedPercent = 51.6),
+            weeklyForecast = UsageForecast(ForecastKind.Limit, Duration.ofHours(20), projectedPercent = 100.0),
+        )
+        val widget = content(state)
+
+        assertEquals(listOf("Resets 11:30 · in %s · pace 70%% · forecast 52%%"), widget.sections[0].lines.map { it.text })
+        val week = widget.sections[1].lines
+        assertEquals("Resets Friday 13:00 · in 2d3h · pace 70% · forecast 100%", week[0].text)
+        assertEquals(2, week.size, "the limit warning stays, the limit reset line goes")
+        assertTrue(week[1].emphasized)
+    }
+
+    @Test
     fun `only the chosen bars, also a chosen limit that isn't reported is just left out`() {
         val widget = content(state(), WidgetConfig("work", setOf("week", "limit:weekly_scoped:opus", "limit:gone")))
         assertEquals(listOf("week", "limit:weekly_scoped:opus"), widget.sections.map { it.key })

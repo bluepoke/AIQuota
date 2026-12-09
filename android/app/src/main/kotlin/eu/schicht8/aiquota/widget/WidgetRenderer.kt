@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.SystemClock
@@ -16,8 +17,7 @@ import eu.schicht8.aiquota.core.AccountState
 import eu.schicht8.aiquota.core.AppSettings
 import eu.schicht8.aiquota.core.CardPalette
 import eu.schicht8.aiquota.core.Strings
-import eu.schicht8.aiquota.core.TrayPalette
-import eu.schicht8.aiquota.core.UsagePalette
+import eu.schicht8.aiquota.core.UsageSections
 import eu.schicht8.aiquota.core.WidgetAccount
 import eu.schicht8.aiquota.core.WidgetConfig
 import eu.schicht8.aiquota.core.WidgetContent
@@ -25,9 +25,9 @@ import eu.schicht8.aiquota.core.WidgetKind
 import eu.schicht8.aiquota.core.WidgetLine
 import eu.schicht8.aiquota.core.WidgetProblem
 import eu.schicht8.aiquota.core.WidgetSection
-import eu.schicht8.aiquota.render.IconContent
 import eu.schicht8.aiquota.render.UsageBarPainter
-import eu.schicht8.aiquota.render.UsageIconPainter
+import eu.schicht8.aiquota.render.UsageRingPainter
+import eu.schicht8.aiquota.ui.usagePalette
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
@@ -82,29 +82,56 @@ internal class WidgetRenderer(
         if (showName) height -= nameHeight
         val side = max(1, min(width, height).toInt())
 
-        val content = when {
-            account == null -> IconContent.Unavailable
-            account.problem == WidgetProblem.Offline -> IconContent.Warning
-            account.problem != null -> IconContent.Unavailable
-            else -> {
-                val snapshot = account.snapshot!!
-                IconContent.Usage(
-                    snapshot.sessionPercent, snapshot.weeklyPercent, snapshot.creditPercent,
-                    sessionRemaining = account.sessionRemaining ?: 1.0,
-                    sessionNotStarted = snapshot.sessionNotStarted,
-                    weeklyPace = account.weeklyPace,
-                )
-            }
+        // Without values (none yet, removed, login…): empty segmented rings with a "?".
+        val values = account?.takeIf { it.problem == null && it.snapshot != null }
+        val session = values?.sections?.firstOrNull { it.key == UsageSections.SESSION_KEY }?.section
+        val week = values?.sections?.firstOrNull { it.key == UsageSections.WEEK_KEY }?.section
+        val stale = values?.stale == true
+        setBitmap(views, R.id.icon) { light ->
+            UsageRingPainter.doubleRingBitmap(
+                side, session, week, usagePalette(settings.accessibilityMode, light), track(light), cardPalette(light).text.toInt(), stale,
+            )
         }
-        val stale = account?.stale == true
-        setBitmap(views, R.id.icon) { light -> UsageIconPainter.bitmap(side, content, TrayPalette.of(settings.accessibilityMode, light), stale) }
         views.setContentDescription(R.id.icon, account?.let(::describe) ?: strings.widgetChooseAccount)
+        iconCenter(views, values, side)
 
         views.show(R.id.name, showName)
-        views.setTextViewText(R.id.name, account?.name ?: strings.widgetChooseAccount)
-        setTextColor(views, R.id.name, if (stale) R.color.widget_secondary else R.color.widget_text)
+        views.setTextViewText(R.id.name, account?.let { if (it.problem != null) problemText(it) else it.name } ?: strings.widgetChooseAccount)
         views.setOnClickPendingIntent(android.R.id.background, tapIntent(widgetId, account))
         return views
+    }
+
+    /**
+     * The ring's centre: the session's time left - "4h" while more than an hour is left (redrawn
+     * on the hour, see [WidgetContent]), then a countdown Android ticks ("18:05") - or "?"
+     * without values. Sized with the ring ([side] pixels for 64 units).
+     */
+    private fun iconCenter(views: RemoteViews, values: WidgetAccount?, side: Int) {
+        val unit = side / 64f
+        val snapshot = values?.snapshot
+        val reset = snapshot?.sessionResetsAt?.takeUnless { snapshot.sessionNotStarted }
+        val left = reset?.let { Duration.between(now, it) }
+        val ticking = left != null && left.toHours() < 1
+        views.show(R.id.center, !ticking)
+        views.show(R.id.center_countdown, ticking)
+        when {
+            values == null -> {
+                views.setTextViewText(R.id.center, "?")
+                views.setTextViewTextSize(R.id.center, TypedValue.COMPLEX_UNIT_PX, 16 * unit)
+                setTextColor(views, R.id.center, R.color.widget_secondary)
+            }
+            ticking -> {
+                setCountdown(views, R.id.center_countdown, WidgetLine("%s", countdownTo = reset))
+                views.setTextViewTextSize(R.id.center_countdown, TypedValue.COMPLEX_UNIT_PX, 10 * unit)
+                setTextColor(views, R.id.center_countdown, if (values.stale) R.color.widget_secondary else R.color.widget_text)
+            }
+            else -> {
+                // Not started: nothing counts down yet.
+                views.setTextViewText(R.id.center, left?.let { strings.widgetHoursLeft(it.toHours()) }.orEmpty())
+                views.setTextViewTextSize(R.id.center, TypedValue.COMPLEX_UNIT_PX, 11 * unit)
+                setTextColor(views, R.id.center, if (values.stale) R.color.widget_secondary else R.color.widget_text)
+            }
+        }
     }
 
     private fun describe(account: WidgetAccount): String =
@@ -120,24 +147,25 @@ internal class WidgetRenderer(
         views.removeAllViews(R.id.rows)
         views.show(R.id.updated, false)
         if (account == null || account.problem != null) {
-            showMessage(views, account, R.id.rows)
+            showNotice(views, account, R.id.rows)
             views.show(R.id.name, account != null && account.problem != WidgetProblem.AccountRemoved)
             views.setTextViewText(R.id.name, account?.name.orEmpty())
             return views
         }
-        views.show(R.id.message, false)
+        views.show(R.id.notice, false)
         views.show(R.id.rows, true)
 
-        val contentWidth = dp(size.width) - dp(10f) * 2
-        var remaining = dp(size.height) - dp(8f) * 2
-        val narrow = size.width - 20 < NARROW_BARS_DP
-        val rowHeight = max(dp(UsageBarPainter.HEIGHT_DP), lineHeight(12f))
+        val contentWidth = dp(size.width) - padding * 2
+        var remaining = dp(size.height) - dp(10f) * 2
+        val narrow = size.width - 2 * padding / density < NARROW_BARS_DP
+        val valueSp = if (narrow) 12f else 13f
+        val rowHeight = max(dp(UsageBarPainter.heightDp(UsageBarPainter.COMPACT_BAR_HEIGHT_DP)), lineHeight(valueSp))
         val shown = account.sections.take(max(1, floor(remaining / rowHeight).toInt()))
         remaining -= shown.size * rowHeight
         val smallLine = lineHeight(11f)
         val showUpdated = account.stale && remaining >= smallLine
         if (showUpdated) remaining -= smallLine
-        val showName = remaining >= smallLine
+        val showName = remaining >= lineHeight(12f) + dp(2f)
 
         val texts = shown.map { section ->
             when {
@@ -146,13 +174,13 @@ internal class WidgetRenderer(
                 else -> section.shortText
             }
         }
-        val valueWidth = if (measuresText) texts.maxOf { textWidth(it, 12f) } + dp(2f)
+        val valueWidth = if (measuresText) texts.maxOf { textWidth(it, valueSp, medium = !narrow) } + dp(2f)
         else context.resources.getDimension(if (narrow) R.dimen.widget_value_width_narrow else R.dimen.widget_value_width)
-        val barWidth = (contentWidth - valueWidth - dp(6f)).toInt()
+        val barWidth = (contentWidth - valueWidth - dp(if (narrow) 6f else 10f)).toInt()
 
         for (section in shown) {
             val row = RemoteViews(context.packageName, if (narrow) R.layout.widget_bar_row_narrow else R.layout.widget_bar_row)
-            setBar(row, R.id.bar, section, barWidth, account.stale)
+            setBar(row, R.id.bar, section, barWidth, account.stale, UsageBarPainter.COMPACT_BAR_HEIGHT_DP)
             val countdown = section.shortCountdown
             val valueId = if (!narrow && countdown != null) R.id.countdown else R.id.value
             if (valueId == R.id.countdown) {
@@ -197,22 +225,26 @@ internal class WidgetRenderer(
             views.setOnClickPendingIntent(R.id.updated, refresh)
         }
         views.removeAllViews(R.id.sections)
+        views.show(R.id.offer, false)
         if (account == null || account.problem != null) {
-            showMessage(views, account, R.id.sections)
+            showNotice(views, account, R.id.sections, box = R.id.notice_box)
             return views
         }
-        views.show(R.id.message, false)
+        views.show(R.id.notice_box, false)
         views.show(R.id.sections, true)
 
-        val contentWidth = (dp(size.width) - dp(12f) * 2).toInt()
-        val header = max(dp(28f), lineHeight(14f))
-        var remaining = dp(size.height) - dp(8f) * 2 - header
-        val sectionHeight = dp(4f) + lineHeight(13f) + dp(UsageBarPainter.HEIGHT_DP)
+        val contentWidth = (dp(size.width) - dp(18f) - dp(14f)).toInt()
+        val header = max(dp(36f), lineHeight(15f))
+        var remaining = dp(size.height) - dp(12f) - dp(14f) - header
+        val sectionHeight = dp(6f) + lineHeight(13f) + dp(UsageBarPainter.HEIGHT_DP)
         val lineHeight = lineHeight(11f)
-        // Bars first: as many as fit; the room left goes to their lines, top down.
+        // Bars first: as many as fit; the room left goes to their captions, top down, then to an
+        // available limit reset as a chip.
         val shown = account.sections.take(max(0, floor(remaining / sectionHeight).toInt()))
         remaining -= shown.size * sectionHeight
         val stale = account.stale
+        val offer = account.snapshot?.limitResets?.offers(now)?.firstOrNull()
+        val chipHeight = dp(6f) + lineHeight + dp(8f)
 
         for (section in shown) {
             val view = RemoteViews(context.packageName, R.layout.widget_section)
@@ -237,6 +269,10 @@ internal class WidgetRenderer(
             }
             views.addView(R.id.sections, view)
         }
+        if (offer != null && shown.isNotEmpty() && remaining >= chipHeight) {
+            views.show(R.id.offer, true)
+            views.setTextViewText(R.id.offer, "↺ " + strings.limitResetChip(offer, now))
+        }
         return views
     }
 
@@ -246,48 +282,81 @@ internal class WidgetRenderer(
         val views = RemoteViews(context.packageName, R.layout.widget_all)
         views.setOnClickPendingIntent(android.R.id.background, WidgetIntents.openApp(context, null))
         views.removeAllViews(R.id.rows)
-        views.show(R.id.message, states.isEmpty())
+        views.show(R.id.empty, states.isEmpty())
         views.show(R.id.rows, states.isNotEmpty())
+        views.show(R.id.footnote, false)
         if (states.isEmpty()) {
+            // Ghost rows, what's missing and a button to the app (REDESIGN.md 6).
             views.setTextViewText(R.id.message, strings.widgetNoAccounts)
+            views.setTextViewText(R.id.open_app, strings.widgetOpenApp)
+            views.setOnClickPendingIntent(R.id.open_app, WidgetIntents.openApp(context, null))
             return views
         }
 
-        val contentWidth = dp(size.width) - dp(10f) * 2
-        val rowHeight = max(dp(UsageBarPainter.HEIGHT_DP), lineHeight(12f)) + dp(6f)
-        val rows = states.take(max(1, floor((dp(size.height) - dp(8f) * 2) / rowHeight).toInt()))
-            .map { WidgetContent.account(it.account.key, it, config.copy(accountKey = it.account.key), settings, now, strings) }
+        val contentWidth = dp(size.width) - padding * 2
+        var remaining = dp(size.height) - dp(10f) * 2
+        val rowHeight = max(dp(28f), max(lineHeight(13f), dp(UsageBarPainter.heightDp(UsageBarPainter.COMPACT_BAR_HEIGHT_DP)))) + dp(4f)
+        val accounts = states.map { state ->
+            state to WidgetContent.account(state.account.key, state, config.copy(accountKey = state.account.key), settings, now, strings)
+        }
+        // Old values (stale, or a login that's needed) are shown faded, with a footnote.
+        fun faded(account: WidgetAccount) = account.snapshot != null && account.sections.isNotEmpty() &&
+            (account.stale || account.problem != null)
+        val notes = accounts.mapNotNull { (_, account) ->
+            if (!faded(account)) null
+            else strings.widgetStaleNote(account.name, account.snapshot!!.fetchedAt, now, account.problem == WidgetProblem.LoginRequired)
+        }
+        val rowCount = max(1, floor(remaining / rowHeight).toInt()).coerceAtMost(accounts.size)
+        remaining -= rowCount * rowHeight
+        val noteLine = lineHeight(11f)
+        val noteLines = min(min(notes.size, 2), floor((remaining - dp(4f)) / noteLine).toInt().coerceAtLeast(0))
+        if (noteLines > 0) {
+            views.show(R.id.footnote, true)
+            views.setTextViewText(R.id.footnote, notes.joinToString("\n"))
+            views.setInt(R.id.footnote, "setMaxLines", noteLines)
+        }
+
         val valueWidth = if (measuresText) {
-            rows.flatMap { it.sections }.maxOfOrNull { textWidth(it.percentText, 12f) }?.plus(dp(2f)) ?: 0f
+            accounts.flatMap { it.second.sections }.maxOfOrNull { textWidth(it.percentText, 12f) }?.plus(dp(2f)) ?: 0f
         } else {
             context.resources.getDimension(R.dimen.widget_value_width_narrow)
         }
-        val barsWidth = contentWidth * 5 / 7
+        // Avatar and gap, then name : bars = 2 : 5.
+        val barsWidth = (contentWidth - dp(28f) - dp(10f)) * 5 / 7
 
-        for (account in rows) {
+        for ((state, account) in accounts.take(rowCount)) {
             val row = RemoteViews(context.packageName, R.layout.widget_account_row)
+            row.setTextViewText(R.id.avatar, (state.account.displayName?.firstOrNull() ?: '?').uppercase())
             row.setTextViewText(R.id.name, account.name)
             account.key?.let { row.setOnClickPendingIntent(R.id.row, WidgetIntents.openApp(context, it)) }
+            val fade = faded(account)
+            // Android 12+ fades the whole row; before, its bars are dimmed and its text grey.
+            val fadeRow = measuresText
+            if (fadeRow) row.setFloat(R.id.row, "setAlpha", if (fade) FADED_ROW_ALPHA else 1f)
+            if (fade && !fadeRow) {
+                setTextColor(row, R.id.name, R.color.widget_secondary)
+                setTextColor(row, R.id.avatar, R.color.widget_secondary)
+            }
             val problem = problemText(account)
-            if (problem != null) {
+            if (problem != null && !fade) {
                 row.setViewVisibility(R.id.bars, View.GONE)
                 row.setViewVisibility(R.id.message, View.VISIBLE)
                 row.setTextViewText(R.id.message, problem)
             } else {
                 val count = max(1, account.sections.size)
-                val barWidth = (barsWidth / count - dp(6f) - valueWidth).toInt()
+                val barWidth = (barsWidth / count - dp(10f) - dp(6f) - valueWidth).toInt()
                 for (section in account.sections) {
                     val block = RemoteViews(context.packageName, R.layout.widget_account_bar)
-                    setBar(block, R.id.bar, section, barWidth, account.stale)
+                    // Where the row is faded as a whole, the bar isn't dimmed on top of that.
+                    setBar(block, R.id.bar, section, barWidth, stale = fade && !fadeRow, UsageBarPainter.COMPACT_BAR_HEIGHT_DP)
                     block.setTextViewText(R.id.value, section.percentText)
+                    if (fade && !fadeRow) setTextColor(block, R.id.value, R.color.widget_secondary)
                     if (measuresText) {
                         block.setViewLayoutWidth(R.id.value, valueWidth, TypedValue.COMPLEX_UNIT_PX)
                     }
-                    if (account.stale) setTextColor(block, R.id.value, R.color.widget_secondary)
                     row.addView(R.id.bars, block)
                 }
             }
-            if (account.stale) setTextColor(row, R.id.name, R.color.widget_secondary)
             views.addView(R.id.rows, row)
         }
         return views
@@ -295,11 +364,25 @@ internal class WidgetRenderer(
 
     // ---------------------------------------------------------------------------- shared
 
-    /** A message in place of the bars (hidden: [contentId]) - "Login required", "Offline"… */
-    private fun showMessage(views: RemoteViews, account: WidgetAccount?, contentId: Int) {
+    /** A message in place of the bars (hidden: [contentId]) - "Login required", "Offline"…;
+     * for a removed account with a tonal icon and "Tap to choose an account" (REDESIGN.md 6).
+     * [box]: the notice's container, where it has one. */
+    private fun showNotice(views: RemoteViews, account: WidgetAccount?, contentId: Int, box: Int? = null) {
         views.show(contentId, false)
-        views.show(R.id.message, true)
-        views.setTextViewText(R.id.message, account?.let(::problemText) ?: strings.widgetChooseAccount)
+        box?.let { views.show(it, true) }
+        views.show(R.id.notice, true)
+        val removed = account?.problem == WidgetProblem.AccountRemoved
+        views.show(R.id.notice_icon, removed)
+        views.setTextViewText(
+            R.id.message,
+            when {
+                account == null -> strings.widgetChooseAccount
+                removed -> strings.widgetAccountRemoved
+                else -> problemText(account).orEmpty()
+            },
+        )
+        views.show(R.id.message_hint, removed)
+        views.setTextViewText(R.id.message_hint, if (removed) strings.widgetChooseAccount else "")
     }
 
     private fun problemText(account: WidgetAccount): String? = when (account.problem) {
@@ -315,12 +398,24 @@ internal class WidgetRenderer(
         if (account == null || account.problem == WidgetProblem.AccountRemoved) WidgetIntents.configure(context, widgetId)
         else WidgetIntents.openApp(context, account.key)
 
-    private fun setBar(views: RemoteViews, id: Int, section: WidgetSection, widthPx: Int, stale: Boolean) {
+    private fun setBar(
+        views: RemoteViews,
+        id: Int,
+        section: WidgetSection,
+        widthPx: Int,
+        stale: Boolean,
+        barHeightDp: Float = UsageBarPainter.BAR_HEIGHT_DP,
+    ) {
         setBitmap(views, id) { light ->
-            UsageBarPainter.bitmap(section.section, widthPx, density, cardPalette(light), UsagePalette.of(settings.accessibilityMode, light), stale)
+            UsageBarPainter.bitmap(
+                section.section, widthPx, density, cardPalette(light), usagePalette(settings.accessibilityMode, light), stale, barHeightDp,
+            )
         }
         views.setContentDescription(id, section.description)
     }
+
+    /** The empty part of bars and rings (the widgets' own track, not the app's). */
+    private fun track(light: Boolean): Int = CardPalette.of(light).track.toInt()
 
     /**
      * Sets a view's visibility either way. The launcher applies new views of the same layout
@@ -376,18 +471,26 @@ internal class WidgetRenderer(
 
     private fun dp(value: Float) = value * density
 
-    private fun textPaint(sp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun textPaint(sp: Float, medium: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
         fontFeatureSettings = "tnum"
+        if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    private fun textWidth(text: String, sp: Float) = ceil(textPaint(sp).measureText(text))
+    private fun textWidth(text: String, sp: Float, medium: Boolean = false) = ceil(textPaint(sp, medium).measureText(text))
 
-    /** The height of a line of text at [sp], with the system's font size. */
-    private fun lineHeight(sp: Float) = textPaint(sp).fontSpacing
+    /** The Bars and All accounts widgets' side padding. */
+    private val padding get() = context.resources.getDimension(R.dimen.widget_padding)
+
+    /** The height of a line of text at [sp], with the system's font size - as a TextView
+     * measures it, with its font padding (taller than the font's line spacing). */
+    private fun lineHeight(sp: Float) = textPaint(sp).fontMetrics.let { it.bottom - it.top }
 
     private companion object {
         /** Narrower than this, the Bars widget leaves out the reset times. */
         const val NARROW_BARS_DP = 150f
+
+        /** An All accounts row with old values (REDESIGN.md 6). */
+        const val FADED_ROW_ALPHA = 0.5f
     }
 }

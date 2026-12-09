@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A row of the Bars widget: the bar, then "37% · 1.5h" - or, for the session, a countdown. -->
+<!-- A row of the Bars widget: the 6dp bar, then "37% · 1.5h" - or, for the session, a countdown. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -9,7 +9,7 @@
     <ImageView
         android:id="@+id/bar"
         android:layout_width="0dp"
-        android:layout_height="17dp"
+        android:layout_height="15dp"
         android:layout_weight="1"
         android:scaleType="fitXY" />
 
@@ -17,22 +17,24 @@
         android:id="@+id/value"
         android:layout_width="@dimen/widget_value_width"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="10dp"
+        android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
         android:singleLine="true"
         android:textColor="@color/widget_text"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 
     <Chronometer
         android:id="@+id/countdown"
         android:layout_width="@dimen/widget_value_width"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="10dp"
+        android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
         android:singleLine="true"
         android:textColor="@color/widget_text"
-        android:textSize="12sp"
+        android:textSize="13sp"
         android:visibility="gone" />
 </LinearLayout>
