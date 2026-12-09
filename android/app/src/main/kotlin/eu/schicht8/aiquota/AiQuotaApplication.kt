@@ -2,6 +2,7 @@ package eu.schicht8.aiquota
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.core.content.edit
 import eu.schicht8.aiquota.core.AccountMonitor
 import eu.schicht8.aiquota.core.AppLanguage
@@ -16,15 +17,23 @@ import eu.schicht8.aiquota.core.OAuthClient
 import eu.schicht8.aiquota.core.Strings
 import eu.schicht8.aiquota.core.UrlConnectionTransport
 import eu.schicht8.aiquota.core.UsageApiClient
+import eu.schicht8.aiquota.widget.Widgets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
 class AiQuotaApplication : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
+
+    /** Work that lives as long as the process: redrawing the widgets. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +41,14 @@ class AiQuotaApplication : Application() {
         // the first notification; the background job is (re)scheduled with the saved interval.
         graph.notifier.createChannels(graph.strings())
         BackgroundUpdates.schedule(this, graph.settings.value.backgroundInterval)
+        Widgets.observe(this, graph, scope)
+    }
+
+    /** The system's theme or language changed: the widgets' bitmaps and texts follow (from
+     * Android 12 the launcher picks the bitmaps by theme itself). */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        scope.launch { Widgets.update(this@AiQuotaApplication) }
     }
 }
 

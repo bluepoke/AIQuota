@@ -39,6 +39,7 @@ import eu.schicht8.aiquota.core.Strings
 import eu.schicht8.aiquota.core.UsageFetchStatus
 import eu.schicht8.aiquota.core.UsageSection
 import eu.schicht8.aiquota.core.UsageSections
+import eu.schicht8.aiquota.core.asOf
 
 /** What a card's menu can do; a null move isn't possible (first or last in the list). */
 class AccountCardActions(
@@ -94,7 +95,8 @@ fun AccountUsage(state: AccountState, app: AppContext, showPaceMarker: Boolean, 
         if (!state.hasToken) {
             Button(onClick = { app.startLogin(state) }, enabled = loginEnabled) { Text(app.strings.logInAgain) }
         } else {
-            val snapshot = state.snapshot
+            // A window that has reset since the last fetch shows as empty, as on the widgets.
+            val snapshot = state.snapshot?.asOf(app.now)
             if (snapshot != null) {
                 UsageSections.build(snapshot, state.sessionForecast, state.weeklyForecast, showPaceMarker, app.now, app.strings)
                     .forEach { Section(it, app::openUsagePage) }

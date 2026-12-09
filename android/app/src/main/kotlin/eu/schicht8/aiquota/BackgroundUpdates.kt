@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import eu.schicht8.aiquota.widget.Widgets
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -36,10 +37,12 @@ object BackgroundUpdates {
 
 /** Fetches every account that is due: in a fresh process all of them (except one still
  * backing off after rate limiting, which the monitor remembers across restarts); in a warm one
- * not those the app has just fetched. */
+ * not those the app has just fetched. Then redraws the widgets (#20) - before the process may
+ * be frozen. */
 class UsageUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         (applicationContext as AiQuotaApplication).graph.monitor.fetchDue()
+        Widgets.update(applicationContext)
         return Result.success()
     }
 }

@@ -5,4 +5,16 @@
     <issue id="ObsoleteSdkInt">
         <ignore path="src/main/res/mipmap-anydpi-v26" />
     </issue>
+    <!-- Widgets (#20): the Android 12+ attributes are meant to be ignored by older launchers,
+         and the bars' descriptions are set in code (WidgetRenderer), with their values. -->
+    <issue id="UnusedAttribute">
+        <ignore path="src/main/res/xml" />
+    </issue>
+    <!-- The widget picker's previews show sample numbers. -->
+    <issue id="HardcodedText">
+        <ignore regexp="widget_preview_" />
+    </issue>
+    <issue id="ContentDescription">
+        <ignore regexp="widget_" />
+    </issue>
 </lint>

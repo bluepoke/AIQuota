@@ -388,6 +388,43 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         UsageAlertKind.LimitResetExpiring -> t("Limit-Reset verfällt bald", "Limit reset ends soon")
     }
 
+    // ------------------------------------------------------------------ widgets (#20)
+
+    val widgetAccountRemoved get() = t("Konto entfernt", "Account removed")
+    val widgetChooseAccount get() = t("Tippen, um ein Konto zu wählen", "Tap to choose an account")
+    val widgetOffline get() = t("Offline", "Offline")
+    val widgetNoData get() = t("Noch keine Werte", "No values yet")
+    val widgetNoAccounts get() = t("Noch kein Konto – in der App hinzufügen", "No account yet – add one in the app")
+
+    /** "Updated 14:05", with the weekday when it isn't today ("Updated Mon 14:05"). */
+    fun widgetUpdated(time: Instant, now: Instant) = t("Stand ${shortDayTime(time, now)}", "Updated ${shortDayTime(time, now)}")
+
+    /** [resetLine] with the countdown as an Android Chronometer format: "Resets 14:30 · in %s". */
+    fun resetLineCountdown(resetsAt: Instant, now: Instant): String {
+        val local = resetsAt.local()
+        val time = local.format(HM)
+        val day = if (local.toLocalDate() == now.local().toLocalDate()) time else "${weekdayName(local)} $time"
+        return t("Reset $day · in %s", "Resets $day · in %s")
+    }
+
+    fun widgetName(kind: WidgetKind): String = when (kind) {
+        WidgetKind.Icon -> t("Symbol", "Icon")
+        WidgetKind.Bars -> t("Balken", "Bars")
+        WidgetKind.Details -> t("Details", "Details")
+        WidgetKind.AllAccounts -> t("Alle Konten", "All accounts")
+    }
+
+    fun widgetSetupTitle(kind: WidgetKind) = t("Widget „${widgetName(kind)}“ einrichten", "Set up the “${widgetName(kind)}” widget")
+    val widgetSetupAccount get() = t("Konto", "Account")
+    val widgetSetupBars get() = t("Anzeigen", "Show")
+    val widgetSetupAllBars get() = t("Alle gemeldeten Balken", "All reported bars")
+    val widgetSetupIconNote get() = t(
+        "Das Symbol zeigt Sitzung, Woche und – falls gemeldet – Guthaben, wie das Tray-Symbol unter Windows.",
+        "The icon shows session, week and – if reported – credits, like the tray icon on Windows.",
+    )
+    val widgetSetupDone get() = t("Fertig", "Done")
+    val widgetOpenApp get() = t("App öffnen", "Open app")
+
     // ------------------------------------------------------------------ formatting
 
     private fun Instant.local(): ZonedDateTime = atZone(zone)

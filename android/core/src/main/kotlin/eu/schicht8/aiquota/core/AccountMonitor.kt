@@ -94,6 +94,13 @@ class AccountMonitor(
         fetchAll { it.rateLimitStrikes == 0 || now >= it.nextFetchAt }
     }
 
+    /** A widget's refresh button (#20): fetches one account now - unless it's backing off after
+     * rate limiting. */
+    suspend fun refresh(key: String) {
+        val now = clock()
+        fetchAll { it.account.key == key && (it.rateLimitStrikes == 0 || now >= it.nextFetchAt) }
+    }
+
     private suspend fun fetchAll(select: (AccountState) -> Boolean) {
         val due = startFetching { it.hasToken && !it.isFetching && select(it) }
         coroutineScope { due.forEach { launch { fetch(it) } } }
@@ -283,6 +290,7 @@ class AccountMonitor(
             val (session, week) = forecasts(history?.all.orEmpty(), snapshot, now)
             next = next.copy(snapshot = snapshot, sessionForecast = session, weeklyForecast = week)
             if (result.snapshot != null) {
+                saved = saved.copy(snapshot = result.snapshot)
                 val texts = strings()
                 val name = if (_states.value.size > 1) texts.accountName(account) else null
                 val evaluation = UsageAlerts.evaluate(result.snapshot, session, saved.alerts, name, now, texts)
@@ -304,14 +312,16 @@ class AccountMonitor(
         _states.update { list -> list.map { if (it.account.key == key) change(it) else it } }
     }
 
-    /** An account's last known values from its history, shown until its first fetch - which
-     * is right away, unless it's still backing off after rate limiting. */
+    /** An account's last known values, shown until its first fetch - which is right away,
+     * unless it's still backing off after rate limiting. The last fetch as it was saved
+     * (complete, with additional limits), else the history's last record. */
     private fun initialState(account: SavedAccount): AccountState {
         val now = clock()
         val records = account.accountId?.let { historyFor(it).all }.orEmpty()
-        val snapshot = records.lastOrNull()?.toSnapshot(now)
-        val (session, week) = forecasts(records, snapshot, now)
         val saved = persisted[account.key]
+        val last = records.lastOrNull()
+        val snapshot = saved?.snapshot?.takeIf { last == null || it.fetchedAt >= last.time }?.asOf(now) ?: last?.toSnapshot(now)
+        val (session, week) = forecasts(records, snapshot, now)
         return AccountState(
             account, hasToken = tokens.exists(account.key), snapshot = snapshot,
             sessionForecast = session, weeklyForecast = week,

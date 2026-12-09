@@ -592,8 +592,36 @@ at 90%, shortly before the session limit, and for limit resets - one notificatio
 per kind. Settings: language, theme, accessibility mode, pace markers, both update
 intervals and notifications.
 
-The usage rules (parsing, forecast, daily values, heatmap, notifications) are ported from
-the Windows app into `android/core` and covered by its tests. Release APKs follow.
+#### Home screen widgets
+
+![Android widgets: Details, Icon, Bars and All accounts, light](screenshots/android_widgets_light.png)
+![Android widgets, dark](screenshots/android_widgets_dark.png)
+
+Four widgets ([#20](https://github.com/bluepoke/ClaudeUsage/issues/20)) bring the tray
+icon's glance to the home screen:
+
+- **Icon** (1×1): the tray icon, enlarged - session, week and credit bars with the session
+  countdown ring and weekly pace marker - with the account's short name below.
+- **Bars** (2×1): session and week with percentages and reset times ("37% · 1:29:59",
+  "82% · 2d3h"); the session counts down by itself. Too narrow, it shows only percentages.
+- **Details** (4×2): like the flyout - every bar with reset day and time, pace, forecast and
+  limit resets, when the values are from, and a refresh button.
+- **All accounts** (4×2): one compact row per account, as many as fit.
+
+When placed, a widget asks for its account and which bars to show (on Android 12+ again via
+long press → reconfigure), so several widgets can show different accounts. All are
+resizable and adapt their content. A tap opens the app at that account.
+
+Widgets never fetch on their own: they're redrawn after every fetch of the app or its
+background job, so they add no API calls or battery use, and show the same values as the
+app. Values older than two update intervals are greyed out with the time they're from; a
+widget whose account was removed asks for another. Light and dark follow the system; on
+Android 12+ the background takes the system's widget colours and corner radius, while the
+bars keep the usage colours (or the accessibility palette).
+
+The usage rules (parsing, forecast, daily values, heatmap, notifications, widget content)
+are ported from the Windows app into `android/core` and covered by its tests. Release APKs
+follow.
 
 Requires the Android SDK (e.g. via Android Studio) and JDK 17 or later:
 

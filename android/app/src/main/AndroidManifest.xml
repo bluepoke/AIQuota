@@ -37,5 +37,70 @@
                 <data android:scheme="aiquota" android:host="login-complete" />
             </intent-filter>
         </activity>
+
+        <!-- Home screen widgets (#20): set up when placed, and again by "reconfigure". -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.IconWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_icon_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_icon_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BarsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bars_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bars_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DetailsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_details_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_details_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AllAccountsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_all_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_all_info" />
+        </receiver>
+
+        <!-- The widgets' redraw alarm and refresh button. -->
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

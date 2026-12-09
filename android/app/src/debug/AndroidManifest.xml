@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Widget testing from adb (#20), e.g.
+             adb shell am start -n eu.schicht8.aiquota/.widget.WidgetDebugActivity -e pin Bars
+             adb shell am start -n eu.schicht8.aiquota/.widget.WidgetDebugActivity -e redraw true -->
+        <activity
+            android:name=".widget.WidgetDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

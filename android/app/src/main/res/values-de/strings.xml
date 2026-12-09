@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_icon_label">Nutzungssymbol</string>
+    <string name="widget_icon_description">Das Tray-Symbol: Sitzung und Woche mit Countdown der Sitzung</string>
+    <string name="widget_bars_label">Nutzungsbalken</string>
+    <string name="widget_bars_description">Sitzung und Woche mit Prozent und Reset-Zeiten</string>
+    <string name="widget_details_label">Nutzungsdetails</string>
+    <string name="widget_details_description">Alle Balken mit Reset-Zeiten und Prognose, wie das Flyout</string>
+    <string name="widget_all_label">Alle Konten</string>
+    <string name="widget_all_description">Eine Zeile pro Konto mit Sitzung und Woche</string>
+    <string name="widget_preview_account">Arbeit</string>
+    <string name="widget_preview_account_2">Privat</string>
+    <string name="widget_preview_session">Sitzung (5h)</string>
+    <string name="widget_preview_week">Woche</string>
+    <string name="widget_preview_session_reset">Reset 15:30 · in 1.5h</string>
+    <string name="widget_preview_week_reset">Reset Freitag 09:00 · in 2d3h</string>
+</resources>

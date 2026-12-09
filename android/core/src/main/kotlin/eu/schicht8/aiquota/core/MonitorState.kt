@@ -13,11 +13,13 @@ import java.time.Instant
 
 /** What [AccountMonitor] keeps of one account across process restarts - the background fetch
  * often runs in a fresh process. [backoffUntil]/[rateLimitStrikes]: after rate limiting, the
- * account isn't asked again before then. [alerts]: what has been notified. */
+ * account isn't asked again before then. [alerts]: what has been notified. [snapshot]: the last
+ * successful fetch, complete - shown until the next one (e.g. by a widget after a reboot, #20). */
 data class PersistedAccountState(
     val backoffUntil: Instant? = null,
     val rateLimitStrikes: Int = 0,
     val alerts: AlertState = AlertState(),
+    val snapshot: UsageSnapshot? = null,
 )
 
 interface MonitorStateStore {
@@ -93,6 +95,7 @@ class JsonFileMonitorStateStore(private val file: File) : MonitorStateStore {
                 limitWarningsShown = set("limits"),
                 notifiedLimitResets = set("limitResets"),
             ),
+            snapshot = json.obj("snapshot")?.let(SnapshotJson::read),
         )
     }
 
@@ -109,6 +112,7 @@ class JsonFileMonitorStateStore(private val file: File) : MonitorStateStore {
                 putJsonArray("limitResets") { state.alerts.notifiedLimitResets.sorted().forEach { add(JsonPrimitive(it)) } }
             },
         )
+        state.snapshot?.let { put("snapshot", SnapshotJson.write(it)) }
     }
 }
 

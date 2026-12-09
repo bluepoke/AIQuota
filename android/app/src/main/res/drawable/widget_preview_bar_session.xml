@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A usage bar at 37% for the widget picker's preview (#20). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="17dp"
+    android:viewportWidth="120"
+    android:viewportHeight="17">
+    <path android:fillColor="@color/widget_preview_track" android:pathData="M4,4.5 H116 A4,4 0 0 1 116,12.5 H4 A4,4 0 0 1 4,4.5 Z" />
+    <path android:fillColor="#FF5ABE6E" android:pathData="M4,4.5 H40 A4,4 0 0 1 40,12.5 H4 A4,4 0 0 1 4,4.5 Z" />
+    <path android:fillColor="@color/widget_preview_background" android:pathData="M48,0 h4 v17 h-4 z" />
+    <path android:fillColor="@color/widget_text" android:pathData="M49,1.5 h2 v14 h-2 z" />
+</vector>

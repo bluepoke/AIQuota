@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widgets (#20): light and dark follow the system theme (values-night); on
+     Android 12+ the background and text take the system's dynamic colours and widget corner
+     radius (values-v31). The bars keep the app's usage colours: they're bitmaps. -->
+<resources>
+    <color name="widget_background">#FFF9F9F9</color>
+    <color name="widget_text">#FF1A1A1A</color>
+    <color name="widget_secondary">#FF606060</color>
+    <dimen name="widget_radius">16dp</dimen>
+    <dimen name="widget_padding">10dp</dimen>
+    <!-- Below Android 12 the value column has a fixed width (12+ measures the text). -->
+    <dimen name="widget_value_width">84dp</dimen>
+    <dimen name="widget_value_width_narrow">36dp</dimen>
+    <!-- The widget picker's previews (static, so without dynamic colours). -->
+    <color name="widget_preview_track">#FFD6D6D6</color>
+    <color name="widget_preview_background">#FFF9F9F9</color>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A line that counts down by itself between updates: "Resets 14:30 · in 1:29:59". -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fontFeatureSettings="tnum"
+    android:singleLine="true"
+    android:textColor="@color/widget_secondary"
+    android:textSize="11sp" />
