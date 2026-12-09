@@ -475,6 +475,9 @@ Dock keys at least 7.4:1.
 
 ## Installation
 
+This section is about the Windows app; the Android app has its own releases, see
+[Android app → Installation](#installation-1).
+
 **Microsoft Store** (not yet available)
 ~~(recommended — handles installs and updates automatically):~~
 
@@ -574,10 +577,24 @@ dotnet run --project tools/Screenshots
 
 See [`tools/Screenshots/Program.cs`](tools/Screenshots/Program.cs) for what it renders.
 
-Releases are built automatically by [`.github/workflows/release.yml`](.github/workflows/release.yml)
-whenever a tag matching `v*.*.*` is pushed.
+Releases are built automatically by GitHub Actions. The Windows app and the
+[Android app](#android-app) are versioned and released independently, each with its own tag
+scheme:
 
-### Android app (in development)
+| | Windows app | Android app |
+|---|---|---|
+| Tag | `vX.Y.Z` | `android-vX.Y.Z` (from `android-v1.0.0`) |
+| Workflow | [`release.yml`](.github/workflows/release.yml) | [`release-android.yml`](.github/workflows/release-android.yml) |
+| Release | `vX.Y.Z`: Windows zips and the Stream Dock plugin | "AIQuota for Android X.Y.Z": `AIQuota-Android-X.Y.Z.apk` and its `.sha256` |
+
+The patterns don't overlap, so an Android release builds nothing for Windows and the other
+way round. **Android releases are never marked as GitHub's "Latest" release**: Windows
+versions up to 2.1.0 ask `/releases/latest` for an update and would miss every Windows
+update while an Android release is "Latest". `release-android.yml` creates its releases
+with `--latest=false`; a release created by hand on GitHub must have "Set as the latest
+release" unticked.
+
+### Android app
 
 An Android app ([#19](https://github.com/bluepoke/ClaudeUsage/issues/19)) lives in
 [`android/`](android/): Kotlin and Jetpack Compose, Android 8.0 or later. It shows every
@@ -619,9 +636,34 @@ widget whose account was removed asks for another. Light and dark follow the sys
 Android 12+ the background takes the system's widget colours and corner radius, while the
 bars keep the usage colours (or the accessibility palette).
 
+#### Installation
+
+1. Download `AIQuota-Android-<version>.apk` from the newest **AIQuota for Android** release
+   on the [Releases](https://github.com/bluepoke/AIQuota/releases) page. (GitHub's
+   "Latest" release is always the Windows app, so look for the newest "AIQuota for
+   Android" in the list.)
+2. Open it on the phone or tablet and allow installing apps from that source (your browser
+   or file manager) when Android asks.
+3. Later versions install over it the same way; accounts, settings and history are kept.
+
+A self-built debug version is signed with a different key, so uninstall it once before
+installing the release APK (this deletes its logins and history).
+
+To check a download, compare it with the `.sha256` file from the same release, and the
+signing certificate with the one below:
+
+```
+sha256sum -c AIQuota-Android-<version>.apk.sha256
+apksigner verify --print-certs AIQuota-Android-<version>.apk
+```
+
+Release signing certificate, SHA-256:
+`TODO: fingerprint of the release key`
+
+#### Building and releasing
+
 The usage rules (parsing, forecast, daily values, heatmap, notifications, widget content)
-are ported from the Windows app into `android/core` and covered by its tests. Release APKs
-follow.
+are ported from the Windows app into `android/core` and covered by its tests.
 
 Requires the Android SDK (e.g. via Android Studio) and JDK 17 or later:
 
@@ -630,6 +672,20 @@ cd android
 ./gradlew test             # core tests
 ./gradlew assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Pushing a tag `android-vX.Y.Z` runs [`release-android.yml`](.github/workflows/release-android.yml)
+(see [above](#building-from-source)): it runs the tests, builds the release APK with
+`versionName` X.Y.Z and `versionCode` `X * 10000 + Y * 100 + Z` (so minor and patch stay
+below 100), signs it and publishes it with its checksum. Every release is signed with the
+same key, so it installs over the previous one. The keystore is never committed; the
+workflow takes it from the repository secrets `ANDROID_KEYSTORE_BASE64` (the keystore,
+base64-encoded), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`, and fails if one is missing. Keep a backup of the keystore and its
+passwords outside GitHub: without the key, later APKs can't update installed apps.
+
+Locally, `./gradlew assembleRelease` builds an unsigned APK unless `ANDROID_KEYSTORE_PATH`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set as
+environment variables or Gradle properties.
 
 ### MSIX package (Microsoft Store submission)
 

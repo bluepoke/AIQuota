@@ -1,0 +1,138 @@
+name: Release Android
+
+# Runs, as soon as a tag like android-vX.Y.Z is pushed, i.e.:
+#   git tag android-v1.0.0
+#   git push origin android-v1.0.0
+#
+# The Android app is versioned and released independently of the Windows app: release.yml
+# reacts only to v*.*.*, which doesn't match android-v..., and this workflow builds nothing
+# for Windows.
+#
+# The tag pattern and the asset names AIQuota-Android-<version>.apk and
+# AIQuota-Android-<version>.apk.sha256 are an interface: installed apps rely on them to
+# find and verify updates (#24).
+on:
+  push:
+    tags:
+      - 'android-v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Full history and tags, to find the previous android-v tag for the release notes.
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # The Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME).
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # android-v1.4.2 -> versionName 1.4.2, versionCode 10402. The versionCode must
+      # strictly increase with every release or Android refuses the update, so minor and
+      # patch stay below 100.
+      - name: Extract version from tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME isn't android-vX.Y.Z"
+            exit 1
+          fi
+          major=$((10#${BASH_REMATCH[1]})); minor=$((10#${BASH_REMATCH[2]})); patch=$((10#${BASH_REMATCH[3]}))
+          if (( minor > 99 || patch > 99 )); then
+            echo "::error::Minor and patch must be below 100 for the versionCode (got $version)"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION_CODE=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+
+      # Without the key the build would be unsigned and couldn't update an installed app, so
+      # a missing secret stops the release instead of publishing such an APK.
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is missing"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # Outside the repository, so it can't end up in the build output; removed again below.
+      - name: Decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      # Tests first, so a failing core test stops the release.
+      - name: Test and build release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew test assembleRelease
+          -PversionName=${{ steps.version.outputs.VERSION }}
+          -PversionCode=${{ steps.version.outputs.VERSION_CODE }}
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      # app-release.apk only exists when the build was signed (otherwise it's
+      # app-release-unsigned.apk), and apksigner fails on an unsigned APK.
+      - name: Verify signature
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Rename APK and write checksum
+        run: |
+          apk="AIQuota-Android-${{ steps.version.outputs.VERSION }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          cat "$apk.sha256"
+
+      # Never "Latest": installed Windows versions up to 2.1.0 ask GitHub's /releases/latest
+      # for an update (later ones only consider v-tags, #23). An Android release there would
+      # hide every Windows update until the next Windows release, and installed versions
+      # can't be changed. A release created by hand on GitHub must have "Set as the latest
+      # release" unticked for the same reason.
+      #
+      # The notes start at the previous android-v tag, not at the previous release, which
+      # may be a Windows one. The first Android release has no previous tag.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.VERSION }}"
+          previous="$(git tag --list 'android-v*.*.*' | sort -V \
+            | awk -v current="$GITHUB_REF_NAME" '$0 == current { print previous; exit } { previous = $0 }')"
+          gh release create "$GITHUB_REF_NAME" \
+            "AIQuota-Android-$version.apk" "AIQuota-Android-$version.apk.sha256" \
+            --verify-tag \
+            --title "AIQuota for Android $version" \
+            --latest=false \
+            --generate-notes \
+            ${previous:+--notes-start-tag "$previous"}
