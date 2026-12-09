@@ -19,7 +19,7 @@ import kotlin.math.sin
 /**
  * Draws a usage ring (android/design/REDESIGN.md 4.3): from 12 o'clock clockwise, the track, the
  * forecast's projection as stripes radiating from the centre, from the value to the projected
- * value (butt ends),
+ * value in the projected value's colour (butt ends),
  * the value arc with round caps in the level's colour (with the greyscale palette's notch above
  * 80%), segment gaps (5 for the session, 7 for the week) and the pace tick.
  *
@@ -99,8 +99,8 @@ object UsageRingPainter {
             val level = dimmed(usage.forPercent(clamped).toInt(), colors)
             val valueSweep = 360f * clamped / 100f
 
-            // Projection: the value's colour, in stripes radiating from the centre, from the value
-            // to the projected value. Measured along the ring's centre line like the bars'
+            // Projection: the projected value's colour, in stripes radiating from the centre, from
+            // the value to the projected value. Measured along the ring's centre line like the bars'
             // stripes, and anchored at 12 o'clock, so they don't shift as the value changes.
             val projected = section.projectedPercent?.coerceIn(0.0, 100.0)
             if (projected != null && projected > clamped) {
@@ -108,7 +108,7 @@ object UsageRingPainter {
                 val sector = sector(cx, cy, radius, stroke, START_ANGLE + valueSweep, projectedSweep - valueSweep)
                 canvas.withClip(sector) {
                     // A short arc with butt ends is a wedge whose sides point at the centre.
-                    paint.stroke(level, stroke + 2 * dp(1f))
+                    paint.stroke(dimmed(usage.forPercent(Math.rint(projected).toInt()).toInt(), colors), stroke + 2 * dp(1f))
                     paint.strokeCap = Paint.Cap.BUTT
                     val period = degrees(dp(UsageBarPainter.STRIPE_PERIOD_DP))
                     val stripe = degrees(dp(UsageBarPainter.STRIPE_DP))

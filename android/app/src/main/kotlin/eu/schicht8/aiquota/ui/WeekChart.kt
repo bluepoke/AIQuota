@@ -188,7 +188,8 @@ fun WeekChart(
 }
 
 /** A day's bar: rounded 8dp on top, 3dp at the bottom. The forecast bar: today's value filled,
- * then hatched up to the projected value. The tapped bar gets an outline. */
+ * then hatched up to the projected value in the projected value's colour. The tapped bar gets
+ * an outline. */
 private fun DrawScope.drawBar(bar: WeekBar, left: Float, width: Float, y: (Double) -> Float, colors: AiQuotaColors, selected: Boolean) {
     val t = colors.tokens
     val top = 8.dp.toPx()
@@ -211,7 +212,8 @@ private fun DrawScope.drawBar(bar: WeekBar, left: Float, width: Float, y: (Doubl
         val outer = shape(0.0, projected, top)
         clipPath(outer) {
             drawIntoCanvas { canvas ->
-                UsageBarPainter.drawStripes(canvas.nativeCanvas, Paint(Paint.ANTI_ALIAS_FLAG), left, left + width, 0f, size.height, level.toArgb(), density)
+                val projectedLevel = colors.usage.forPercent(Math.rint(projected.coerceIn(0.0, 100.0)).toInt()).toInt()
+                UsageBarPainter.drawStripes(canvas.nativeCanvas, Paint(Paint.ANTI_ALIAS_FLAG), left, left + width, 0f, size.height, projectedLevel, density)
             }
         }
         if (percent > 0) drawPath(shape(0.0, percent, bottom), level)

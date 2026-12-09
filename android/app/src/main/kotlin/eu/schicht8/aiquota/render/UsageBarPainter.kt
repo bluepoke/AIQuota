@@ -91,8 +91,8 @@ object UsageBarPainter {
             }
         }
 
-        // Projection: from the current value to the projected one, in the current value's
-        // colour - diagonal stripes with the track showing between them, the right end rounded
+        // Projection: from the current value to the projected one, in the projected value's
+        // colour (20% now, 85% forecast: green fill, red stripes) - diagonal stripes with the track showing between them, the right end rounded
         // like the track. The fill covers its rounded start.
         val fillWidth = if (clamped > 0) min(max(width * clamped / 100f, height), width) else 0f
         val projected = section.projectedPercent
@@ -103,7 +103,7 @@ object UsageBarPainter {
             if (projectionWidth > fillWidth) {
                 canvas.withClip(roundRectPath(0f, top, projectionWidth, height, radius)) {
                     canvas.clipRect(start, top, projectionWidth, top + height)
-                    drawStripes(canvas, paint, start, projectionWidth, top, height, usage.forPercent(clamped).toInt(), density)
+                    drawStripes(canvas, paint, start, projectionWidth, top, height, usage.forPercent(Math.rint(level).toInt()).toInt(), density)
                 }
             }
         }

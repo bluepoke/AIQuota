@@ -27,7 +27,8 @@ def sector(ri, ro, f0, f1):
             f"L{f(b1[0])},{f(b1[1])} A{f(ri)},{f(ri)} 0 {large} 0 {f(b0[0])},{f(b0[1])} Z")
 
 
-def ring(r, stroke, sections, percent, projected, pace, value, track, tick):
+def ring(r, stroke, sections, percent, projected, pace, value, track, tick, stripe=None):
+    """[value]: the value's colour; [stripe]: the forecast's, the projected value's (default [value])."""
     r, stroke = r * S, stroke * S
     circ = 2 * math.pi * r
     gap = 2 * S / circ  # 2.5dp at the widget's 0.8 scale, along the centre line
@@ -46,7 +47,7 @@ def ring(r, stroke, sections, percent, projected, pace, value, track, tick):
         if g1 > g0:
             stripes.append(sector(r - stroke / 2, r + stroke / 2, g0, g1))
         k += 1
-    inner.append(f'<path android:fillColor="{value}" android:pathData="{" ".join(stripes)}" />')
+    inner.append(f'<path android:fillColor="{stripe or value}" android:pathData="{" ".join(stripes)}" />')
     end = pt(r, f0)
     inner.append(f'<path android:fillColor="#00000000" android:strokeColor="{value}" android:strokeWidth="{f(stroke)}" '
                  f'android:strokeLineCap="round" android:pathData="M{f(C)},{f(C - r)} A{f(r)},{f(r)} 0 {1 if f0 > 0.5 else 0} 1 {f(end[0])},{f(end[1])}" />')
@@ -99,11 +100,13 @@ def write(name, comment, parts):
 ''')
 
 
-# On the icon's dark background, in the Icon widget's dark colours: session 37% (forecast 52%)
-# outside, week 64% (forecast 78%) inside in a lighter shade, session pace 60%, week pace 85% - offset, so the two ticks don't line up.
+# On the icon's dark background, in the Icon widget's dark colours, the stripes in the projected
+# value's colour as in the app: session 37% (forecast 52%, so orange stripes on green)
+# outside, week 64% (forecast 78%) inside in a lighter shade. Session pace 60%, week pace 85%:
+# offset, so the two ticks don't line up.
 write("ic_launcher_foreground",
       "The launcher icon: the Icon widget's rings - session outside, week inside, with forecast and pace - and \"AI\".",
-      ring(28, 6, 5, 37, 52, 0.60, "#FF5BD08A", "#FF505050", "#FFFFFFFF")
+      ring(28, 6, 5, 37, 52, 0.60, "#FF5BD08A", "#FF505050", "#FFFFFFFF", stripe="#FFF5B544")
       + ring(19, 5, 7, 64, 78, 0.85, "#FFAE853B", "#FF505050", "#FFFFFFFF")
       + letters("#FFFFFFFF"))
 write("ic_launcher_monochrome",

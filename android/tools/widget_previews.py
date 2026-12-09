@@ -10,6 +10,12 @@ from pathlib import Path
 out = Path(__file__).resolve().parent.parent / "app/src/main/res/drawable"
 SQ2 = math.sqrt(2)
 
+def level(percent, dim=False):
+    """The level colour as in UsagePalette: above 80 high, above 50 medium, else low. [dim]: the
+    Icon widget's lighter inner ring."""
+    name = "high" if percent > 80 else "medium" if percent > 50 else "low"
+    return f"@color/widget_preview_{name}{'_dim' if dim else ''}"
+
 def f(v): return f"{v:.2f}".rstrip('0').rstrip('.')
 
 def rrect(x0, x1, top, h, r):
@@ -17,7 +23,9 @@ def rrect(x0, x1, top, h, r):
     return (f"M{f(x0+r)},{f(top)} H{f(x1-r)} A{f(r)},{f(r)} 0 0 1 {f(x1-r)},{f(top+h)} "
             f"H{f(x0+r)} A{f(r)},{f(r)} 0 0 1 {f(x0+r)},{f(top)} Z")
 
-def bar(name, comment, percent, sections, projected=None, pace=None, color='@color/widget_preview_low', bar_h=8):
+def bar(name, comment, percent, sections, projected=None, pace=None, bar_h=8):
+    # The fill in the value's colour, the forecast's stripes in the projected value's.
+    color, stripe = level(percent), level(round(projected if projected is not None else percent))
     W = 120.0
     m = 4.5
     H = bar_h + 2 * m
@@ -34,7 +42,7 @@ def bar(name, comment, percent, sections, projected=None, pace=None, color='@col
         while x < W:
             stripes.append(f"M{f(x)},{f(top+bar_h)} h{f(w)} l{f(bar_h)},{f(-bar_h)} h{f(-w)} Z")
             x += period
-        parts.append(f'<group><clip-path android:pathData="{clip}" /><path android:fillColor="{color}" android:pathData="{" ".join(stripes)}" /></group>')
+        parts.append(f'<group><clip-path android:pathData="{clip}" /><path android:fillColor="{stripe}" android:pathData="{" ".join(stripes)}" /></group>')
     if fill > 0:
         parts.append(f'<path android:fillColor="{color}" android:pathData="{rrect(0, max(fill, bar_h), top, bar_h, r)}" />')
     gaps = " ".join(f"M{f(W*k/sections-1)},{f(top-0.5)} h2 v{f(bar_h+1)} h-2 Z" for k in range(1, sections))
@@ -54,7 +62,8 @@ def bar(name, comment, percent, sections, projected=None, pace=None, color='@col
 </vector>
 ''')
 
-def ring_paths(r, stroke, percent, projected, sections, color, pace=None):
+def ring_paths(r, stroke, percent, projected, sections, pace=None, dim=False):
+    color, stripe = level(percent, dim), level(round(projected), dim)
     c = 32.0
     def pt(rad, frac):
         a = -math.pi / 2 + 2 * math.pi * frac
@@ -80,7 +89,7 @@ def ring_paths(r, stroke, percent, projected, sections, color, pace=None):
             i0, o0, o1, i1 = pt(ri - 1, g0), pt(ro + 1, g0), pt(ro + 1, g1), pt(ri - 1, g1)
             stripes.append(f"M{f(i0[0])},{f(i0[1])} L{f(o0[0])},{f(o0[1])} L{f(o1[0])},{f(o1[1])} L{f(i1[0])},{f(i1[1])} Z")
             k += 1
-        parts.append(f'<group><clip-path android:pathData="{sector}" /><path android:fillColor="{color}" android:pathData="{" ".join(stripes)}" /></group>')
+        parts.append(f'<group><clip-path android:pathData="{sector}" /><path android:fillColor="{stripe}" android:pathData="{" ".join(stripes)}" /></group>')
     if percent > 0:
         p1 = pt(r, percent / 100)
         large = 1 if percent > 50 else 0
@@ -98,7 +107,7 @@ def ring_paths(r, stroke, percent, projected, sections, color, pace=None):
     return parts
 
 def rings(name):
-    parts = ring_paths(28, 6, 37, 52, 5, '@color/widget_preview_low', 0.70) + ring_paths(19, 5, 64, 78, 7, '@color/widget_preview_medium_dim', 0.70)
+    parts = ring_paths(28, 6, 37, 52, 5, 0.70) + ring_paths(19, 5, 64, 78, 7, 0.70, dim=True)
     body = "\n    ".join(parts)
     open(f"{out}/{name}.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- The Icon widget's rings for the widget picker's preview: session 37% (forecast 52%) outside,
@@ -113,9 +122,9 @@ def rings(name):
 ''')
 
 bar("widget_preview_bar_session", "Session bar at 37%, forecast 52%, pace 70%.", 37, 5, 52, 0.70)
-bar("widget_preview_bar_week", "Week bar at 64%, forecast 78%, pace 70%.", 64, 7, 78, 0.70, color='@color/widget_preview_medium')
+bar("widget_preview_bar_week", "Week bar at 64%, forecast 78%, pace 70%.", 64, 7, 78, 0.70)
 bar("widget_preview_bar_session_compact", "Session bar (6dp) at 37%, forecast 52%, pace 70%.", 37, 5, 52, 0.70, bar_h=6)
-bar("widget_preview_bar_week_compact", "Week bar (6dp) at 64%, forecast 78%, pace 70%.", 64, 7, 78, 0.70, color='@color/widget_preview_medium', bar_h=6)
+bar("widget_preview_bar_week_compact", "Week bar (6dp) at 64%, forecast 78%, pace 70%.", 64, 7, 78, 0.70, bar_h=6)
 bar("widget_preview_bar_low", "Session bar (6dp) at 12%.", 12, 5, 18, None, bar_h=6)
 bar("widget_preview_bar_medium", "Week bar (6dp) at 20%.", 20, 7, 31, None, bar_h=6)
 rings("widget_preview_icon_image")
