@@ -44,8 +44,8 @@ object UsageBarPainter {
     fun heightDp(barHeightDp: Float) = barHeightDp + 2 * MARKER_MARGIN_DP
 
     /** The projection's stripes, measured across them: 2dp stripe, 3dp gap. */
-    private const val STRIPE_DP = 2f
-    private const val STRIPE_PERIOD_DP = 5f
+    const val STRIPE_DP = 2f
+    const val STRIPE_PERIOD_DP = 5f
 
     /** The segment gaps' width. */
     private const val SEGMENT_GAP_DP = 2f

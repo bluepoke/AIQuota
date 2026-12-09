@@ -12,12 +12,14 @@ import eu.schicht8.aiquota.core.UsagePalette
 import eu.schicht8.aiquota.core.UsageSection
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sin
 
 /**
  * Draws a usage ring (android/design/REDESIGN.md 4.3): from 12 o'clock clockwise, the track, the
- * forecast's projection as diagonal stripes from the value to the projected value (butt ends),
+ * forecast's projection as stripes radiating from the centre, from the value to the projected
+ * value (butt ends),
  * the value arc with round caps in the level's colour (with the greyscale palette's notch above
  * 80%), segment gaps (5 for the session, 7 for the week) and the pace tick.
  *
@@ -97,14 +99,24 @@ object UsageRingPainter {
             val level = dimmed(usage.forPercent(clamped).toInt(), colors)
             val valueSweep = 360f * clamped / 100f
 
-            // Projection: the value's colour, striped, from the value to the projected value.
+            // Projection: the value's colour, in stripes radiating from the centre, from the value
+            // to the projected value. Measured along the ring's centre line like the bars'
+            // stripes, and anchored at 12 o'clock, so they don't shift as the value changes.
             val projected = section.projectedPercent?.coerceIn(0.0, 100.0)
             if (projected != null && projected > clamped) {
-                val sweep = 360f * projected.toFloat() / 100f - valueSweep
-                val sector = sector(cx, cy, radius, stroke, START_ANGLE + valueSweep, sweep)
+                val projectedSweep = 360f * projected.toFloat() / 100f
+                val sector = sector(cx, cy, radius, stroke, START_ANGLE + valueSweep, projectedSweep - valueSweep)
                 canvas.withClip(sector) {
-                    val bounds = RectF(cx - radius - stroke, cy - radius - stroke, cx + radius + stroke, cy + radius + stroke)
-                    UsageBarPainter.drawStripes(canvas, paint, bounds.left, bounds.right, bounds.top, bounds.height(), level, density)
+                    // A short arc with butt ends is a wedge whose sides point at the centre.
+                    paint.stroke(level, stroke + 2 * dp(1f))
+                    paint.strokeCap = Paint.Cap.BUTT
+                    val period = degrees(dp(UsageBarPainter.STRIPE_PERIOD_DP))
+                    val stripe = degrees(dp(UsageBarPainter.STRIPE_DP))
+                    var angle = floor((valueSweep - stripe) / period) * period
+                    while (angle < projectedSweep) {
+                        canvas.drawArc(oval, START_ANGLE + angle, stripe, false, paint)
+                        angle += period
+                    }
                 }
             }
 
