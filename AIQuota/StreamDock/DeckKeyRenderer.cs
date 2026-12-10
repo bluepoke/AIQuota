@@ -58,12 +58,14 @@ internal static class DeckKeyRenderer
                 switch (style)
                 {
                     case DeckKeyStyle.Session:
-                        DrawSingleValue(g, palette, "Session", snapshot.SessionPercent, snapshot.SessionNotStarted);
+                        DrawSingleValue(g, palette, "Session", snapshot.SessionPercent, snapshot.SessionNotStarted,
+                            projectedPercent: snapshot.SessionProjectedPercent);
                         if (snapshot.SessionRemainingFraction is { } remaining)
                             DrawCountdownBlocks(g, palette, remaining, snapshot.SessionNotStarted);
                         break;
                     case DeckKeyStyle.Week:
-                        DrawSingleValue(g, palette, "Week", snapshot.WeeklyPercent, paceFraction: snapshot.WeeklyPaceFraction);
+                        DrawSingleValue(g, palette, "Week", snapshot.WeeklyPercent, paceFraction: snapshot.WeeklyPaceFraction,
+                            projectedPercent: snapshot.WeeklyProjectedPercent);
                         break;
                     case DeckKeyStyle.Credit:
                         DrawSingleValue(g, palette, "Credit", snapshot.CreditPercent);
@@ -102,8 +104,10 @@ internal static class DeckKeyRenderer
     /// With <paramref name="outlineOnly"/> the bar's empty part is drawn as an outline only -
     /// the same "session not started" look as the tray icon's session bar. With <paramref
     /// name="paceFraction"/> the weekly pace marker is drawn across the bar, as a horizontal
-    /// line since this bar fills upwards.</summary>
-    private static void DrawSingleValue(Graphics g, UsagePalette palette, string title, int? percent, bool outlineOnly = false, double? paceFraction = null)
+    /// line since this bar fills upwards. With <paramref name="projectedPercent"/> above the
+    /// value, the forecast is drawn above the fill as on the combined key's rings (see <see
+    /// cref="DrawProjection"/>). Track, outline and colours are the combined key's.</summary>
+    private static void DrawSingleValue(Graphics g, UsagePalette palette, string title, int? percent, bool outlineOnly = false, double? paceFraction = null, double? projectedPercent = null)
     {
         using (var titleFont = new Font("Segoe UI", 26f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var titleBrush = new SolidBrush(Color.White))
@@ -117,7 +121,7 @@ internal static class DeckKeyRenderer
             const float outlineWidth = 6f;
             var inset = RectangleF.Inflate(rect, -outlineWidth / 2f, -outlineWidth / 2f);
             using var outlinePath = RoundedRect(inset, SingleValueBarRadius - outlineWidth / 2f);
-            using var outlinePen = new Pen(palette.NotStarted, outlineWidth);
+            using var outlinePen = new Pen(DeckKeyRings.NotStartedColor(palette), outlineWidth);
             g.DrawPath(outlinePen, outlinePath);
         }
         else
@@ -126,6 +130,12 @@ internal static class DeckKeyRenderer
         }
 
         var clamped = percent is { } p ? Math.Clamp(p, 0, 100) : 0;
+        using var projectionArea = new Region();
+        projectionArea.MakeEmpty();
+        var projected = Math.Clamp(projectedPercent ?? 0, 0.0, 100.0);
+        if (percent is not null && projected > clamped)
+            DrawProjection(g, palette, rect, trackPath, projected, projectionArea);
+
         var fillHeight = rect.Height * clamped / 100f;
         using var fillArea = new Region(trackPath);
         if (fillHeight > 0)
@@ -136,6 +146,7 @@ internal static class DeckKeyRenderer
             using var fillPath = RoundedRect(fillRect, Math.Min(SingleValueBarRadius, fillHeight / 2f));
             fillArea.Intersect(fillPath);
             FillLevel(g, palette, fillArea, rect, clamped);
+            projectionArea.Exclude(fillArea);
         }
         else
         {
@@ -154,7 +165,31 @@ internal static class DeckKeyRenderer
         var text = percent is null ? "–" : $"{clamped}%";
         using var font = new Font("Segoe UI", 44f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var format = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        DrawSplitText(g, palette, text, font, rect, format, fillArea, clamped);
+        DrawSplitText(g, palette, text, font, rect, format, fillArea, clamped, projectionArea);
+    }
+
+    /// <summary>The forecast on a single-value bar, as on the combined key's rings and the
+    /// Android app's bars: diagonal stripes in the projected value's level colour, rising to the
+    /// right, from the bar's bottom up to <paramref name="projected"/> percent - the fill drawn
+    /// next covers the part up to the value, so they show from the value to the projected value,
+    /// over the empty track. Anchored to the bar, so they don't shift as the value changes.
+    /// <paramref name="area"/> is set to the striped part, for the text's halo.</summary>
+    private static void DrawProjection(Graphics g, UsagePalette palette, RectangleF bar, GraphicsPath trackPath, double projected, Region area)
+    {
+        var height = bar.Height * (float)projected / 100f;
+        area.MakeInfinite();
+        area.Intersect(trackPath);
+        area.Intersect(new RectangleF(bar.X, bar.Bottom - height, bar.Width, height));
+
+        // The rings' stripe width and period, measured across the stripes.
+        var stripe = DeckKeyRings.Dp(Size, DeckKeyRings.StripeDp);
+        var spacing = DeckKeyRings.Dp(Size, DeckKeyRings.StripePeriodDp) * MathF.Sqrt(2f);
+        var previousClip = g.Clip;
+        g.SetClip(area, CombineMode.Intersect);
+        using var pen = new Pen(palette.ForPercent((int)Math.Round(projected)), stripe);
+        for (var x = bar.X - bar.Height; x < bar.Right + spacing; x += spacing)
+            g.DrawLine(pen, x, bar.Bottom, x + bar.Height, bar.Y);
+        g.Clip = previousClip;
     }
 
     /// <summary>The empty part of a bar: the track colour, plus - in the greyscale palette -
@@ -162,7 +197,7 @@ internal static class DeckKeyRenderer
     private static void FillTrack(Graphics g, UsagePalette palette, RectangleF rect, float radius)
     {
         using (var trackPath = RoundedRect(rect, radius))
-        using (var trackBrush = new SolidBrush(palette.Track))
+        using (var trackBrush = new SolidBrush(DeckKeyRings.TrackColor(palette)))
             g.FillPath(trackBrush, trackPath);
 
         if (palette.TrackOutline is { } outlineColor)
@@ -200,24 +235,23 @@ internal static class DeckKeyRenderer
     /// it over <paramref name="fillArea"/> in <see cref="UsagePalette.TextOnFill"/> - so in
     /// the greyscale palette, where the fill is light, each part keeps its contrast. Over a
     /// hatched fill (<paramref name="percent"/> above 80%) the text also gets a halo in the
-    /// fill's base colour, so the stripes don't run through the letters.</summary>
-    private static void DrawSplitText(Graphics g, UsagePalette palette, string text, Font font, RectangleF rect, StringFormat format, Region fillArea, int percent)
+    /// fill's base colour, and over the forecast's stripes (<paramref name="projectionArea"/>)
+    /// one in the track colour, so no stripes run through the letters.</summary>
+    private static void DrawSplitText(Graphics g, UsagePalette palette, string text, Font font, RectangleF rect, StringFormat format, Region fillArea, int percent, Region projectionArea)
     {
-        if (palette.TextOnFill == palette.TextOnTrack)
-        {
-            using var brush = new SolidBrush(palette.TextOnTrack);
-            g.DrawString(text, font, brush, rect, format);
-            return;
-        }
-
-        // Drawn as one path, so the two colours and the halo line up exactly at the fill edge.
+        // Drawn as one path, so the two colours and the halos line up exactly at the fill edge.
         using var textPath = new GraphicsPath();
         textPath.AddString(text, font.FontFamily, (int)font.Style, font.Size, rect, format);
+
+        var previousClip = g.Clip;
+        g.SetClip(projectionArea, CombineMode.Intersect);
+        using (var projectionHalo = new Pen(DeckKeyRings.TrackColor(palette), 6f) { LineJoin = LineJoin.Round })
+            g.DrawPath(projectionHalo, textPath);
+        g.Clip = previousClip;
 
         using (var trackBrush = new SolidBrush(palette.TextOnTrack))
             g.FillPath(trackBrush, textPath);
 
-        var previousClip = g.Clip;
         g.SetClip(fillArea, CombineMode.Intersect);
         if (palette.MarksHighLevel && UsagePalette.IsHigh(percent))
         {
@@ -241,7 +275,7 @@ internal static class DeckKeyRenderer
         var blockWidth = (CountdownRow.Width - CountdownGap * (blockCount - 1)) / blockCount;
         var hoursLeft = Math.Clamp(remainingFraction, 0.0, 1.0) * blockCount;
 
-        using var brush = new SolidBrush(notStarted ? palette.NotStarted : palette.Ring);
+        using var brush = new SolidBrush(notStarted ? DeckKeyRings.NotStartedColor(palette) : palette.Ring);
         for (var i = 0; i < blockCount; i++)
         {
             var filled = (float)Math.Clamp(hoursLeft - i, 0.0, 1.0);

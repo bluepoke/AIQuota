@@ -14,9 +14,11 @@ can put several keys side by side:
 | Style | Shows |
 |---|---|
 | **Combined** (default) | Like the Android app's Icon widget: the session (outside, 5 segments) and the week (inside, 7 segments, in a lighter shade) as two rings, each with its forecast as striped arc and its pace tick (following "Show pace markers"). In the centre a third ring for the usage credits (4 segments) when the plan reports them, otherwise nothing. Before a session starts the outer ring is only outlined. Logged out: empty rings with a "?". |
-| **5h session** | The session usage as one large bar, with 5 countdown blocks underneath - one per hour left, following the same rules as the ring. Before a session starts, the bar is an outline and the blocks are dimmed. |
-| **Week** | The weekly usage as one large bar, with the weekly pace marker as two notches at the bar's left and right edges (following AIQuota's "Show weekly pace marker" setting). |
+| **5h session** | The session usage as one large bar, with its forecast as stripes above the fill and 5 countdown blocks underneath - one per hour left. Before a session starts, the bar is an outline and the blocks are dimmed. |
+| **Week** | The weekly usage as one large bar, with its forecast as stripes above the fill and the weekly pace marker as two notches at the bar's left and right edges (following AIQuota's "Show weekly pace marker" setting). |
 | **Credit** | The usage credit balance as one large bar, or "–" when your plan reports none. |
+
+All styles share the combined key's colours: a neutral grey track and the forecast stripes in the colour of the level the projected value would reach.
 
 Every style uses the same colours as the tray icon (green ≤ 50%, yellow
 50–80%, red > 80%) and refreshes AIQuota when pressed. Keys placed before

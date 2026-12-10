@@ -31,8 +31,8 @@ internal static class DeckKeyRings
     private const float PaceOverhangDp = 1f; // half the app's, as on the widget
     private const float NotchDp = 2f;
     private const float NotchInsetDp = 4f;
-    private const float StripeDp = 2f;
-    private const float StripePeriodDp = 5f;
+    internal const float StripeDp = 2f;
+    internal const float StripePeriodDp = 5f;
 
     /// <summary>How much the week ring's level colours are faded towards the track. The
     /// credit ring inside it is in full colour again, so neighbouring rings stay apart.</summary>
@@ -42,7 +42,18 @@ internal static class DeckKeyRings
     private const int CreditSections = 4;
 
     private static float Unit(float size) => size / 64f;
-    private static float Dp(float size, float dp) => dp * Unit(size) * 0.8f;
+    internal static float Dp(float size, float dp) => dp * Unit(size) * 0.8f;
+
+    /// <summary>The empty part of a ring or bar on a deck key: the greyscale palette brings its
+    /// own track (with an outline for contrast), the standard one uses the flyout's neutral
+    /// grey - as on the Android widget, which uses the app's card track.</summary>
+    internal static Color TrackColor(UsagePalette palette) =>
+        palette.TrackOutline is null ? FlyoutPalette.For(light: false).Track : palette.Track;
+
+    /// <summary>The outline of a session that hasn't started: the track's grey, or the
+    /// greyscale palette's own colour for it.</summary>
+    internal static Color NotStartedColor(UsagePalette palette) =>
+        palette.TrackOutline is null ? FlyoutPalette.For(light: false).Track : palette.NotStarted;
 
     /// <summary>The rings' colours that aren't level colours.</summary>
     private readonly record struct RingColors(Color Track, Color NotStarted, Color Pace, Color Background, float Dim = 0f);
@@ -53,11 +64,7 @@ internal static class DeckKeyRings
     public static void Draw(Graphics g, UsagePalette palette, DeckStatusSnapshot snapshot, DateTimeOffset now, float size, Color background)
     {
         var flyout = FlyoutPalette.For(light: false);
-        // The greyscale palette brings its own track (with an outline for contrast), the
-        // standard one uses the neutral grey - as in the flyout and on the widget.
-        var greyscaleTrack = palette.TrackOutline is not null;
-        var track = greyscaleTrack ? palette.Track : flyout.Track;
-        var colors = new RingColors(track, greyscaleTrack ? palette.NotStarted : track, palette.PaceCore, background);
+        var colors = new RingColors(TrackColor(palette), NotStartedColor(palette), palette.PaceCore, background);
 
         var c = size / 2f;
         var u = Unit(size);

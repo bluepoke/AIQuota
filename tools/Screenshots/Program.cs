@@ -132,8 +132,8 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
     {
         ("Combined", DeckKeyStyle.Combined, Deck(37, 62, null, 3.2 / 5, 0.43) with { SessionProjectedPercent = 52, WeeklyProjectedPercent = 74 }),
         ("Combined, credits", DeckKeyStyle.Combined, Deck(93, 85, 25, 0.6 / 5, 0.71) with { SessionProjectedPercent = 100, WeeklyProjectedPercent = 96 }),
-        ("Session", DeckKeyStyle.Session, Deck(72, 41, null, 1.6 / 5, null)),
-        ("Week", DeckKeyStyle.Week, Deck(37, 85, null, null, 0.71)),
+        ("Session", DeckKeyStyle.Session, Deck(72, 41, null, 1.6 / 5, null) with { SessionProjectedPercent = 90 }),
+        ("Week", DeckKeyStyle.Week, Deck(37, 62, null, null, 0.71) with { WeeklyProjectedPercent = 88 }),
         ("Credit", DeckKeyStyle.Credit, Deck(37, 62, 25, null, null)),
         ("Network error", DeckKeyStyle.Combined, Deck(0, 0, null, null, null) with { IsWarning = true }),
     };
