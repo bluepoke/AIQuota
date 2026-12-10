@@ -13,7 +13,7 @@ can put several keys side by side:
 
 | Style | Shows |
 |---|---|
-| **Combined** (default) | Same as the tray icon: all bars plus the session countdown ring (the ring follows AIQuota's "Show session countdown ring" setting) and the weekly pace marker (following "Show weekly pace marker"), drawn as two notches above and below the week bar's text. |
+| **Combined** (default) | Like the Android app's Icon widget: the session (outside, 5 segments) and the week (inside, 7 segments, in a lighter shade) as two rings, each with its forecast as striped arc and its pace tick (following "Show pace markers"). In the centre a third ring for the usage credits (4 segments) when the plan reports them, otherwise nothing. Before a session starts the outer ring is only outlined. Logged out: empty rings with a "?". |
 | **5h session** | The session usage as one large bar, with 5 countdown blocks underneath - one per hour left, following the same rules as the ring. Before a session starts, the bar is an outline and the blocks are dimmed. |
 | **Week** | The weekly usage as one large bar, with the weekly pace marker as two notches at the bar's left and right edges (following AIQuota's "Show weekly pace marker" setting). |
 | **Credit** | The usage credit balance as one large bar, or "–" when your plan reports none. |

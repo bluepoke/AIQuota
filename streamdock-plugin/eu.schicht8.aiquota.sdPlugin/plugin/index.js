@@ -10,7 +10,7 @@ const AIQUOTA_HEADERS = { "X-AIQuota-Client": "streamdock-plugin" };
 const POLL_INTERVAL_MS = 4000;
 
 // Display style per key, picked in the property inspector (propertyInspector/usage/):
-// "combined" (all bars + countdown ring, like the tray icon), "session", "week" or
+// "combined" (session, week and credits as rings, like the Android Icon widget), "session", "week" or
 // "credit". AIQuota renders the matching image (see AIQuota/StreamDock/DeckKeyStyle.cs).
 const DEFAULT_STYLE = "combined";
 

@@ -130,8 +130,8 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
     var render = asm.GetType("AIQuota.StreamDock.DeckKeyRenderer")!.GetMethod("Render", BindingFlags.Public | BindingFlags.Static)!;
     var keys = new (string Label, DeckKeyStyle Style, DeckStatusSnapshot Snapshot)[]
     {
-        ("Combined", DeckKeyStyle.Combined, Deck(37, 62, null, 3.2 / 5, 0.43)),
-        ("Combined, high", DeckKeyStyle.Combined, Deck(93, 85, 25, 0.6 / 5, 0.71)),
+        ("Combined", DeckKeyStyle.Combined, Deck(37, 62, null, 3.2 / 5, 0.43) with { SessionProjectedPercent = 52, WeeklyProjectedPercent = 74 }),
+        ("Combined, credits", DeckKeyStyle.Combined, Deck(93, 85, 25, 0.6 / 5, 0.71) with { SessionProjectedPercent = 100, WeeklyProjectedPercent = 96 }),
         ("Session", DeckKeyStyle.Session, Deck(72, 41, null, 1.6 / 5, null)),
         ("Week", DeckKeyStyle.Week, Deck(37, 85, null, null, 0.71)),
         ("Credit", DeckKeyStyle.Credit, Deck(37, 62, 25, null, null)),
@@ -151,7 +151,7 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
         for (var i = 0; i < keys.Length; i++)
         {
             var (label, style, deck) = keys[i];
-            var png = (byte[])render.Invoke(null, [deck, style])!;
+            var png = (byte[])render.Invoke(null, [deck, style, now])!;
             using var image = Image.FromStream(new MemoryStream(png));
             var x = 12 + i * cellW;
             using (var path = Rounded(new RectangleF(x + (cellW - key) / 2, 16, key, key), 14))
@@ -166,11 +166,12 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
     }
     sheet.Save(Path.Combine(outDir, "accessibility_deck_keys.png"), ImageFormat.Png);
 
-    static DeckStatusSnapshot Deck(int session, int week, int? credit, double? remaining, double? pace) => new(
+    DeckStatusSnapshot Deck(int session, int week, int? credit, double? remaining, double? pace) => new(
         LoggedIn: true, IsWarning: false, IsRefreshing: false,
         SessionPercent: session, WeeklyPercent: week, CreditPercent: credit,
         SessionRemainingFraction: remaining, SessionNotStarted: false, ShowSessionRing: remaining is not null,
-        WeeklyPaceFraction: pace, Greyscale: true);
+        WeeklyPaceFraction: pace, Greyscale: true,
+        SessionResetsAt: remaining is { } r ? now + TimeSpan.FromHours(5 * r) : null, ShowSessionPace: true);
 }
 
 // ------------------------------------------------------------------ mock usage history

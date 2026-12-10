@@ -4,7 +4,8 @@ namespace AIQuota.StreamDock;
 /// and passed to <see cref="StreamDockBridge"/> as <c>GET /status?style=...</c>.</summary>
 public enum DeckKeyStyle
 {
-    /// <summary>Copy of the tray icon: all bars plus the countdown ring.</summary>
+    /// <summary>The Android app's Icon widget: the session (outside) and the week as rings,
+    /// plus - when the plan reports them - the usage credits as a third ring in the centre.</summary>
     Combined,
 
     /// <summary>The 5-hour session as one large bar, with its countdown underneath.</summary>

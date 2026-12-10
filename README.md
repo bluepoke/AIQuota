@@ -439,8 +439,9 @@ colour alone:
 - **Usage level by brightness**: the higher the usage, the more the fill stands out from
   the bar's background - mid grey up to 50%, light grey up to 80%, white above (on a light
   taskbar the other way round: mid grey, dark grey, black).
-- **Above 80% also by shape**: a notch just before the end of the fill on the tray icon and
-  in the flyout, and diagonal hatching on the Stream Dock keys.
+- **Above 80% also by shape**: a notch just before the end of the fill on the tray icon,
+  in the flyout and on the combined Stream Dock key's rings, and diagonal hatching on the
+  single-value Stream Dock keys.
 - **Bar background**: dark (or light) grey with a thin outline, so the bar's full length
   stays visible against the taskbar without adding large bright areas.
 - **Countdown ring**: a mid grey that differs from the brightest fill, so a nearly full
@@ -539,9 +540,9 @@ warning for the manual zip route.
 
 Enable **Show on Stream Dock controller** from the right-click menu and a key on any
 Stream Dock-protocol device (Soomfon "Stream Controller", Ajazz, Mirabox, ... - the same
-hardware/software family under different brands) can mirror the same usage bars and
-countdown ring (including the dimmed look before a session starts), and trigger a
-refresh on press. Each key can instead show a single value - the 5-hour session (with
+hardware/software family under different brands) can show the session, the week and - when your plan has them - the usage credits as
+concentric rings (the Android app's Icon widget, including the outlined look before a
+session starts), and trigger a refresh on press. Each key can instead show a single value - the 5-hour session (with
 an hour-by-hour countdown underneath), the week, or the usage credits - as one large
 bar, so you can spread them over several keys. A key can also flash once its value
 reaches a threshold you set (90% by default); hold the key to stop it. This needs a small companion plugin

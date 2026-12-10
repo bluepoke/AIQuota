@@ -1444,7 +1444,11 @@ public sealed partial class UsageTrayContext : ApplicationContext
         SessionNotStarted: SessionNotStarted,
         ShowSessionRing: _showSessionRingItem.Checked,
         WeeklyPaceFraction: WeeklyPaceFraction,
-        Greyscale: GreyscaleActive);
+        Greyscale: GreyscaleActive,
+        SessionResetsAt: _hasUsageSnapshot ? _lastSessionResetsAt : null,
+        ShowSessionPace: _showWeeklyPaceItem.Checked,
+        SessionProjectedPercent: _sessionForecast.ProjectedPercent,
+        WeeklyProjectedPercent: _weeklyForecast.ProjectedPercent);
 
     /// <summary>Regenerates whichever icon is currently shown, for when something it depends
     /// on changes independently of the next usage refresh: update availability (e.g. the
