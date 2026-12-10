@@ -677,6 +677,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _accountMenu.Text = _active.HasToken ? Strings.UserLabel(ActiveName) : ActiveName + Strings.AccountLoginRequiredSuffix;
         if (!_accountMenu.HasDropDownItems)
             RebuildAccountMenuItems();
+        // Names and the active account, as the deck's settings panel lists them (#25).
+        PublishDeckStatus();
     }
 
     private void RebuildAccountMenuItems()
@@ -1042,15 +1044,16 @@ public sealed partial class UsageTrayContext : ApplicationContext
     {
         if (_streamDockBridge is not null)
             return;
-        _streamDockBridge = new StreamDockBridge(RefreshAsync, _uiContext);
+        _streamDockBridge = new StreamDockBridge(RefreshDeckAccountAsync, OnDeckAccountRequested, _uiContext);
         _streamDockBridge.Start();
-        DeckStatusHolder.Current = BuildDeckStatusSnapshot();
+        PublishDeckStatus();
     }
 
     private void StopStreamDockBridge()
     {
         _streamDockBridge?.Dispose();
         _streamDockBridge = null;
+        StopDeckRequests();
     }
 
     private void OnToggleNewVersionCheck(object? sender, EventArgs e)
@@ -1427,7 +1430,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         var old = notifyIcon.Icon;
         notifyIcon.Icon = icon;
         old?.Dispose();
-        DeckStatusHolder.Current = BuildDeckStatusSnapshot();
+        PublishDeckStatus();
     }
 
     /// <summary>Projects the same state the tray icon was just redrawn from into a

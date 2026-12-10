@@ -41,7 +41,11 @@ internal static class DeckKeyRenderer
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.Clear(Background);
 
-            if (!snapshot.LoggedIn)
+            if (snapshot.AccountRemoved)
+            {
+                DrawAccountRemovedGlyph(g);
+            }
+            else if (!snapshot.LoggedIn)
             {
                 // The combined key shows the widget's "no values" look: empty rings with a "?".
                 if (style == DeckKeyStyle.Combined)
@@ -332,6 +336,32 @@ internal static class DeckKeyRenderer
         using var textBrush = new SolidBrush(textColor);
         var textSize = g.MeasureString("?", font);
         g.DrawString("?", font, textBrush, (Size - textSize.Width) / 2f, (Size - textSize.Height) / 2f);
+    }
+
+    /// <summary>A key set to an account that isn't saved any more (#25): a grey person
+    /// struck through - so the key doesn't silently show another account. Same grey as the
+    /// "?" of <see cref="DrawUnavailableGlyph"/>.</summary>
+    private static void DrawAccountRemovedGlyph(Graphics g)
+    {
+        var grey = Color.FromArgb(220, 200, 200, 200);
+        using var brush = new SolidBrush(grey);
+        // Head and shoulders, centred on the key.
+        g.FillEllipse(brush, 72, 34, 56, 56);
+        using (var shoulders = new GraphicsPath())
+        {
+            shoulders.AddArc(42, 100, 116, 116, 180, 180);
+            shoulders.CloseFigure();
+            var previousClip = g.Clip;
+            g.SetClip(new RectangleF(0, 0, Size, 166));
+            g.FillPath(brush, shoulders);
+            g.Clip = previousClip;
+        }
+
+        // The strike: a gap in the key's background, then the line itself.
+        using (var gap = new Pen(Background, 26f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            g.DrawLine(gap, 40, 40, 160, 160);
+        using var strike = new Pen(grey, 12f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(strike, 40, 40, 160, 160);
     }
 
     /// <summary>Mirrors <see cref="TrayIconFactory.CreateWarningIcon"/>: a warning triangle

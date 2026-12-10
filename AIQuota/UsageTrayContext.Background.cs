@@ -82,12 +82,13 @@ public sealed partial class UsageTrayContext
     }
 
     /// <summary>Brings the background accounts in line with the account list, the monitor
-    /// settings and the active account - after every change to any of them. A newly monitored
-    /// account starts with its last known values (and continues one interval after them), or
-    /// is fetched within moments, a little after the previous new one.</summary>
+    /// settings, the active account and the accounts Stream Dock keys ask for (#25) - after
+    /// every change to any of them. A newly monitored account starts with its last known
+    /// values (and continues one interval after them), or is fetched within moments, a little
+    /// after the previous new one.</summary>
     private void SyncBackgroundAccounts()
     {
-        var wanted = _accounts.Where(a => a.MonitorInBackground && a != _active).ToList();
+        var wanted = _accounts.Where(a => a != _active && (a.MonitorInBackground || IsDeckRequested(a.Key))).ToList();
         foreach (var key in _backgroundAccounts.Keys.Where(key => wanted.All(a => a.Key != key)).ToList())
             _backgroundAccounts.Remove(key);
 
@@ -113,13 +114,21 @@ public sealed partial class UsageTrayContext
                 (background.SessionForecast, background.WeeklyForecast) = ComputeForecasts(HistoryFor(account.AccountId).Records, shown, now);
             _backgroundAccounts[account.Key] = background;
         }
+        foreach (var account in wanted)
+            _backgroundAccounts[account.Key].DeckOnly = !account.MonitorInBackground;
 
         SyncAccountIcons();
         UpdateFlyout();
+        PublishDeckStatus();
     }
+
+    /// <summary>Monitored in the background by the user's choice - not only for the deck.</summary>
+    private bool IsMonitored(SavedAccount account) =>
+        _backgroundAccounts.TryGetValue(account.Key, out var background) && !background.DeckOnly;
 
     private void FetchDueBackgroundAccounts()
     {
+        ExpireDeckRequests();
         var now = DateTimeOffset.Now;
         foreach (var background in _backgroundAccounts.Values.ToList())
         {
@@ -142,6 +151,7 @@ public sealed partial class UsageTrayContext
         background.IsFetching = true;
         RenderBackgroundIcon(background);
         UpdateFlyout();
+        PublishDeckStatus();
         try
         {
             var result = await _usageApi.FetchAsync(account.Key, CancellationToken.None);
@@ -174,7 +184,8 @@ public sealed partial class UsageTrayContext
                     background.Snapshot = snapshot;
                     _lastSnapshots[account.Key] = snapshot;
                     (background.SessionForecast, background.WeeklyForecast) = ComputeForecasts(history.Records, snapshot, now);
-                    MaybeWarn(snapshot, account, AlertStateFor(account), background.SessionForecast);
+                    if (!background.DeckOnly)
+                        MaybeWarn(snapshot, account, AlertStateFor(account), background.SessionForecast);
                     break;
 
                 case UsageFetchStatus.AuthExpired:
@@ -189,6 +200,7 @@ public sealed partial class UsageTrayContext
             background.IsFetching = false;
             RenderBackgroundIcon(background);
             UpdateFlyout();
+            PublishDeckStatus();
         }
     }
 
@@ -229,7 +241,7 @@ public sealed partial class UsageTrayContext
         var states = new List<FlyoutState>();
         foreach (var account in _accounts)
         {
-            if (!_backgroundAccounts.TryGetValue(account.Key, out var background))
+            if (!_backgroundAccounts.TryGetValue(account.Key, out var background) || background.DeckOnly)
                 continue;
 
             var snapshot = background.Snapshot;
@@ -299,7 +311,7 @@ public sealed partial class UsageTrayContext
     private void SyncAccountIcons()
     {
         var wanted = _iconPerAccount
-            ? _accounts.Where(a => a == _active || _backgroundAccounts.ContainsKey(a.Key)).ToList()
+            ? _accounts.Where(a => a == _active || IsMonitored(a)).ToList()
             : [];
 
         foreach (var (key, icon) in _accountIcons.Where(p => wanted.All(a => a.Key != p.Key)).ToList())

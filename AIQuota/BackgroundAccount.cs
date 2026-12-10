@@ -15,6 +15,11 @@ internal sealed class BackgroundAccount(SavedAccount account)
 
     public SavedAccount Account { get; } = account;
 
+    /// <summary>Polled only because a Stream Dock key shows it (#25), not because it's
+    /// monitored: not shown in the flyout, the mini dashboard or with a tray icon, and not
+    /// notified about.</summary>
+    public bool DeckOnly { get; set; }
+
     /// <summary>The last successfully fetched usage (kept through later errors).</summary>
     public UsageSnapshot? Snapshot { get; set; }
 

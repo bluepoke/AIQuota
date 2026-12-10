@@ -24,6 +24,29 @@ Every style uses the same colours as the tray icon (green ≤ 50%, yellow
 50–80%, red > 80%) and refreshes AIQuota when pressed. Keys placed before
 styles existed keep showing the combined view.
 
+## Accounts
+
+With several accounts in AIQuota, each key can show a different one - e.g. a
+combined key for your private account next to one for your work account.
+Pick it from the key's **Account** dropdown:
+
+- **Active account** (default): follows the account selected in AIQuota's
+  tray, as before. Keys placed before this setting existed keep doing that.
+- A saved account, by the name the tray menu shows: the key keeps showing
+  that account, whichever one is active. AIQuota polls it as long as a key
+  shows it, even if it isn't monitored in the background - but only for the
+  deck: it doesn't appear in the flyout or the mini dashboard, gets no tray
+  icon and no notifications.
+- A short press refreshes the key's own account, and flashing uses its values.
+- An account that needs a new login shows the "?" until you log in again; an
+  account removed from AIQuota shows a struck-through person (and
+  "(removed)" in the dropdown) instead of falling back to another account.
+- **Show account name as title** (off by default) puts the account's name
+  (its short name if you gave it one) on the key, so two otherwise identical
+  keys can be told apart.
+
+Global settings - accessibility mode, pace markers - apply to every key.
+
 ## Flashing at a threshold
 
 A key flashes while the value it shows is at or above a percentage you set:
@@ -65,12 +88,14 @@ flowchart LR
 
 - AIQuota renders the key image as a 200x200 PNG and serves it, plus the raw
   percentages, from a small loopback-only HTTP endpoint
-  (`GET /status?style=combined|session|week|credit`, defaulting to
-  `combined`) - see
+  (`GET /status?style=combined|session|week|credit&account=<key>`, style
+  defaulting to `combined`, account to the active one) - see
   [`AIQuota/StreamDock/StreamDockBridge.cs`](../AIQuota/StreamDock/StreamDockBridge.cs)
   and [`DeckKeyRenderer.cs`](../AIQuota/StreamDock/DeckKeyRenderer.cs).
   A `POST /refresh` there triggers the same refresh the tray's "Refresh now"
-  menu entry does.
+  menu entry does (`?account=<key>`: refreshes that account instead), and
+  `GET /accounts` lists the saved accounts (key, name, title, whether it's
+  active - no tokens) for the settings panel.
 - This is a normal Stream Dock JavaScript plugin (per the
   [official SDK](https://github.com/MiraboxSpace/StreamDock-Plugin-SDK) /
   [docs](https://sdk.key123.vip/en/)): `manifest.json`'s `CodePath` points at
@@ -87,9 +112,12 @@ flowchart LR
   4-second poll.
 - The settings panel is the action's property inspector
   (`propertyInspector/usage/`, set as `PropertyInspectorPath` in
-  `manifest.json`). It saves the choices as the key's `style`,
+  `manifest.json`). It saves the choices as the key's `style`, `account`
+  (plus `accountName`, to name a removed account), `showAccountTitle`,
   `flashEnabled` and `flashThreshold` settings, which the plugin receives via
-  `willAppear`/`didReceiveSettings`.
+  `willAppear`/`didReceiveSettings`. For the account list it asks the plugin
+  (`sendToPlugin`), which fetches `/accounts` and answers with
+  `sendToPropertyInspector`.
 - The two only talk to each other via `127.0.0.1` - no pairing, no vendor
   HID/USB protocol, no Companion/OpenDeck middleware.
 
@@ -108,8 +136,9 @@ controller"** (off by default, since it opens a local port).
    startup). The action shows up as "AIQuota" / "Claude Usage" in its action
    list - drag it onto a key.
 4. Optionally pick a **Display** style for the key in its settings panel (see
-   [Display styles](#display-styles)); repeat with more keys for a separate
-   session/week/credit view, and adjust [flashing](#flashing-at-a-threshold)
+   [Display styles](#display-styles)) and an [account](#accounts); repeat
+   with more keys for a separate session/week/credit view or other accounts,
+   and adjust [flashing](#flashing-at-a-threshold)
    if you like. When updating from an older version, replace the whole folder
    and restart the host app.
 
@@ -123,8 +152,9 @@ controller"** (off by default, since it opens a local port).
 - The bridge's port (51477) is fixed and shared between
   `StreamDockBridge.cs` and `plugin/index.js` - if you change one, change
   the other.
-- The settings panel (property inspector), flashing and the long press are
-  also only built against the SDK template, not tested on a physical device.
+- The settings panel (property inspector), flashing, the long press and the
+  account title are also only built against the SDK template, not tested on
+  a physical device.
   If the settings panel stays empty, check the host app's debug console as
   above.
 - `plugin/utils/common.js`, `plugin/utils/worker.js`,

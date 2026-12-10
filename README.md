@@ -542,7 +542,8 @@ Enable **Show on Stream Dock controller** from the right-click menu and a key on
 Stream Dock-protocol device (Soomfon "Stream Controller", Ajazz, Mirabox, ... - the same
 hardware/software family under different brands) can show the session, the week and - when your plan has them - the usage credits as
 concentric rings (the Android app's Icon widget, including the outlined look before a
-session starts), and trigger a refresh on press. Each key can instead show a single value - the 5-hour session (with
+session starts), and trigger a refresh on press. With several accounts, each key can show a
+different one, so you can watch them side by side. Instead of the rings, a key can show a single value - the 5-hour session (with
 an hour-by-hour countdown underneath), the week, or the usage credits - as one large
 bar, so you can spread them over several keys. A key can also flash once its value
 reaches a threshold you set (90% by default); hold the key to stop it. This needs a small companion plugin

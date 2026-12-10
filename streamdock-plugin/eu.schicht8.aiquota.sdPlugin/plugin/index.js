@@ -14,6 +14,13 @@ const POLL_INTERVAL_MS = 4000;
 // "credit". AIQuota renders the matching image (see AIQuota/StreamDock/DeckKeyStyle.cs).
 const DEFAULT_STYLE = "combined";
 
+// The account per key (#25): "" follows the account that's active in AIQuota's tray, anything
+// else is a saved account's key, from GET /accounts. Keys placed before this setting existed
+// have none and show the active account, as before. Optionally the key shows the account's
+// name as its title.
+const DEFAULT_ACCOUNT = "";
+const DEFAULT_SHOW_ACCOUNT_TITLE = false;
+
 // Flashing at a usage threshold, also set per key in the property inspector. Keys placed
 // before these settings existed get the defaults: on, at 90% (the tray app's warning
 // threshold).
@@ -37,12 +44,18 @@ const LONG_PRESS_MS = 600;
 //   showingDim:   the alternate frame is currently shown
 //   acknowledged: long-pressed while flashing; cleared once the value drops below the threshold
 //   keyDownAt:    time of the last keyDown, to tell a long press from a short one
+//   title:        the title last sent to the key, so it's only sent when it changes
 const keys = {};
 
-async function fetchStatus(style) {
+// Query parameters for a key's account: none for the active account.
+function accountParams(account) {
+    return account ? { account } : {};
+}
+
+async function fetchStatus(style, account) {
     try {
         const { data } = await axios.get(`${AIQUOTA_BASE_URL}/status`, {
-            params: { style },
+            params: { style, ...accountParams(account) },
             headers: AIQUOTA_HEADERS,
             timeout: 3000,
         });
@@ -52,8 +65,23 @@ async function fetchStatus(style) {
     }
 }
 
-function requestRefresh() {
+// The saved accounts ([{ key, name, title, active }]) for the settings panel; null when
+// AIQuota isn't reachable.
+async function fetchAccounts() {
+    try {
+        const { data } = await axios.get(`${AIQUOTA_BASE_URL}/accounts`, {
+            headers: AIQUOTA_HEADERS,
+            timeout: 3000,
+        });
+        return data;
+    } catch {
+        return null;
+    }
+}
+
+function requestRefresh(account) {
     axios.post(`${AIQUOTA_BASE_URL}/refresh`, null, {
+        params: accountParams(account),
         headers: AIQUOTA_HEADERS,
         timeout: 3000,
     }).catch(() => { });
@@ -64,6 +92,8 @@ function settingsOf(context) {
     const threshold = Number.parseInt(settings.flashThreshold, 10);
     return {
         style: settings.style ?? DEFAULT_STYLE,
+        account: settings.account ?? DEFAULT_ACCOUNT,
+        showAccountTitle: settings.showAccountTitle ?? DEFAULT_SHOW_ACCOUNT_TITLE,
         flashEnabled: settings.flashEnabled ?? DEFAULT_FLASH_ENABLED,
         flashThreshold: threshold >= 1 && threshold <= 100 ? threshold : DEFAULT_FLASH_THRESHOLD,
     };
@@ -101,6 +131,21 @@ function makeFrames(url) {
         image.onerror = reject;
         image.src = url;
     });
+}
+
+// The key's title: the account's name when the key is set to show it, else none. Only sent
+// when it changes. While AIQuota isn't reachable the last title stays.
+function updateTitle(context, settings, status) {
+    const key = keys[context];
+    if (!key || (!status && settings.showAccountTitle)) return;
+    const title = settings.showAccountTitle ? (status.accountTitle ?? "") : "";
+    if (title === key.title) return;
+    key.title = title;
+    window.socket.send(JSON.stringify({
+        event: "setTitle",
+        context,
+        payload: { target: 0, title },
+    }));
 }
 
 function sendImage(context, image) {
@@ -145,9 +190,10 @@ function stopFlashing(context) {
 
 async function pushStatus(context) {
     const settings = settingsOf(context);
-    const status = await fetchStatus(settings.style);
+    const status = await fetchStatus(settings.style, settings.account);
     const key = keys[context];
     if (!key) return; // the key disappeared while the request was running
+    updateTitle(context, settings, status);
 
     if (status) {
         try {
@@ -179,11 +225,13 @@ const plugin = new Plugins("aiquota");
 plugin.usage = new Actions({
     default: {
         style: DEFAULT_STYLE,
+        account: DEFAULT_ACCOUNT,
+        showAccountTitle: DEFAULT_SHOW_ACCOUNT_TITLE,
         flashEnabled: DEFAULT_FLASH_ENABLED,
         flashThreshold: DEFAULT_FLASH_THRESHOLD,
     },
     _willAppear({ context }) {
-        keys[context] = { frames: null, flashing: false, showingDim: false, acknowledged: false, keyDownAt: null };
+        keys[context] = { frames: null, flashing: false, showingDim: false, acknowledged: false, keyDownAt: null, title: null };
         plugin.setInterval(context, () => pushStatus(context), POLL_INTERVAL_MS);
         pushStatus(context);
     },
@@ -192,8 +240,8 @@ plugin.usage = new Actions({
         plugin.clearInterval(flashTimerId(context));
         delete keys[context];
     },
-    // Sent when the property inspector saves new settings for this key (style, flashing,
-    // threshold) - applied right away.
+    // Sent when the property inspector saves new settings for this key (style, account,
+    // title, flashing, threshold) - applied right away.
     didReceiveSettings({ context, payload: { settings } }) {
         this.data[context] = Object.assign({ ...this.default }, settings);
         pushStatus(context);
@@ -218,8 +266,20 @@ plugin.usage = new Actions({
             return;
         }
 
-        requestRefresh();
+        requestRefresh(settingsOf(context).account);
         window.socket.send(JSON.stringify({ event: "showOk", context }));
         pushStatus(context);
+    },
+    // The settings panel asks for the account list when it opens; the answer goes back to
+    // that panel (the action and context of the request).
+    async sendToPlugin({ action, context, payload }) {
+        if (payload?.request !== "accounts") return;
+        const accounts = await fetchAccounts();
+        window.socket.send(JSON.stringify({
+            event: "sendToPropertyInspector",
+            action,
+            context,
+            payload: { accounts },
+        }));
     },
 });

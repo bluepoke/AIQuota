@@ -20,6 +20,8 @@ namespace AIQuota.StreamDock;
 /// (see <see cref="History.UsageForecast.ProjectedPercent"/>), drawn as the combined key's
 /// striped projection arc; null without a forecast. Likewise <paramref
 /// name="WeeklyProjectedPercent"/> for the week.</param>
+/// <param name="AccountRemoved">The key asks for an account that isn't saved any more (#25):
+/// it shows that instead of falling back to another account.</param>
 /// <param name="Greyscale">Accessibility mode is on: the keys use the high-contrast
 /// greyscale palette (see <see cref="UsagePalette.Greyscale"/>).</param>
 public sealed record DeckStatusSnapshot(
@@ -37,4 +39,5 @@ public sealed record DeckStatusSnapshot(
     DateTimeOffset? SessionResetsAt = null,
     bool ShowSessionPace = false,
     double? SessionProjectedPercent = null,
-    double? WeeklyProjectedPercent = null);
+    double? WeeklyProjectedPercent = null,
+    bool AccountRemoved = false);
