@@ -136,6 +136,7 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
         ("Week", DeckKeyStyle.Week, Deck(37, 62, null, null, 0.71) with { WeeklyProjectedPercent = 88 }),
         ("Credit", DeckKeyStyle.Credit, Deck(37, 62, 25, null, null)),
         ("Network error", DeckKeyStyle.Combined, Deck(0, 0, null, null, null) with { IsWarning = true }),
+        ("Account removed", DeckKeyStyle.Combined, Deck(0, 0, null, null, null) with { AccountRemoved = true }),
     };
 
     const int key = 128, cellW = 150, rowH = 180;
