@@ -153,6 +153,121 @@ public static class Strings
     public static string MiniDashboardOpenFlyout => T("Flyout öffnen", "Open flyout");
     public static string MiniDashboardClose => T("Schließen", "Close");
 
+    // Full-screen overview (#26)
+    public static string OverviewOpen => T("Vollbild-Übersicht", "Full-screen overview");
+    public static string OverviewTitle => T("Claude Nutzung – Vollbild-Übersicht", "Claude Usage – full-screen overview");
+    public static string OverviewClose => T("Schließen (Esc)", "Close (Esc)");
+    public static string OverviewBack => T("Zurück zur Übersicht (Esc)", "Back to the overview (Esc)");
+    public static string OverviewRefreshAll => T("Alle Konten aktualisieren", "Refresh all accounts");
+    public static string OverviewParts => T("Anzeigen", "Show");
+    public static string OverviewPartRings => T("Ringe, Pace und Prognose", "Rings, pace and forecast");
+    public static string OverviewPartFurtherLimits => T("Weitere Limits und Guthaben", "Further limits and credits");
+    public static string OverviewPartLimitResets => T("Verfügbare Limit-Resets", "Available limit resets");
+    public static string OverviewPartWeekChart => T("Letzte 7 Tage", "Last 7 days");
+    public static string OverviewPartHeatmap => T("Vorschau der Jahresübersicht", "Yearly heatmap preview");
+    public static string OverviewLoginRequired => T(
+        "Anmeldung erforderlich – über das Tray-Menü erneut anmelden",
+        "Login required – log in again from the tray menu");
+    public static string OverviewSessionLabel => T("Sitzung · 5 h", "Session · 5 h");
+    public static string OverviewNotStarted => T("Nicht gestartet", "Not started");
+    public static string OverviewFurtherLimits => T("Weitere Limits", "Further limits");
+    public static string OverviewHeatmapPreview => T("Jahresübersicht", "Yearly heatmap");
+    public static string OverviewOpenHeatmap => T("Öffnen", "Open");
+    public static string OverviewWeekSubtitle => T("Woche kumuliert", "Week, cumulative");
+    public static string OverviewToday => T("Heute", "Today");
+    public static string OverviewLegendUsage => T("Nutzung", "Usage");
+    public static string OverviewLegendForecast => T("Prognose", "Forecast");
+    public static string OverviewLegendPace => T("Gleichmäßiges Tempo", "Even pace");
+    public static string OverviewForecastPending => T("Prognose folgt, sobald genug Daten da sind", "Forecast follows once there's enough data");
+
+    /// <summary>A tile's status line: "Updated 14:30 · next fetch in 3 min".</summary>
+    public static string OverviewStatus(DateTimeOffset fetchedAt, DateTimeOffset? nextFetchAt, DateTimeOffset now)
+    {
+        var updated = T($"Stand {fetchedAt.ToLocalTime():HH:mm}", $"Updated {fetchedAt.ToLocalTime():HH:mm}");
+        if (nextFetchAt is not { } next || next <= now)
+            return updated;
+        var minutes = (int)Math.Ceiling((next - now).TotalMinutes);
+        return updated + T($" · nächste Abfrage in {minutes} Min.", $" · next fetch in {minutes} min");
+    }
+
+    /// <summary>Under a ring: "Resets today 14:30" / "Resets Fri 09:00".</summary>
+    public static string OverviewRingResetLine(DateTimeOffset resetsAt, DateTimeOffset now)
+    {
+        var local = resetsAt.ToLocalTime();
+        return local.Date == now.ToLocalTime().Date
+            ? T($"Reset heute {local:HH:mm}", $"Resets today {local:HH:mm}")
+            : T($"Reset {WeekdayShort(local)} {local:HH:mm}", $"Resets {WeekdayShort(local)} {local:HH:mm}");
+    }
+
+    /// <summary>The countdown in a ring: "4:18:29", "1d 23h".</summary>
+    public static string OverviewCountdown(TimeSpan remaining)
+    {
+        if (remaining.TotalDays >= 1)
+            return T($"{(int)remaining.TotalDays}T {remaining.Hours}h", $"{(int)remaining.TotalDays}d {remaining.Hours}h");
+        return $"{(int)remaining.TotalHours}:{remaining.Minutes:00}:{remaining.Seconds:00}";
+    }
+
+    /// <summary>"Session pace 43%" / "Week pace 72%".</summary>
+    public static string OverviewPaceChip(bool session, int pacePercent) => session
+        ? T($"Pace Sitzung {pacePercent}%", $"Session pace {pacePercent}%")
+        : T($"Pace Woche {pacePercent}%", $"Week pace {pacePercent}%");
+
+    /// <summary>"Forecast: session 62% · week 78%".</summary>
+    public static string OverviewForecastChip(int? sessionPercent, int? weekPercent)
+    {
+        var parts = new List<string>();
+        if (sessionPercent is { } s)
+            parts.Add(T($"Sitzung {s}%", $"session {s}%"));
+        if (weekPercent is { } w)
+            parts.Add(T($"Woche {w}%", $"week {w}%"));
+        return T("Prognose: ", "Forecast: ") + string.Join(" · ", parts);
+    }
+
+    /// <summary>"Forecast: session limit reached at 10:58" / "… on Fri at 10:58".</summary>
+    public static string OverviewForecastHitsLimit(bool session, DateTimeOffset at, DateTimeOffset now)
+    {
+        var local = at.ToLocalTime();
+        var window = session ? T("Sitzungslimit", "session limit") : T("Wochenlimit", "weekly limit");
+        var moment = local.Date == now.ToLocalTime().Date
+            ? T($"um {local:HH:mm}", $"at {local:HH:mm}")
+            : T($"am {WeekdayShort(local)} um {local:HH:mm}", $"on {WeekdayShort(local)} at {local:HH:mm}");
+        return T($"Prognose: {window} {moment} erreicht", $"Forecast: {window} reached {moment}");
+    }
+
+    /// <summary>For screen readers: "Session 37 percent, forecast 62 percent, pace 43 percent".</summary>
+    public static string OverviewRingDescription(string label, int percent, double? projectedPercent, double? paceFraction)
+    {
+        var text = T($"{label} {percent} Prozent", $"{label} {percent} percent");
+        if (projectedPercent is { } p)
+            text += T($", Prognose {Math.Round(Math.Clamp(p, 0, 100)):0} Prozent", $", forecast {Math.Round(Math.Clamp(p, 0, 100)):0} percent");
+        if (paceFraction is { } f)
+            text += T($", Pace {Math.Round(f * 100):0} Prozent", $", pace {Math.Round(f * 100):0} percent");
+        return text;
+    }
+
+    /// <summary>The limit reset banner's title: "1 full reset available".</summary>
+    public static string OverviewLimitResetTitle(LimitResetOffer offer) =>
+        T($"{offer.Count} {LimitResetName(offer.Kind, offer.Count)} verfügbar", $"{offer.Count} {LimitResetName(offer.Kind, offer.Count)} available");
+
+    /// <summary>The limit reset banner's detail: "Use by Thu 23:00 · in 1d13h", or null without an end.</summary>
+    public static string? OverviewLimitResetDetail(LimitResetOffer offer, DateTimeOffset now)
+    {
+        if (offer.FirstEndsAt is not { } end)
+            return null;
+        var remaining = end - now;
+        var countdown = remaining <= TimeSpan.Zero ? T("in Kürze", "shortly") : $"in {FormatDuration(remaining)}";
+        return T($"Einlösbar bis {ShortDayTime(end, now)} · {countdown}", $"Use by {ShortDayTime(end, now)} · {countdown}");
+    }
+
+    /// <summary>A bar of the 7-day chart for screen readers and on hover: "Mon 62%", "Forecast Fri 09:00 · 78%".</summary>
+    public static string OverviewWeekBar(DateTimeOffset time, double percent, bool forecast)
+    {
+        var local = time.ToLocalTime();
+        return forecast
+            ? T("Prognose ", "Forecast ") + $"{WeekdayShort(local)} {local:HH:mm} · {Math.Round(Math.Clamp(percent, 0, 100)):0}%"
+            : $"{WeekdayShort(local)} {local:HH:mm} · {Math.Round(Math.Clamp(percent, 0, 100)):0}%";
+    }
+
     // Yearly heatmap
     public static string MenuHistoryHeatmap => T("Jahresübersicht anzeigen…", "Show yearly heatmap…");
     public static string MenuHistoryExportDaily => T("Tageswerte als CSV exportieren…", "Export daily values as CSV…");

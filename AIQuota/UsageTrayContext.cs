@@ -320,11 +320,13 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _timer = new System.Windows.Forms.Timer { Interval = (int)PollInterval.TotalMilliseconds };
         _timer.Tick += async (_, _) =>
         {
+            _nextPollAt = DateTimeOffset.Now + PollInterval;
             // After a 429, wait as long as the API asked (see UsageFetchResult.RateLimited).
             if (DateTimeOffset.Now >= _activeBackoffUntil)
                 await RefreshAsync();
         };
         _timer.Start();
+        _nextPollAt = DateTimeOffset.Now + PollInterval;
 
         _newVersionCheckTimer = new System.Windows.Forms.Timer { Interval = (int)NewVersionCheckInterval.TotalMilliseconds };
         _newVersionCheckTimer.Tick += async (_, _) => await CheckForNewVersionAsync();
@@ -890,8 +892,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _miniDashboardSettings, settings => settings.Save())
         {
             CreateAccountItems = () => CreateAccountItems(withManagement: false),
+            OpenFullScreen = ShowFullScreenOverview,
         };
-        if (!_miniDashboard.Visible)
+        // While the full-screen overview is open, it comes back when the overview closes.
+        if (!_miniDashboard.Visible && _overview is null)
             _miniDashboard.ShowDashboard();
         _miniDashboardSettings.IsOpen = true;
         _miniDashboardSettings.Save();
@@ -959,6 +963,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _flyout?.UpdateState();
         _miniDashboard?.UpdateState();
         _heatmap?.UpdateState();
+        _overview?.UpdateState();
     }
 
     private FlyoutState BuildFlyoutState() => new(
@@ -1676,6 +1681,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _flyout?.Dispose();
             _miniDashboard?.Dispose();
             _heatmap?.Dispose();
+            _overview?.Dispose();
             DisposeBackgroundMonitoring();
             _notifyIcon.Visible = false;
             _notifyIcon.Icon?.Dispose();

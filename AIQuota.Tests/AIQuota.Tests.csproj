@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="..\AIQuota\WindowsReleaseSelector.cs" Link="Linked\WindowsReleaseSelector.cs" />
+    <Compile Include="..\AIQuota\OverviewLayout.cs" Link="Linked\OverviewLayout.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -118,7 +118,8 @@ anywhere, e.g. next to your editor or on a second monitor, showing the bars you 
     position**, which stops it from being moved or resized by accident.
   - **Account** (with more than one [account](#multiple-accounts)): switch accounts, and
     **Show**: the **Active account** only, or **All monitored accounts**.
-  - **Refresh now**, **Open flyout** and **Close**.
+  - **Full-screen overview** (see [below](#full-screen-overview)), **Refresh now**, **Open
+    flyout** and **Close**.
 
 It shows the active account; with more than one account, the expanded layout's header names
 it, and each account keeps its own bar selection. With **Show → All monitored accounts**, the
@@ -134,6 +135,51 @@ settings – is remembered (in `HKCU\Software\AIQuota\MiniDashboard`), so it com
 restart. If its saved position isn't on any screen any more (e.g. a monitor was unplugged),
 it's moved back onto the nearest one. It uses the same data as the flyout and never fetches
 on its own.
+
+### Full-screen overview
+
+The **full-screen button** next to the mini dashboard's **×** (shown while the mouse is over
+it) – or **Full-screen overview** in its right-click menu – shows all your accounts at once,
+each laid out like the [Android app's](#android-app) detail screen, on the monitor the mini
+dashboard is on:
+
+<p>
+  <img src="screenshots/overview_dark.png" width="760" alt="Full-screen overview, dark theme: two accounts side by side, Private and Work, each with session and week rings with countdowns, pace and forecast chips, a forecast warning, further limits and credits, an available weekly limit reset, the last 7 days as bars with a hatched forecast bar, and a preview of the yearly heatmap">
+  <img src="screenshots/overview_light.png" width="760" alt="The same full-screen overview in the light theme">
+</p>
+
+- **Which accounts**: the active account and every account
+  [monitored in the background](#monitoring-accounts-in-the-background), in the order of the
+  account list.
+- **Layout**: one account fills the whole monitor, two are side by side, three in three
+  columns, four one per quadrant, more in a grid. Each account's cards are one below the
+  other, zoomed to fit and stretched to fill the height. Cards of the same kind are in the same
+  row and equally large for every account; where an account doesn't have a card (e.g. no
+  further limits), its place stays empty.
+- **Each account** shows its name and when it was updated and will be fetched next, then –
+  as on Android – session and week as rings with their countdown, reset time, pace and
+  forecast, a warning when the forecast reaches a limit before the reset, the
+  [further limits](#additional-limits) and credits, a banner per available
+  [limit reset](#limit-resets), the last 7 days with the week's forecast, and a preview of the
+  [yearly heatmap](#yearly-heatmap). An account whose sign-in has expired shows "Login
+  required" instead (log in again from the tray menu).
+- **Right-click** (also Shift+F10 or the context-menu key) to choose which of these parts are
+  shown, for all accounts – at least one stays on. The choice is remembered (in
+  `HKCU\Software\AIQuota\Overview`).
+- **Refresh** (top-right, or in the right-click menu) fetches all accounts shown.
+- **Hover** a day of the 7-day chart to see its value.
+- **Click a heatmap preview** to see that account's yearly heatmap in full screen; **Esc** or
+  **←** goes back to the overview.
+- **Click a limit reset banner** to open the usage page in your browser, in front of the
+  overview.
+- **Esc** or **×** (top-right) closes the overview, and the mini dashboard comes back as it
+  was. While the overview is open, the mini dashboard is hidden.
+
+The overview covers the whole monitor, taskbar included. It isn't kept on top of other
+windows, so a browser opened from it appears in front; it has a taskbar button, so Alt+Tab
+brings it back. It follows the light/dark theme, the [accessibility mode](#accessibility) and
+the display scaling, updates after every refresh, and counts down every second. It uses the
+same data as the flyout and never fetches on its own except with its Refresh button.
 
 ### Multiple accounts
 

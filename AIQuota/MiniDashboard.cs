@@ -17,7 +17,8 @@ namespace AIQuota;
 /// projection and forecast, under a header with the "updated" time and a refresh button.</item>
 /// <item>A small close button in the top-right corner (in the compact layout next to the first
 /// row's percentage), shown only while the cursor is over the window, besides "Close" in the
-/// right-click menu.</item>
+/// right-click menu - and left of it, the same way, the button that opens the full-screen
+/// overview (#26).</item>
 /// <item>Drag anywhere to move it (unless locked); it snaps to the edges of every monitor's
 /// working area within <see cref="SnapDistance"/>, except while Shift is held. Its width can
 /// be changed from the left and right edges; the height always follows the content.</item>
@@ -50,6 +51,7 @@ internal sealed class MiniDashboard : Form
     private readonly Action<MiniDashboardSettings> _save;
     private readonly Button _refreshButton;
     private readonly Button _closeButton;
+    private readonly Button _fullScreenButton;
     private readonly ToolTip _toolTip = new();
     private readonly ContextMenuStrip _menu = new();
     private readonly System.Windows.Forms.Timer _clockTimer = new() { Interval = 30_000 };
@@ -82,6 +84,15 @@ internal sealed class MiniDashboard : Form
     /// submenu in the right-click menu while more than one account is saved.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<IReadOnlyList<ToolStripItem>>? CreateAccountItems { get; init; }
+
+    /// <summary>Opens the full-screen overview (#26) on this window's monitor - the button next
+    /// to the close button and "Full-screen overview" in the right-click menu; without it,
+    /// neither is offered.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? OpenFullScreen { get; init; }
+
+    /// <summary>The hover buttons in the top-right corner: close, and left of it full screen.</summary>
+    private int HoverButtons => OpenFullScreen is null ? 1 : 2;
 
     /// <param name="close">Called for the close button and "Close" in the window's menu; the
     /// owner hides the window and remembers that it's closed.</param>
@@ -137,6 +148,18 @@ internal sealed class MiniDashboard : Form
         _closeButton.FlatAppearance.BorderSize = 0;
         _closeButton.Click += (_, _) => _close();
         Controls.Add(_closeButton);
+
+        _fullScreenButton = new IconButton
+        {
+            Text = "\uE740", // Segoe MDL2 Assets "FullScreen"
+            FlatStyle = FlatStyle.Flat,
+            TabStop = true,
+            UseVisualStyleBackColor = false,
+            Visible = false, // only while the cursor is over the window, like the close button
+        };
+        _fullScreenButton.FlatAppearance.BorderSize = 0;
+        _fullScreenButton.Click += (_, _) => OpenFullScreen?.Invoke();
+        Controls.Add(_fullScreenButton);
 
         ContextMenuStrip = _menu;
         _menu.Opening += (_, _) => BuildMenu();
@@ -199,16 +222,20 @@ internal sealed class MiniDashboard : Form
         _clockTimer.Stop();
         _hoverTimer.Stop();
         _closeButton.Visible = false;
+        _fullScreenButton.Visible = false;
         Hide();
     }
 
-    /// <summary>Shows the close button while the cursor is over the window (including its
-    /// resize edges and buttons) and hides it otherwise.</summary>
+    /// <summary>Shows the close button (and the full-screen button) while the cursor is over
+    /// the window (including its resize edges and buttons) and hides them otherwise.</summary>
     private void UpdateCloseButton()
     {
         var hovered = Visible && Bounds.Contains(Cursor.Position);
         if (_closeButton.Visible != hovered)
             _closeButton.Visible = hovered;
+        var fullScreen = hovered && OpenFullScreen is not null;
+        if (_fullScreenButton.Visible != fullScreen)
+            _fullScreenButton.Visible = fullScreen;
         if (hovered)
             _hoverTimer.Start();
         else
@@ -280,29 +307,35 @@ internal sealed class MiniDashboard : Form
             var height = (int)Math.Ceiling(DrawContent(null, width, DateTimeOffset.Now));
             ClientSize = new Size(width, height);
 
-            // Top-right corner, 4 px into the padding: in the expanded layout the close button
-            // and, left of it, the refresh button fill the header; in the compact layout the
-            // close button sits next to the first row's percentage (DrawContent leaves room).
+            // Top-right corner, 4 px into the padding: in the expanded layout the close button,
+            // left of it the full-screen button and then the refresh button fill the header; in
+            // the compact layout the close and full-screen buttons sit next to the first row's
+            // percentage (DrawContent leaves room).
             var edge = (int)Math.Round(S(Pad - 4f));
             if (_settings.Expanded)
             {
                 var buttonSize = (int)Math.Round(S(HeaderHeight));
                 _closeButton.Bounds = new Rectangle(ClientSize.Width - edge - buttonSize, edge, buttonSize, buttonSize);
-                _refreshButton.Bounds = new Rectangle(_closeButton.Left - buttonSize, edge, buttonSize, buttonSize);
+                _fullScreenButton.Bounds = new Rectangle(_closeButton.Left - buttonSize, edge, buttonSize, buttonSize);
+                _refreshButton.Bounds = new Rectangle(_closeButton.Left - HoverButtons * buttonSize, edge, buttonSize, buttonSize);
             }
             else
             {
                 var closeSize = (int)Math.Round(S(CompactCloseSize));
                 _closeButton.Bounds = new Rectangle(ClientSize.Width - edge - closeSize,
                     (int)Math.Round(S(Pad) + (S(RowHeight) - closeSize) / 2f), closeSize, closeSize);
+                _fullScreenButton.Bounds = _closeButton.Bounds with { X = _closeButton.Left - closeSize };
             }
+            _fullScreenButton.Font = _settings.Expanded ? _iconFont : _closeFont;
             _refreshButton.Visible = _settings.Expanded;
             _refreshButton.Enabled = _state is { LoggedIn: true, IsRefreshing: false };
             _refreshButton.AccessibleName = Strings.MenuRefresh;
             _toolTip.SetToolTip(_refreshButton, Strings.MenuRefresh);
             _closeButton.AccessibleName = Strings.MiniDashboardClose;
             _toolTip.SetToolTip(_closeButton, Strings.MiniDashboardClose);
-            foreach (var button in new[] { _refreshButton, _closeButton })
+            _fullScreenButton.AccessibleName = Strings.OverviewOpen;
+            _toolTip.SetToolTip(_fullScreenButton, Strings.OverviewOpen);
+            foreach (var button in new[] { _refreshButton, _closeButton, _fullScreenButton })
             {
                 button.BackColor = _palette.Background;
                 button.ForeColor = _palette.Text;
@@ -335,6 +368,7 @@ internal sealed class MiniDashboard : Form
         // The buttons get their new fonts before the old ones are disposed (see UsageFlyout.UpdateFonts).
         _refreshButton.Font = _iconFont;
         _closeButton.Font = _closeFont;
+        _fullScreenButton.Font = _settings.Expanded ? _iconFont : _closeFont;
         _fontScale = _scale;
         foreach (var font in old)
             font?.Dispose();
@@ -406,15 +440,16 @@ internal sealed class MiniDashboard : Form
     {
         var bars = new UsageBarRenderer(_palette, _usage, _scale);
         var left = S(Pad);
-        // The compact layout leaves room on the right for the close button (see ApplyLayout).
-        var width = clientWidth - 2 * S(Pad) - (_settings.Expanded ? 0 : S(CompactCloseSize));
+        // The compact layout leaves room on the right for the close and full-screen buttons
+        // (see ApplyLayout).
+        var width = clientWidth - 2 * S(Pad) - (_settings.Expanded ? 0 : HoverButtons * S(CompactCloseSize));
         var y = S(Pad);
 
         if (_settings.Expanded)
         {
-            // Left of the refresh and close buttons.
+            // Left of the refresh, full-screen and close buttons.
             UsageBarRenderer.DrawText(g, HeaderText, _smallFont, _palette.Secondary,
-                new RectangleF(left, y, width - S(2 * HeaderHeight), S(HeaderHeight)));
+                new RectangleF(left, y, width - S((1 + HoverButtons) * HeaderHeight), S(HeaderHeight)));
             y += S(HeaderHeight) + S(6f);
         }
 
@@ -609,6 +644,8 @@ internal sealed class MiniDashboard : Form
             _menu.Items.Add(show);
         }
         _menu.Items.Add(new ToolStripMenuItem(Strings.MenuRefresh, null, async (_, _) => await _refresh()) { Enabled = _state is { LoggedIn: true, IsRefreshing: false } });
+        if (OpenFullScreen is { } openFullScreen)
+            _menu.Items.Add(new ToolStripMenuItem(Strings.OverviewOpen, null, (_, _) => openFullScreen()));
         _menu.Items.Add(new ToolStripMenuItem(Strings.MiniDashboardOpenFlyout, null, (_, _) => _openFlyout()));
         _menu.Items.Add(new ToolStripMenuItem(Strings.MiniDashboardClose, null, (_, _) => _close()));
     }

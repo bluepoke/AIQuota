@@ -4,8 +4,8 @@
 //
 // Writes tray_icon_states.png, context_menu.png, flyout_dark.png, flyout_light.png,
 // mini_dashboard_dark/light.png, accounts_dark/light.png (several accounts: flyout and mini
-// dashboard), limit_resets_dark/light.png (flyout with available limit resets) and
-// heatmap_dark/light.png to the
+// dashboard), limit_resets_dark/light.png (flyout with available limit resets),
+// heatmap_dark/light.png and overview_dark/light.png (the full-screen overview) to the
 // repository's screenshots/ folder (or the given directory), and the same tray icons,
 // flyouts and heatmap in accessibility mode (accessibility_*.png), plus its Stream Dock keys.
 //
@@ -500,6 +500,78 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
         g.DrawImage(lightFrame, 0, dark.Height);
     }
     sheet.Save(Path.Combine(outDir, "accessibility_heatmap.png"), ImageFormat.Png);
+
+    // ------------------------------------------------------------------ full-screen overview (#26)
+    // Two accounts on a 1920×1080 monitor: "Private" (credits, an Opus limit, a weekly limit
+    // reset, a session forecast that reaches the limit) and "Work" (a week heading for its limit
+    // at the current rate, with a shorter history).
+    var stateType = asm.GetType("AIQuota.FlyoutState")!;
+    var accountType = asm.GetType("AIQuota.OverviewAccount")!;
+    var overviewStateType = asm.GetType("AIQuota.OverviewState")!;
+    var overviewType = asm.GetType("AIQuota.FullScreenOverview")!;
+    var overviewSettingsType = asm.GetType("AIQuota.OverviewSettings")!;
+    var overviewPaletteType = asm.GetType("AIQuota.OverviewPalette")!;
+
+    var privateSnapshot = snapshot with
+    {
+        LimitResets = new LimitResetStatus(true,
+            [new LimitResetGrant("grant-weekly", LimitResetKind.Weekly, 1, 2, now - TimeSpan.FromDays(4), now + TimeSpan.FromDays(3.2), false, true)]),
+    };
+    var workReset = now + TimeSpan.FromDays(1.8);
+    var workHistory = history.Where(r => r.Time >= now - TimeSpan.FromDays(5))
+        .Select(r => r with { Week = Math.Min(100, r.Week * 1.25), WeekResetsAt = workReset })
+        .ToList();
+    var workSnapshot = new UsageSnapshot(18, (int)Math.Round(workHistory[^1].Week), now + TimeSpan.FromHours(4.2), workReset, now - TimeSpan.FromMinutes(3),
+        SessionUtilization: 18.4, WeeklyUtilization: workHistory[^1].Week);
+    var workDays = days.Where(d => today.DayNumber - d.Date.DayNumber < 150).ToList();
+
+    object OverviewAccount(string name, string key, int order, UsageSnapshot accountSnapshot, IReadOnlyList<UsageHistoryRecord> accountHistory,
+        IReadOnlyList<DailyUsageRecord> accountDays, UsageForecast session, UsageForecast week, int? credits, TimeSpan nextFetch) =>
+        Activator.CreateInstance(accountType,
+            Activator.CreateInstance(stateType,
+                true, name, Strings.StatusUpdated(accountSnapshot.FetchedAt), false, accountSnapshot, credits, false, true,
+                session, week, accountHistory, false, false, key, true, null, order)!,
+            accountHistory, accountDays, (DateTimeOffset?)(now + nextFetch))!;
+    var overviewAccounts = Array.CreateInstance(accountType, 2);
+    overviewAccounts.SetValue(OverviewAccount("Private", "private", 0, privateSnapshot, history, days,
+        new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78), 25,
+        TimeSpan.FromMinutes(3)), 0);
+    overviewAccounts.SetValue(OverviewAccount("Work", "work", 1, workSnapshot, workHistory, workDays,
+        new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 34), new UsageForecast(ForecastKind.Limit, TimeSpan.FromHours(30), 100), null,
+        TimeSpan.FromMinutes(4)), 1);
+    var overviewState = Activator.CreateInstance(overviewStateType, overviewAccounts, false)!;
+    var overviewGetter = Delegate.CreateDelegate(typeof(Func<>).MakeGenericType(overviewStateType), new Holder(overviewState),
+        typeof(Holder).GetMethod(nameof(Holder.Get))!.MakeGenericMethod(overviewStateType));
+    var saveOverviewNothing = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(overviewSettingsType),
+        typeof(Holder).GetMethod(nameof(Holder.Ignore))!.MakeGenericMethod(overviewSettingsType));
+
+    foreach (var light in new[] { false, true })
+    {
+        // In-memory settings only (everything shown); never shown on screen.
+        using var form = (Form)Activator.CreateInstance(overviewType, overviewGetter, (Func<Task>)(() => Task.CompletedTask), (Action)(() => { }),
+            Activator.CreateInstance(overviewSettingsType)!, saveOverviewNothing)!;
+        overviewType.GetField("_palette", PrivInst)!.SetValue(form, overviewPaletteType.GetMethod("For")!.Invoke(null, [light, false]));
+        overviewType.GetField("_usage", PrivInst)!.SetValue(form, Palette(false, light));
+        overviewType.GetField("_dpiScale", PrivInst)!.SetValue(form, 1f);
+        form.ClientSize = new Size(1920, 1080);
+        overviewType.GetMethod("ApplyLayout", PrivInst)!.Invoke(form, null);
+
+        using var bmp = new Bitmap(form.ClientSize.Width, form.ClientSize.Height);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            using (var paint = new PaintEventArgs(g, new Rectangle(Point.Empty, form.ClientSize)))
+                typeof(Control).GetMethod("OnPaint", PrivInst)!.Invoke(form, [paint]);
+            foreach (var field in new[] { "_refreshButton", "_closeButton" })
+            {
+                var button = (Button)overviewType.GetField(field, PrivInst)!.GetValue(form)!;
+                using var buttonBmp = new Bitmap(button.Width, button.Height);
+                button.DrawToBitmap(buttonBmp, new Rectangle(Point.Empty, button.Size));
+                g.DrawImage(buttonBmp, button.Location);
+            }
+        }
+        using var framed = Frame(bmp, radius: 0, light: light);
+        framed.Save(Path.Combine(outDir, light ? "overview_light.png" : "overview_dark.png"), ImageFormat.Png);
+    }
 }
 
 Console.WriteLine("done");
