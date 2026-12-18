@@ -83,6 +83,39 @@ class BackgroundMonitoringTest {
         assertEquals(listOf("home" to "Home: Session usage (5h) at 96% · resets 12:15"), shown)
     }
 
+    /** [ok], with an additional limit at 95% that resets at the same time as the session. */
+    private fun okWithLimit(session: Int) = ok(session).let {
+        val limit = UsageLimitInfo("weekly:opus", "weekly", "Opus", 95.0, it.snapshot!!.sessionResetsAt)
+        it.copy(snapshot = it.snapshot.copy(additionalLimits = listOf(limit)))
+    }
+
+    @Test
+    fun `windows that reset between two background runs are notified again`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        usage.results["work"] = okWithLimit(92)
+        monitor().fetchInBackground()
+        shown.clear()
+
+        now = now.plus(Duration.ofMinutes(125))
+        usage.results["work"] = okWithLimit(91)
+        monitor().fetchInBackground()
+
+        assertEquals(listOf("Session usage (5h) at 91% · resets 14:05", "Week · Opus at 95% · resets 14:05"), shown.map { it.second })
+    }
+
+    @Test
+    fun `warnings saved by an earlier version, without their reset times, aren't repeated`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        usage.results["work"] = okWithLimit(92)
+        File(dir, "monitor.json").writeText(
+            """{"work":{"rateLimitStrikes":0,"alerts":{"session":true,"weekly":false,"sessionForecast":false,"limits":["weekly:opus"],"limitResets":[]}}}""",
+        )
+
+        monitor().fetchInBackground()
+
+        assertEquals(emptyList(), shown)
+    }
+
     @Test
     fun `a single account's notifications don't name it`() = runTest {
         savedAccount("work", "Work", minutesAgo = 20)

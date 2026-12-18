@@ -52,6 +52,35 @@ class UsageAlertsTest {
     }
 
     @Test
+    fun `a window that resets between two fetches is notified again, also when usage never was below the threshold`() {
+        val opus = UsageLimitInfo("weekly:opus", "weekly", "Opus", 91.0, weekReset)
+        val before = snapshot(session = 92, week = 95, limits = listOf(opus))
+        val state = evaluate(before).state
+
+        val afterSession = before.copy(sessionPercent = 90, sessionResetsAt = sessionReset.plus(Duration.ofHours(5)))
+        val session = UsageAlerts.evaluate(afterSession, UsageForecast.NONE, state, null, sessionReset.plusSeconds(60), strings)
+        assertEquals(listOf(UsageAlertKind.Session), session.alerts.map { it.kind })
+        assertEquals(emptyList(), UsageAlerts.evaluate(afterSession, UsageForecast.NONE, session.state, null, sessionReset.plusSeconds(900), strings).alerts)
+
+        val nextWeek = weekReset.plus(Duration.ofDays(7))
+        val afterWeek = before.copy(sessionPercent = 0, sessionResetsAt = null, weeklyResetsAt = nextWeek, additionalLimits = listOf(opus.copy(resetsAt = nextWeek)))
+        val week = UsageAlerts.evaluate(afterWeek, UsageForecast.NONE, state, null, weekReset.plusSeconds(60), strings)
+        assertEquals(listOf(UsageAlertKind.Weekly, UsageAlertKind.AdditionalLimit), week.alerts.map { it.kind })
+    }
+
+    @Test
+    fun `a reset time that's reported slightly differently, or moves while the window is running, is no new window`() {
+        val shown = evaluate(snapshot(session = 92)).state
+
+        for (resetsAt in listOf(sessionReset.plusSeconds(300), sessionReset.minusSeconds(300), sessionReset.plusSeconds(3600), null)) {
+            val again = evaluate(snapshot(session = 93).copy(sessionResetsAt = resetsAt), shown)
+            assertEquals(emptyList(), again.alerts, "$resetsAt")
+        }
+        val jitterAtTheEnd = snapshot(session = 93).copy(sessionResetsAt = sessionReset.plusSeconds(300))
+        assertEquals(emptyList(), UsageAlerts.evaluate(jitterAtTheEnd, UsageForecast.NONE, shown, null, sessionReset, strings).alerts)
+    }
+
+    @Test
     fun `a session forecast within 30 minutes is notified once, re-armed only beyond 45 minutes`() {
         fun limitIn(minutes: Long) = UsageForecast(ForecastKind.Limit, Duration.ofMinutes(minutes), 100.0)
 

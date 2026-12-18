@@ -30,16 +30,20 @@ enum class UsageAlertKind {
  * replaces only its own previous notification. */
 data class UsageAlert(val kind: UsageAlertKind, val text: String, val expiresAt: Instant?, val limitKey: String? = null)
 
+/** A threshold warning that was shown for a window resetting at [resetsAt] (null if unknown). */
+data class ShownWarning(val resetsAt: Instant?)
+
 /**
  * What has been notified for one account, so a threshold isn't notified again until usage
- * dropped below it - kept on disk, since on Android the background fetch often runs in a
- * fresh process. [notifiedLimitResets]: "available:<grant id>" and "expiring:<grant id>".
+ * dropped below it or the window has reset - kept on disk, since on Android the background
+ * fetch often runs in a fresh process. Warnings are null when not shown; [limitWarnings]: by
+ * the limit's key. [notifiedLimitResets]: "available:<grant id>" and "expiring:<grant id>".
  */
 data class AlertState(
-    val sessionWarningShown: Boolean = false,
-    val weeklyWarningShown: Boolean = false,
+    val sessionWarning: ShownWarning? = null,
+    val weeklyWarning: ShownWarning? = null,
     val sessionForecastWarningShown: Boolean = false,
-    val limitWarningsShown: Set<String> = emptySet(),
+    val limitWarnings: Map<String, ShownWarning> = emptyMap(),
     val notifiedLimitResets: Set<String> = emptySet(),
 )
 
@@ -47,8 +51,8 @@ data class AlertEvaluation(val alerts: List<UsageAlert>, val state: AlertState)
 
 /**
  * Which usage notifications a fetch calls for - the rules of the Windows app's
- * UsageAlerts (#10, #21): a threshold once until usage drops below it again,
- * a session forecast once until it's comfortably far away again, and each limit reset grant
+ * UsageAlerts (#10, #21): a threshold once until usage drops below it again or the window
+ * resets, a session forecast once until it's comfortably far away again, and each limit reset grant
  * once when it appears and once when its unused resets are about to end.
  */
 object UsageAlerts {
@@ -76,26 +80,26 @@ object UsageAlerts {
         val alerts = mutableListOf<UsageAlert>()
         fun text(text: String) = if (accountName != null) "$accountName: $text" else text
 
-        /** A threshold is notified once, and re-armed once usage is below it again. Returns
-         * whether it's now shown. */
-        fun threshold(percent: Int, shown: Boolean, alert: () -> UsageAlert): Boolean {
-            if (percent < WARN_THRESHOLD_PERCENT) return false
-            if (!shown) alerts += alert()
-            return true
+        /** A threshold is notified once per window, and re-armed once usage is below it again.
+         * Returns the warning now [shown], if any. */
+        fun threshold(percent: Int, resetsAt: Instant?, shown: ShownWarning?, alert: () -> UsageAlert): ShownWarning? {
+            if (percent < WARN_THRESHOLD_PERCENT) return null
+            if (shown == null || isNewWindow(shown, resetsAt, now)) alerts += alert()
+            return ShownWarning(resetsAt ?: shown?.resetsAt)
         }
 
-        val sessionShown = threshold(snapshot.sessionPercent, state.sessionWarningShown) {
+        val sessionWarning = threshold(snapshot.sessionPercent, snapshot.sessionResetsAt, state.sessionWarning) {
             UsageAlert(UsageAlertKind.Session, text(strings.notificationSessionWarning(snapshot.sessionPercent, snapshot.sessionResetsAt, now)), snapshot.sessionResetsAt)
         }
-        val weeklyShown = threshold(snapshot.weeklyPercent, state.weeklyWarningShown) {
+        val weeklyWarning = threshold(snapshot.weeklyPercent, snapshot.weeklyResetsAt, state.weeklyWarning) {
             UsageAlert(UsageAlertKind.Weekly, text(strings.notificationWeeklyWarning(snapshot.weeklyPercent, snapshot.weeklyResetsAt, now)), snapshot.weeklyResetsAt)
         }
-        // Once per limit, until it drops below the threshold again or is no longer reported.
-        val limitsShown = snapshot.additionalLimits.filter { limit ->
-            threshold(limit.roundedPercent, limit.key in state.limitWarningsShown) {
+        // A limit that's no longer reported is forgotten.
+        val limitWarnings = snapshot.additionalLimits.mapNotNull { limit ->
+            threshold(limit.roundedPercent, limit.resetsAt, state.limitWarnings[limit.key]) {
                 UsageAlert(UsageAlertKind.AdditionalLimit, text(strings.notificationLimitWarning(limit, now)), limit.resetsAt, limit.key)
-            }
-        }.map { it.key }.toSet()
+            }?.let { limit.key to it }
+        }.toMap()
 
         var forecastShown = state.sessionForecastWarningShown
         val limitIn = sessionForecast.limitIn
@@ -114,8 +118,16 @@ object UsageAlerts {
 
         return AlertEvaluation(
             alerts,
-            AlertState(sessionShown, weeklyShown, forecastShown, limitsShown, notified),
+            AlertState(sessionWarning, weeklyWarning, forecastShown, limitWarnings, notified),
         )
+    }
+
+    /** Whether a window resetting at [resetsAt] is a later one than the window warned about. Only
+     * once that has ended: until then, a different reset time is the same window's, moved. */
+    private fun isNewWindow(shown: ShownWarning, resetsAt: Instant?, now: Instant): Boolean {
+        if (shown.resetsAt == null || resetsAt == null) return false
+        val tolerance = UsageWindows.SAME_WINDOW_TOLERANCE
+        return shown.resetsAt <= now.plus(tolerance) && resetsAt > shown.resetsAt.plus(tolerance)
     }
 
     /** Adds the limit reset notifications to [alerts] and returns the updated set of notified

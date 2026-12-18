@@ -3,10 +3,19 @@ package eu.schicht8.aiquota.core
 import java.time.Duration
 import java.time.Instant
 
-/** Lengths of the two usage windows, and the pace derived from them. */
+/** The two usage windows: their lengths, when two reset times mean the same one, and the pace
+ * derived from them. */
 object UsageWindows {
     val SESSION: Duration = Duration.ofHours(5)
     val WEEK: Duration = Duration.ofDays(7)
+
+    /** Two reset times this close belong to the same window: the API reports a window's reset
+     * time with slight differences between calls. */
+    val SAME_WINDOW_TOLERANCE: Duration = Duration.ofMinutes(10)
+
+    /** Whether two reset times belong to the same window (both null counts as same). */
+    fun sameWindow(a: Instant?, b: Instant?): Boolean =
+        if (a != null && b != null) Duration.between(a, b).abs() <= SAME_WINDOW_TOLERANCE else a == null && b == null
 
     /** One scale section per hour of the session (5). */
     val sessionHours: Int get() = maxOf(1, SESSION.toHours().toInt())

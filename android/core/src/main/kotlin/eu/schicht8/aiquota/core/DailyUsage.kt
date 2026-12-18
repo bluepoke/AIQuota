@@ -2,11 +2,9 @@ package eu.schicht8.aiquota.core
 
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -37,10 +35,6 @@ data class DailyUsageRecord(
  * that moves while the old window is still running counts as the same window.
  */
 object DailyUsageAggregator {
-    /** Two reset times closer than this belong to the same window - as in the forecast and
-     * the 7-day chart. */
-    val SAME_WINDOW_TOLERANCE: Duration = Duration.ofMinutes(10)
-
     fun dayOf(time: Instant, zone: ZoneId): LocalDate = time.atZone(zone).toLocalDate()
 
     /** Percentage points of the weekly quota used between [previous] and [current]; 0 without
@@ -48,11 +42,11 @@ object DailyUsageAggregator {
     fun weekIncrease(previous: UsageHistoryRecord?, current: UsageHistoryRecord): Double {
         if (previous == null || current.time <= previous.time) return 0.0
         var increase = current.week - previous.week
-        if (!sameWindow(previous.weekResetsAt, current.weekResetsAt)) {
+        if (!UsageWindows.sameWindow(previous.weekResetsAt, current.weekResetsAt)) {
             // The previous window has ended (or there was none): a new one started at 0 since
             // then. Anything else is a reset time that moved within a running window.
             val previousReset = previous.weekResetsAt
-            val previousEnded = previousReset == null || previousReset <= current.time.plus(SAME_WINDOW_TOLERANCE)
+            val previousEnded = previousReset == null || previousReset <= current.time.plus(UsageWindows.SAME_WINDOW_TOLERANCE)
             if (previousEnded) increase = current.week
         }
         return increase.coerceIn(0.0, 100.0)
@@ -95,8 +89,4 @@ object DailyUsageAggregator {
 
     /** .NET's Math.Round(value, 3): halves to even. */
     private fun round3(value: Double): Double = BigDecimal.valueOf(value).setScale(3, RoundingMode.HALF_EVEN).toDouble()
-
-    /** Whether two weekly reset times belong to the same window (both null counts as same). */
-    fun sameWindow(a: Instant?, b: Instant?): Boolean =
-        if (a != null && b != null) abs(Duration.between(a, b).toMillis()) <= SAME_WINDOW_TOLERANCE.toMillis() else a == null && b == null
 }

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -47,7 +48,8 @@ class InMemoryMonitorStateStore : MonitorStateStore {
     }
 }
 
-/** All accounts' state in one JSON object keyed by account key. An unreadable file counts as
+/** All accounts' state in one JSON object keyed by account key. The reset times of warnings are
+ * separate fields, since earlier versions didn't save them. An unreadable file counts as
  * empty: at worst a threshold is notified once more. */
 class JsonFileMonitorStateStore(private val file: File) : MonitorStateStore {
     @Synchronized
@@ -85,14 +87,16 @@ class JsonFileMonitorStateStore(private val file: File) : MonitorStateStore {
     private fun parse(json: JsonObject): PersistedAccountState {
         val alerts = json.obj("alerts")
         fun set(name: String) = alerts?.array(name).orEmpty().mapNotNull { it.stringValue() }.toSet()
+        fun warning(name: String) = if (alerts?.bool(name) == true) ShownWarning(alerts.instant(name + RESETS_AT)) else null
+        val limitsResetAt = alerts?.obj("limits$RESETS_AT")
         return PersistedAccountState(
             backoffUntil = json.instant("backoffUntil"),
             rateLimitStrikes = json.long("rateLimitStrikes")?.toInt() ?: 0,
             alerts = AlertState(
-                sessionWarningShown = alerts?.bool("session") ?: false,
-                weeklyWarningShown = alerts?.bool("weekly") ?: false,
+                sessionWarning = warning("session"),
+                weeklyWarning = warning("weekly"),
                 sessionForecastWarningShown = alerts?.bool("sessionForecast") ?: false,
-                limitWarningsShown = set("limits"),
+                limitWarnings = set("limits").associateWith { ShownWarning(limitsResetAt?.instant(it)) },
                 notifiedLimitResets = set("limitResets"),
             ),
             snapshot = json.obj("snapshot")?.let(SnapshotJson::read),
@@ -105,14 +109,24 @@ class JsonFileMonitorStateStore(private val file: File) : MonitorStateStore {
         put(
             "alerts",
             buildJsonObject {
-                put("session", state.alerts.sessionWarningShown)
-                put("weekly", state.alerts.weeklyWarningShown)
+                fun warning(name: String, shown: ShownWarning?) {
+                    put(name, shown != null)
+                    shown?.resetsAt?.let { put(name + RESETS_AT, it.toString()) }
+                }
+                val limits = state.alerts.limitWarnings.toSortedMap()
+                warning("session", state.alerts.sessionWarning)
+                warning("weekly", state.alerts.weeklyWarning)
                 put("sessionForecast", state.alerts.sessionForecastWarningShown)
-                putJsonArray("limits") { state.alerts.limitWarningsShown.sorted().forEach { add(JsonPrimitive(it)) } }
+                putJsonArray("limits") { limits.keys.forEach { add(JsonPrimitive(it)) } }
+                putJsonObject("limits$RESETS_AT") { limits.forEach { (key, shown) -> shown.resetsAt?.let { put(key, it.toString()) } } }
                 putJsonArray("limitResets") { state.alerts.notifiedLimitResets.sorted().forEach { add(JsonPrimitive(it)) } }
             },
         )
         state.snapshot?.let { put("snapshot", SnapshotJson.write(it)) }
+    }
+
+    private companion object {
+        const val RESETS_AT = "ResetsAt"
     }
 }
 

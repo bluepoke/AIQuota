@@ -2,7 +2,6 @@ package eu.schicht8.aiquota.core
 
 import java.time.Duration
 import java.time.Instant
-import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToLong
 
@@ -74,16 +73,13 @@ object BurnRateForecaster {
         return SESSION.copy(maxGap = maxGap, sparseLookback = maxGap.multipliedBy(2))
     }
 
-    /** Reset times closer than this belong to the same window (the API's jitter). */
-    private val SAME_WINDOW_TOLERANCE = Duration.ofMinutes(10)
-
     /** [points]: samples of one window type, any order, possibly of several windows - only
      * those of the window resetting at [currentResetsAt] count; null gives no forecast. */
     fun forecast(points: Iterable<UsagePoint>, currentResetsAt: Instant?, settings: Settings, now: Instant): UsageForecast {
         val resetsAt = currentResetsAt ?: return UsageForecast.NONE
 
         val window = points
-            .filter { p -> p.resetsAt != null && abs(Duration.between(resetsAt, p.resetsAt).toMillis()) <= SAME_WINDOW_TOLERANCE.toMillis() }
+            .filter { UsageWindows.sameWindow(it.resetsAt, resetsAt) }
             .sortedBy { it.time }
         val latest = window.lastOrNull() ?: return UsageForecast.NONE
         if (latest.percent >= 100 || Duration.between(latest.time, now) > maxOf(settings.lookback, settings.maxGap)) return UsageForecast.NONE
