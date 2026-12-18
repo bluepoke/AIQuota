@@ -496,12 +496,17 @@ internal sealed class MiniDashboard : Form
         y -= S(RowGap);
 
         // A failed refresh keeps the last values; say so instead of silently showing old data.
-        if (_state.HasError)
-        {
-            UsageBarRenderer.DrawText(g, StatusText, _smallFont, _palette.Secondary, new RectangleF(left, y + S(2f), width, S(18f)));
-            y += S(20f);
-        }
-        return y + S(Pad);
+        return DrawErrorLine(g, _state, left, y, width) + S(Pad);
+    }
+
+    /// <summary>Under an account's compact rows: what went wrong, if its last fetch failed.
+    /// Returns the y below it.</summary>
+    private float DrawErrorLine(Graphics? g, FlyoutState state, float left, float y, float width)
+    {
+        if (!state.HasError)
+            return y;
+        UsageBarRenderer.DrawText(g, StatusOf(state), _smallFont, _palette.Secondary, new RectangleF(left, y + S(2f), width, S(18f)));
+        return y + S(20f);
     }
 
     /// <summary>"All monitored accounts" with more than one account to show (#18): a group per
@@ -532,7 +537,11 @@ internal sealed class MiniDashboard : Form
                     UsageBarRenderer.DrawText(g, StatusOf(state), _smallFont, _palette.Secondary,
                         new RectangleF(left + nameWidth + S(8f), y, width - nameWidth - S(8f), S(RowHeight)));
                 }
-                y += S(RowHeight) + S(RowGap);
+                y += S(RowHeight);
+                // Without values, the row itself already says so.
+                if (sections.Count > 0)
+                    y = DrawErrorLine(g, state, left, y, width);
+                y += S(RowGap);
             }
             return y - S(RowGap);
         }
@@ -590,7 +599,8 @@ internal sealed class MiniDashboard : Form
             if (sections.Count == 0)
                 return StatusOf(state);
             return string.Join("; ", sections.Select(s =>
-                $"{s.Label} {s.Percent}%" + (s.Details.Count > 0 ? ", " + s.Details[0].Text : "")));
+                $"{s.Label} {s.Percent}%" + (s.Details.Count > 0 ? ", " + s.Details[0].Text : "")))
+                + (state.HasError ? "; " + StatusOf(state) : "");
         }
     }
 
