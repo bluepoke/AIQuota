@@ -272,6 +272,8 @@ internal class WidgetRenderer(
         if (offer != null && shown.isNotEmpty() && remaining >= chipHeight) {
             views.show(R.id.offer, true)
             views.setTextViewText(R.id.offer, "↺ " + strings.limitResetChip(offer, now))
+            // Both ways: the launcher may keep the view, and with it the last colour.
+            setTextColor(views, R.id.offer, if (settings.accessibilityMode) R.color.widget_text else R.color.widget_accent)
         }
         return views
     }

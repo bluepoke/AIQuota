@@ -27,8 +27,8 @@ data class Tint(val container: Color, val content: Color, val secondary: Color =
 data class WarningTint(val container: Color, val content: Color, val icon: Color, val action: Color)
 
 /**
- * The Android app's colour tokens (android/design/REDESIGN.md 2.1). Android has its own colours
- * now; `core`'s [UsagePalette.of] and [CardPalette] stay the Windows app's.
+ * The Android app's colour tokens (android/design/REDESIGN.md 2.1) - its own, not the Windows
+ * app's.
  */
 @Immutable
 data class ColorTokens(
@@ -64,6 +64,21 @@ data class ColorTokens(
     val medium: Long,
     val high: Long,
 ) {
+    /** The tokens for accessibility mode (#12): tinted containers, avatars and the accent are
+     * neutral, as in the Windows app's full-screen overview, so nothing is said by hue. */
+    private fun neutral(): ColorTokens {
+        val tint = Tint(surfaceTile, text, textSecondary)
+        return copy(
+            accent = text,
+            onAccent = background,
+            info = tint,
+            resetChip = tint,
+            warning = WarningTint(surfaceTile, text, icon = text, action = text),
+            positive = tint,
+            avatars = listOf(Tint(skeleton, textSecondary)),
+        )
+    }
+
     companion object {
         val Dark = ColorTokens(
             background = Color(0xFF0E1014),
@@ -123,7 +138,13 @@ data class ColorTokens(
             low = 0xFF1E9B53, medium = 0xFFB86E00, high = 0xFFD23F3F,
         )
 
-        fun of(light: Boolean) = if (light) Light else Dark
+        private val NeutralDark = Dark.neutral()
+        private val NeutralLight = Light.neutral()
+
+        fun of(light: Boolean, greyscale: Boolean) = when {
+            greyscale -> if (light) NeutralLight else NeutralDark
+            else -> if (light) Light else Dark
+        }
     }
 }
 
@@ -133,7 +154,7 @@ data class ColorTokens(
  */
 fun usagePalette(greyscale: Boolean, light: Boolean): UsagePalette {
     if (greyscale) return UsagePalette.of(greyscale = true, light = light)
-    val tokens = ColorTokens.of(light)
+    val tokens = ColorTokens.of(light, greyscale = false)
     return UsagePalette(
         isGreyscale = false,
         low = tokens.low, medium = tokens.medium, high = tokens.high,
@@ -146,7 +167,8 @@ fun usagePalette(greyscale: Boolean, light: Boolean): UsagePalette {
  * [Heatmap]): the card is [ColorTokens.surface], the even-pace line [ColorTokens.textMuted].
  */
 fun cardPalette(light: Boolean): CardPalette {
-    val t = ColorTokens.of(light)
+    // Only the neutral tokens, which accessibility mode leaves as they are.
+    val t = ColorTokens.of(light, greyscale = false)
     fun Color.argb() = toArgb().toLong() and 0xFFFFFFFFL
     return CardPalette(
         isLight = light,
@@ -180,7 +202,7 @@ data class AiQuotaColors(val tokens: ColorTokens, val card: CardPalette, val usa
 
     companion object {
         fun of(light: Boolean, greyscale: Boolean) =
-            AiQuotaColors(ColorTokens.of(light), cardPalette(light), usagePalette(greyscale, light), light)
+            AiQuotaColors(ColorTokens.of(light, greyscale), cardPalette(light), usagePalette(greyscale, light), light)
     }
 }
 
@@ -210,12 +232,14 @@ object AiQuotaSpacing {
     val touchTarget = 48.dp
 }
 
-/** Light or dark (by default following the system, #19), and the greyscale palette in
- * accessibility mode (#12). */
+/** Light or dark (by default following the system, #19), and neutral colours with the greyscale
+ * palette in accessibility mode (#12). */
 @Composable
 fun AiQuotaTheme(dark: Boolean, greyscale: Boolean, content: @Composable () -> Unit) {
     val colors = AiQuotaColors.of(light = !dark, greyscale = greyscale)
     val t = colors.tokens
+    val inversePrimary = ColorTokens.of(light = dark, greyscale = greyscale).accent
+    val error = Color(colors.usage.high)
     val scheme = if (dark) {
         darkColorScheme(
             primary = t.accent, onPrimary = t.onAccent,
@@ -226,9 +250,9 @@ fun AiQuotaTheme(dark: Boolean, greyscale: Boolean, content: @Composable () -> U
             surfaceVariant = t.surfaceTile, onSurfaceVariant = t.textSecondary,
             surfaceContainerLowest = t.background, surfaceContainerLow = t.surface,
             surfaceContainer = t.surface, surfaceContainerHigh = t.surfaceTile, surfaceContainerHighest = t.surfaceTile,
-            inverseSurface = t.text, inverseOnSurface = t.background, inversePrimary = ColorTokens.Light.accent,
+            inverseSurface = t.text, inverseOnSurface = t.background, inversePrimary = inversePrimary,
             outline = t.outline, outlineVariant = t.surfaceBorder,
-            error = Color(t.high), onError = t.onAccent,
+            error = error, onError = t.onAccent,
         )
     } else {
         lightColorScheme(
@@ -240,9 +264,9 @@ fun AiQuotaTheme(dark: Boolean, greyscale: Boolean, content: @Composable () -> U
             surfaceVariant = t.surfaceTile, onSurfaceVariant = t.textSecondary,
             surfaceContainerLowest = t.surface, surfaceContainerLow = t.surface,
             surfaceContainer = t.surface, surfaceContainerHigh = t.surfaceTile, surfaceContainerHighest = t.surfaceTile,
-            inverseSurface = t.text, inverseOnSurface = t.background, inversePrimary = ColorTokens.Dark.accent,
+            inverseSurface = t.text, inverseOnSurface = t.background, inversePrimary = inversePrimary,
             outline = t.outline, outlineVariant = t.surfaceBorder,
-            error = Color(t.high), onError = t.onAccent,
+            error = error, onError = t.onAccent,
         )
     }
     val shapes = Shapes(
