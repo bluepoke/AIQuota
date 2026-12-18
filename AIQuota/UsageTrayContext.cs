@@ -1205,7 +1205,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (_hasUsageSnapshot)
         {
             _currentIconKind = IconKind.Refreshing;
-            SetIcon(TrayIconFactory.CreateRefreshingIcon(TrayPalette, _lastSessionPercent, _lastWeeklyPercent, _lastCreditPercent, HasUpdate, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction));
+            SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, TrayValues, refreshing: true, HasUpdate));
         }
         UpdateFlyout();
 
@@ -1332,7 +1332,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         UpdateForecasts(snapshot);
 
         _currentIconKind = IconKind.Usage;
-        SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, snapshot.SessionPercent, snapshot.WeeklyPercent, creditPercent, HasUpdate, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction));
+        SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, TrayValues, updateAvailable: HasUpdate));
 
         ApplyUsageTooltip(snapshot);
 
@@ -1507,13 +1507,15 @@ public sealed partial class UsageTrayContext : ApplicationContext
         var icon = _currentIconKind switch
         {
             IconKind.Warning => TrayIconFactory.CreateWarningIcon(palette, HasUpdate),
-            IconKind.Usage => TrayIconFactory.CreateUsageIcon(palette, _lastSessionPercent, _lastWeeklyPercent, _lastCreditPercent, HasUpdate, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction),
-            IconKind.Refreshing => TrayIconFactory.CreateRefreshingIcon(palette, _lastSessionPercent, _lastWeeklyPercent, _lastCreditPercent, HasUpdate, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction),
+            IconKind.Usage or IconKind.Refreshing => TrayIconFactory.CreateUsageIcon(palette, TrayValues, _currentIconKind == IconKind.Refreshing, HasUpdate),
             _ => TrayIconFactory.CreateUnavailableIcon(palette, HasUpdate),
         };
         SetIcon(icon);
         RedrawBackgroundIcons();
     }
+
+    /// <summary>The active account's usage for its tray icon.</summary>
+    private TrayIconValues TrayValues => new(_lastSessionPercent, _lastWeeklyPercent, _lastCreditPercent, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction);
 
     /// <summary><see cref="ComputeSessionRemainingFraction"/> for the countdown ring drawn
     /// around the tray icon; null when the ring is turned off in the menu.</summary>

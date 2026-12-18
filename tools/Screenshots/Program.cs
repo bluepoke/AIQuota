@@ -52,6 +52,7 @@ object Palette(bool greyscale, bool isLight) =>
 void TraySheet(bool greyscale, string fileName)
 {
     var drawBars = typeof(TrayIconFactory).GetMethod("DrawBars", PrivStatic)!;
+    var valuesType = asm.GetType("AIQuota.TrayIconValues")!;
     var drawRing = typeof(TrayIconFactory).GetMethod("DrawSessionRing", PrivStatic)!;
     var drawBadge = typeof(TrayIconFactory).GetMethod("DrawUpdateBadge", PrivStatic)!;
     var drawWarning = typeof(TrayIconFactory).GetMethod("DrawWarning", PrivStatic)!;
@@ -70,7 +71,7 @@ void TraySheet(bool greyscale, string fileName)
         }
         else
         {
-            drawBars.Invoke(null, [g, session, week, credit, 32, palette, notStarted, pace]);
+            drawBars.Invoke(null, [g, Activator.CreateInstance(valuesType, [session, week, credit, ring, notStarted, pace]), 32, palette]);
             if (ring is { } r) drawRing.Invoke(null, [g, r, 32, palette, notStarted]);
         }
         if (badge) drawBadge.Invoke(null, [g, 32, palette]);

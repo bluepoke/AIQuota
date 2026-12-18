@@ -75,6 +75,17 @@ internal sealed record UsagePalette
     public Color? WarningOutline { get; init; }
     public required Color WarningGlyph { get; init; }
 
+    /// <summary>"Unavailable" icon (not logged in, nothing fetched yet): the ring and the
+    /// "?" in it.</summary>
+    public required Color UnavailableRing { get; init; }
+    public required Color UnavailableGlyph { get; init; }
+
+    /// <summary>While a fetch is in flight: the layer that dims the tray icon, and the refresh
+    /// arrow drawn over it. The same for every palette, since the layer brings its own
+    /// background.</summary>
+    public Color RefreshDim { get; } = Color.FromArgb(150, 20, 20, 20);
+    public Color RefreshGlyph { get; } = Color.White;
+
     /// <summary>"Update available" dot in the icon's top-right corner.</summary>
     public required Color BadgeFill { get; init; }
     public required Color BadgeBorder { get; init; }
@@ -126,6 +137,8 @@ internal sealed record UsagePalette
         TextOnFill = Color.White,
         WarningFill = Color.FromArgb(240, 170, 60),
         WarningGlyph = Color.FromArgb(230, 40, 30, 0),
+        UnavailableRing = Color.FromArgb(180, 200, 200, 200),
+        UnavailableGlyph = Color.FromArgb(220, 200, 200, 200),
         BadgeFill = Color.FromArgb(255, 255, 205, 0),
         BadgeBorder = Color.FromArgb(220, 40, 40, 40),
     };
@@ -138,6 +151,8 @@ internal sealed record UsagePalette
         Ring = Color.FromArgb(235, 40, 40, 40),
         PaceCore = Color.FromArgb(235, 40, 40, 40),
         PaceOutline = Color.FromArgb(230, Color.White),
+        UnavailableRing = Color.FromArgb(200, 90, 90, 90),
+        UnavailableGlyph = Color.FromArgb(230, 70, 70, 70),
     };
 
     // Greyscale on a dark taskbar (#202020-ish): fills get brighter with the level; the track
@@ -164,6 +179,8 @@ internal sealed record UsagePalette
         WarningFill = Color.Black,
         WarningOutline = Color.White,
         WarningGlyph = Color.White,
+        UnavailableRing = Color.FromArgb(180, 200, 200, 200),
+        UnavailableGlyph = Color.FromArgb(220, 200, 200, 200),
         BadgeFill = Color.White,
         BadgeBorder = Color.Black,
     };
@@ -186,6 +203,8 @@ internal sealed record UsagePalette
         HighHatch = Color.FromArgb(0x6A, 0x6A, 0x6A),
         TextOnTrack = Color.Black,
         TextOnFill = Color.White,
+        UnavailableRing = Color.FromArgb(200, 90, 90, 90),
+        UnavailableGlyph = Color.FromArgb(230, 70, 70, 70),
         BadgeFill = Color.Black,
         BadgeBorder = Color.White,
     };

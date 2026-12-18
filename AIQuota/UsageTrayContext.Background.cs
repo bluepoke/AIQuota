@@ -432,9 +432,8 @@ public sealed partial class UsageTrayContext
                 ? UsageWindows.WeeklyPaceFraction(weekReset, now)
                 : null;
             var credit = CreditPercentOf(snapshot);
-            icon = background.IsFetching
-                ? TrayIconFactory.CreateRefreshingIcon(palette, snapshot.SessionPercent, snapshot.WeeklyPercent, credit, HasUpdate, ring, sessionNotStarted, pace)
-                : TrayIconFactory.CreateUsageIcon(palette, snapshot.SessionPercent, snapshot.WeeklyPercent, credit, HasUpdate, ring, sessionNotStarted, pace);
+            var values = new TrayIconValues(snapshot.SessionPercent, snapshot.WeeklyPercent, credit, ring, sessionNotStarted, pace);
+            icon = TrayIconFactory.CreateUsageIcon(palette, values, refreshing: background.IsFetching, HasUpdate);
 
             string Summary(bool withForecast) => Strings.TooltipSummary(
                 snapshot.SessionPercent, snapshot.SessionResetsAt, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt,

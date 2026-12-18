@@ -3,6 +3,18 @@ using System.Drawing.Drawing2D;
 
 namespace AIQuota;
 
+/// <summary>The usage the tray icon shows.</summary>
+/// <param name="SessionRemainingFraction">How much of the session is left, as the countdown
+/// ring; null draws no ring.</param>
+/// <param name="SessionNotStarted">No 5-hour session is running yet (the API reported no
+/// reset time): the session bar is drawn as an outline only and the countdown ring dimmed,
+/// so a session that hasn't started can't be mistaken for one that just started.</param>
+/// <param name="WeeklyPaceFraction">Elapsed fraction of the current 7-day window: draws the
+/// weekly pace marker on the week bar at that position; null draws no marker.</param>
+internal sealed record TrayIconValues(
+    int SessionPercent, int WeeklyPercent, int? CreditPercent,
+    double? SessionRemainingFraction, bool SessionNotStarted, double? WeeklyPaceFraction);
+
 /// <summary>
 /// Renders the small tray icon on the fly (two or three stacked progress bars - session,
 /// weekly, and, when available, usage credits) so we don't need to ship .ico assets or
@@ -14,83 +26,74 @@ namespace AIQuota;
 /// </summary>
 public static class TrayIconFactory
 {
-    /// <param name="sessionNotStarted">No 5-hour session is running yet (the API reported no
-    /// reset time): the session bar is drawn as an outline only and the countdown ring dimmed,
-    /// so a session that hasn't started can't be mistaken for one that just started.</param>
-    /// <param name="weeklyPaceFraction">Elapsed fraction of the current 7-day window: draws the
-    /// weekly pace marker on the week bar at that position; null draws no marker.</param>
-    internal static Icon CreateUsageIcon(UsagePalette palette, int sessionPercent, int weeklyPercent, int? creditPercent = null, bool updateAvailable = false, double? sessionRemainingFraction = null, bool sessionNotStarted = false, double? weeklyPaceFraction = null)
+    private const int Size = 32;
+
+    /// <param name="refreshing">A fetch is in flight: the same bars, dimmed and overlaid with
+    /// a spinning-refresh glyph.</param>
+    internal static Icon CreateUsageIcon(UsagePalette palette, TrayIconValues values, bool refreshing = false, bool updateAvailable = false) =>
+        CreateIcon(palette, updateAvailable, g =>
+        {
+            DrawBars(g, values, Size, palette);
+            if (values.SessionRemainingFraction is { } fraction)
+                DrawSessionRing(g, fraction, Size, palette, values.SessionNotStarted);
+
+            if (refreshing)
+            {
+                using var dimBrush = new SolidBrush(palette.RefreshDim);
+                g.FillRectangle(dimBrush, 0, 0, Size, Size);
+                DrawRefreshGlyph(g, Size, palette.RefreshGlyph);
+            }
+        });
+
+    /// <summary>"?" in a ring: not logged in, or nothing fetched yet.</summary>
+    internal static Icon CreateUnavailableIcon(UsagePalette palette, bool updateAvailable = false) =>
+        CreateIcon(palette, updateAvailable, g => DrawUnavailable(g, Size, palette));
+
+    /// <summary>Warning-triangle glyph, shown when a fetch fails with a network error
+    /// (e.g. no internet connection) so it's visually distinct from the "?" unavailable
+    /// icon (not logged in) and the spinning refresh icon (fetch in flight). Orange, or in
+    /// the greyscale palette black with a white outline and a white "!", which reads on
+    /// both a light and a dark taskbar.</summary>
+    internal static Icon CreateWarningIcon(UsagePalette palette, bool updateAvailable = false) =>
+        CreateIcon(palette, updateAvailable, g => DrawWarning(g, Size, palette));
+
+    /// <summary>An icon with what <paramref name="draw"/> draws, and the update badge on top.</summary>
+    private static Icon CreateIcon(UsagePalette palette, bool updateAvailable, Action<Graphics> draw)
     {
-        const int size = 32;
-        using var bitmap = new Bitmap(size, size);
+        using var bitmap = new Bitmap(Size, Size);
         using (var g = Graphics.FromImage(bitmap))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-
-            DrawBars(g, sessionPercent, weeklyPercent, creditPercent, size, palette, sessionNotStarted, weeklyPaceFraction);
-
-            if (sessionRemainingFraction is { } fraction)
-                DrawSessionRing(g, fraction, size, palette, sessionNotStarted);
-
+            draw(g);
             if (updateAvailable)
-                DrawUpdateBadge(g, size, palette);
+                DrawUpdateBadge(g, Size, palette);
         }
-
-        return ToIcon(bitmap);
-    }
-
-    /// <summary>Same usage bars as <see cref="CreateUsageIcon"/>, dimmed and overlaid with a
-    /// spinning-refresh glyph, shown while a fetch is in flight.</summary>
-    internal static Icon CreateRefreshingIcon(UsagePalette palette, int sessionPercent, int weeklyPercent, int? creditPercent = null, bool updateAvailable = false, double? sessionRemainingFraction = null, bool sessionNotStarted = false, double? weeklyPaceFraction = null)
-    {
-        const int size = 32;
-        using var bitmap = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-
-            DrawBars(g, sessionPercent, weeklyPercent, creditPercent, size, palette, sessionNotStarted, weeklyPaceFraction);
-
-            if (sessionRemainingFraction is { } fraction)
-                DrawSessionRing(g, fraction, size, palette, sessionNotStarted);
-
-            using var dimBrush = new SolidBrush(Color.FromArgb(150, 20, 20, 20));
-            g.FillRectangle(dimBrush, 0, 0, size, size);
-
-            DrawRefreshGlyph(g, size);
-
-            if (updateAvailable)
-                DrawUpdateBadge(g, size, palette);
-        }
-
         return ToIcon(bitmap);
     }
 
     /// <summary>Draws the session/weekly bars stacked in the middle of the icon, inset far
     /// enough from the edge to leave room for the session countdown ring, plus a third bar
-    /// for usage credits when a value is available. The session bar's track is drawn as an
-    /// outline only while <paramref name="sessionNotStarted"/>. The week bar gets the pace
-    /// marker when <paramref name="weeklyPaceFraction"/> is set.</summary>
-    private static void DrawBars(Graphics g, int sessionPercent, int weeklyPercent, int? creditPercent, int size, UsagePalette palette, bool sessionNotStarted, double? weeklyPaceFraction)
+    /// for usage credits when a value is available. The week bar gets the pace marker when
+    /// there's a pace.</summary>
+    private static void DrawBars(Graphics g, TrayIconValues values, int size, UsagePalette palette)
     {
         Rectangle weekRect;
-        if (creditPercent is { } credit)
+        if (values.CreditPercent is { } credit)
         {
             weekRect = new Rectangle(4, 12, size - 8, 7);
-            DrawBar(g, sessionPercent, new Rectangle(4, 4, size - 8, 7), palette, sessionNotStarted);
-            DrawBar(g, weeklyPercent, weekRect, palette);
+            DrawBar(g, values.SessionPercent, new Rectangle(4, 4, size - 8, 7), palette, values.SessionNotStarted);
+            DrawBar(g, values.WeeklyPercent, weekRect, palette);
             DrawBar(g, credit, new Rectangle(4, 20, size - 8, 7), palette);
         }
         else
         {
             weekRect = new Rectangle(4, 17, size - 8, 11);
-            DrawBar(g, sessionPercent, new Rectangle(4, 4, size - 8, 11), palette, sessionNotStarted);
-            DrawBar(g, weeklyPercent, weekRect, palette);
+            DrawBar(g, values.SessionPercent, new Rectangle(4, 4, size - 8, 11), palette, values.SessionNotStarted);
+            DrawBar(g, values.WeeklyPercent, weekRect, palette);
         }
 
-        if (weeklyPaceFraction is { } pace)
+        if (values.WeeklyPaceFraction is { } pace)
             DrawPaceMarker(g, weekRect, pace, palette);
     }
 
@@ -111,8 +114,7 @@ public static class TrayIconFactory
         var x = bar.X + bar.Width * (float)Math.Clamp(paceFraction, 0.0, 1.0);
         x = Math.Clamp(x, bar.X + halfCore, bar.Right - halfCore);
 
-
-        using var barPath = RoundedRect(bar, Math.Min(4, bar.Height / 2));
+        using var barPath = UsageBarRenderer.RoundedRect(bar, Math.Min(4, bar.Height / 2));
         var previousClip = g.Clip;
         g.SetClip(barPath, CombineMode.Intersect);
 
@@ -256,57 +258,18 @@ public static class TrayIconFactory
         return (float)Math.Sqrt(dx * dx + dy * dy);
     }
 
-    internal static Icon CreateUnavailableIcon(UsagePalette palette, bool updateAvailable = false)
+    private static void DrawUnavailable(Graphics g, int size, UsagePalette palette)
     {
-        const int size = 32;
-        var isLight = palette.IsLight;
-        using var bitmap = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
+        using var pen = new Pen(palette.UnavailableRing, 4f);
+        var rect = new RectangleF(3, 3, size - 6, size - 6);
+        g.DrawEllipse(pen, rect);
 
-            var greyColor = isLight ? Color.FromArgb(200, 90, 90, 90) : Color.FromArgb(180, 200, 200, 200);
-            using var pen = new Pen(greyColor, 4f);
-            var rect = new RectangleF(3, 3, size - 6, size - 6);
-            g.DrawEllipse(pen, rect);
-
-            var textColor = isLight ? Color.FromArgb(230, 70, 70, 70) : Color.FromArgb(220, 200, 200, 200);
-            using var font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var textBrush = new SolidBrush(textColor);
-            var textSize = g.MeasureString("?", font);
-            g.DrawString("?", font, textBrush,
-                (size - textSize.Width) / 2f,
-                (size - textSize.Height) / 2f);
-
-            if (updateAvailable)
-                DrawUpdateBadge(g, size, palette);
-        }
-
-        return ToIcon(bitmap);
-    }
-
-    /// <summary>Warning-triangle glyph, shown when a fetch fails with a network error
-    /// (e.g. no internet connection) so it's visually distinct from the "?" unavailable
-    /// icon (not logged in) and the spinning refresh icon (fetch in flight). Orange, or in
-    /// the greyscale palette black with a white outline and a white "!", which reads on
-    /// both a light and a dark taskbar.</summary>
-    internal static Icon CreateWarningIcon(UsagePalette palette, bool updateAvailable = false)
-    {
-        const int size = 32;
-        using var bitmap = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-
-            DrawWarning(g, size, palette);
-
-            if (updateAvailable)
-                DrawUpdateBadge(g, size, palette);
-        }
-
-        return ToIcon(bitmap);
+        using var font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var textBrush = new SolidBrush(palette.UnavailableGlyph);
+        var textSize = g.MeasureString("?", font);
+        g.DrawString("?", font, textBrush,
+            (size - textSize.Width) / 2f,
+            (size - textSize.Height) / 2f);
     }
 
     private static void DrawWarning(Graphics g, int size, UsagePalette palette)
@@ -361,13 +324,13 @@ public static class TrayIconFactory
         {
             const float outlineWidth = 2f;
             var inset = RectangleF.Inflate(rect, -outlineWidth / 2f, -outlineWidth / 2f);
-            using var outlinePath = RoundedRect(inset, radius - outlineWidth / 2f);
+            using var outlinePath = UsageBarRenderer.RoundedRect(inset, radius - outlineWidth / 2f);
             using var outlinePen = new Pen(palette.NotStarted, outlineWidth);
             g.DrawPath(outlinePen, outlinePath);
         }
         else
         {
-            using var trackPath = RoundedRect(rect, radius);
+            using var trackPath = UsageBarRenderer.RoundedRect(rect, radius);
             using var trackBrush = new SolidBrush(palette.Track);
             g.FillPath(trackBrush, trackPath);
 
@@ -376,7 +339,7 @@ public static class TrayIconFactory
                 // 1.5px on the 32px canvas: about 1px at the common 16-24px tray sizes.
                 const float outlineWidth = 1.5f;
                 var inset = RectangleF.Inflate(rect, -outlineWidth / 2f, -outlineWidth / 2f);
-                using var outlinePath = RoundedRect(inset, radius - outlineWidth / 2f);
+                using var outlinePath = UsageBarRenderer.RoundedRect(inset, radius - outlineWidth / 2f);
                 using var outlinePen = new Pen(outlineColor, outlineWidth);
                 g.DrawPath(outlinePen, outlinePath);
             }
@@ -386,7 +349,7 @@ public static class TrayIconFactory
         if (fillWidth > 0)
         {
             var fillRect = new Rectangle(rect.X, rect.Y, Math.Min(fillWidth, rect.Width), rect.Height);
-            using var fillPath = RoundedRect(fillRect, radius);
+            using var fillPath = UsageBarRenderer.RoundedRect(fillRect, radius);
             using var fillBrush = new SolidBrush(palette.ForPercent(clamped));
             g.FillPath(fillBrush, fillPath);
 
@@ -412,7 +375,7 @@ public static class TrayIconFactory
     }
 
     /// <summary>Draws a clockwise circular-arrow ("refresh") glyph, centered in a square of the given size.</summary>
-    private static void DrawRefreshGlyph(Graphics g, int size)
+    private static void DrawRefreshGlyph(Graphics g, int size, Color color)
     {
         var center = new PointF(size / 2f, size / 2f);
         var radius = size * 0.30f;
@@ -421,7 +384,7 @@ public static class TrayIconFactory
         const float startAngle = -50f;
         const float sweepAngle = 280f;
 
-        using var pen = new Pen(Color.White, 3.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var pen = new Pen(color, 3.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawArc(pen, rect, startAngle, sweepAngle);
 
         // Arrowhead at the end of the arc, tangent to the circle in the direction of travel.
@@ -440,22 +403,9 @@ public static class TrayIconFactory
         var wing1 = new PointF(back.X + arrowWidth / 2f * radial.X, back.Y + arrowWidth / 2f * radial.Y);
         var wing2 = new PointF(back.X - arrowWidth / 2f * radial.X, back.Y - arrowWidth / 2f * radial.Y);
 
-        using var brush = new SolidBrush(Color.White);
+        using var brush = new SolidBrush(color);
         g.FillPolygon(brush, [tip, wing1, wing2]);
     }
-
-    private static GraphicsPath RoundedRect(RectangleF rect, float radius)
-    {
-        var d = radius * 2f;
-        var path = new GraphicsPath();
-        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
 
     private static Icon ToIcon(Bitmap bitmap)
     {
