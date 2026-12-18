@@ -25,7 +25,7 @@ internal static class UpdateFolder
             foreach (var path in Directory.EnumerateDirectories(tempDirectory, Prefix + "*"))
             {
                 if (Guid.TryParse(Path.GetFileName(path)[Prefix.Length..], out _))
-                    TryDelete(path);
+                    Remove(path);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -34,7 +34,8 @@ internal static class UpdateFolder
         }
     }
 
-    private static void TryDelete(string path)
+    /// <summary>Deletes the folder, unless it's in use.</summary>
+    public static void Remove(string path)
     {
         try
         {

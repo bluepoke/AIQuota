@@ -30,6 +30,21 @@ public static class SelfUpdater
             ?? throw new InvalidOperationException("This release has no zip for this build.");
 
         var stagingDir = UpdateFolder.Create(Path.GetTempPath());
+        try
+        {
+            await DownloadAndStartHelperAsync(downloadUrl, currentExePath, stagingDir, cancellationToken);
+        }
+        catch
+        {
+            // The helper, which would have deleted it, isn't running.
+            UpdateFolder.Remove(stagingDir);
+            throw;
+        }
+        TryBringHelperWindowToFront();
+    }
+
+    private static async Task DownloadAndStartHelperAsync(string downloadUrl, string currentExePath, string stagingDir, CancellationToken cancellationToken)
+    {
         var zipPath = Path.Combine(stagingDir, "update.zip");
         var extractDir = Path.Combine(stagingDir, "extracted");
 
@@ -82,8 +97,6 @@ public static class SelfUpdater
                 $"The update helper closed immediately (exit code {helper.ExitCode}). " +
                 $"Your system's security software may be blocking it.{detail}");
         }
-
-        TryBringHelperWindowToFront();
     }
 
     /// <summary>
