@@ -1,5 +1,8 @@
 package eu.schicht8.aiquota.core
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -42,6 +45,27 @@ data class AppSettings(
 interface SettingsStore {
     fun load(): AppSettings
     fun save(settings: AppSettings)
+}
+
+/** The settings in use, kept in [store]. [onChange] applies a change where it takes
+ * effect, given the settings before and after it. */
+class CurrentSettings(
+    private val store: SettingsStore,
+    private val onChange: (before: AppSettings, after: AppSettings) -> Unit = { _, _ -> },
+) {
+    private val _value = MutableStateFlow(store.load())
+    val value: StateFlow<AppSettings> = _value.asStateFlow()
+
+    /** Changes, saves and applies the settings (blocking) - one change at a time, so an earlier
+     * one can't be saved over a later one. */
+    @Synchronized
+    fun update(change: (AppSettings) -> AppSettings) {
+        val before = _value.value
+        val after = change(before)
+        _value.value = after
+        store.save(after)
+        onChange(before, after)
+    }
 }
 
 /** The settings as one JSON file. Anything missing, unknown or out of range falls back to its

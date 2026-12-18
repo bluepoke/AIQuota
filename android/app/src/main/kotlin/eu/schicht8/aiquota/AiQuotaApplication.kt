@@ -8,6 +8,7 @@ import eu.schicht8.aiquota.core.AccountMonitor
 import eu.schicht8.aiquota.core.AppLanguage
 import eu.schicht8.aiquota.core.AppSettings
 import eu.schicht8.aiquota.core.ClaudeCodeVersion
+import eu.schicht8.aiquota.core.CurrentSettings
 import eu.schicht8.aiquota.core.EncryptedFileTokenStore
 import eu.schicht8.aiquota.core.JsonFileAccountStore
 import eu.schicht8.aiquota.core.JsonFileMonitorStateStore
@@ -24,10 +25,7 @@ import eu.schicht8.aiquota.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -67,10 +65,8 @@ class AppGraph(private val context: Context) {
     private val transport = UrlConnectionTransport()
     private val tokens = EncryptedFileTokenStore(File(context.noBackupFilesDir, "tokens"), KeystoreTokenCipher())
     private val accounts = JsonFileAccountStore(File(context.filesDir, "accounts.json"))
-    private val settingsStore = JsonFileSettingsStore(File(context.filesDir, "settings.json"))
-
-    private val _settings = MutableStateFlow(settingsStore.load())
-    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+    private val currentSettings = CurrentSettings(JsonFileSettingsStore(File(context.filesDir, "settings.json")), ::applySettings)
+    val settings: StateFlow<AppSettings> = currentSettings.value
 
     private val claudeCodeVersion = ClaudeCodeVersion(
         transport,
@@ -80,12 +76,12 @@ class AppGraph(private val context: Context) {
 
     val oauth = OAuthClient(transport, tokens)
     val usageApi = UsageApiClient(transport, oauth, userAgent = claudeCodeVersion::userAgent)
-    val notifier = UsageNotifier(context, ::strings, enabled = { _settings.value.notifications })
+    val notifier = UsageNotifier(context, ::strings, enabled = { settings.value.notifications })
     val updater = AppUpdater(context, transport, AppUpdateNotifier(context, ::strings, canNotify = notifier::canNotify))
     val monitor = AccountMonitor(
         accounts, tokens, usageApi, File(context.filesDir, "history"),
-        pollInterval = { _settings.value.pollInterval },
-        backgroundInterval = { _settings.value.backgroundInterval },
+        pollInterval = { settings.value.pollInterval },
+        backgroundInterval = { settings.value.backgroundInterval },
         stateStore = JsonFileMonitorStateStore(File(context.filesDir, "monitor.json")),
         alerts = notifier,
         strings = ::strings,
@@ -99,14 +95,13 @@ class AppGraph(private val context: Context) {
     }
 
     /** The texts in the chosen language, at the time they're needed. */
-    fun strings(): Strings = stringsFor(_settings.value.language, Locale.getDefault())
+    fun strings(): Strings = stringsFor(settings.value.language, Locale.getDefault())
 
     /** Saves a change of the settings (blocking: call off the main thread) and applies the
      * parts that live outside the UI. */
-    fun updateSettings(change: (AppSettings) -> AppSettings) {
-        val before = _settings.value
-        val after = _settings.updateAndGet(change)
-        settingsStore.save(after)
+    fun updateSettings(change: (AppSettings) -> AppSettings) = currentSettings.update(change)
+
+    private fun applySettings(before: AppSettings, after: AppSettings) {
         if (after.backgroundInterval != before.backgroundInterval) BackgroundUpdates.schedule(context, after.backgroundInterval)
         if (after.language != before.language) createNotificationChannels()
         if (after.dailyUpdateCheck != before.dailyUpdateCheck) AppUpdateJobs.scheduleDailyCheck(context, after.dailyUpdateCheck && updater.isOffered)
