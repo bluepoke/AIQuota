@@ -35,12 +35,12 @@ public sealed partial class UsageTrayContext
     }
 
     /// <summary>The active account and the other monitored ones, in the account list's order,
-    /// each with its history, daily values and next fetch.</summary>
+    /// each with its daily values and next fetch.</summary>
     private OverviewState BuildOverviewState()
     {
         // Without any account: one tile that says nobody is logged in.
-        var accounts = _accounts.Where(a => a.Role is AccountRole.Active or AccountRole.Monitored).DefaultIfEmpty(_active)
-            .Select(a => new OverviewAccount(BuildViewState(a), HistoryOf(a).Records, HistoryOf(a).DailyUsage, NextFetchOf(a)));
+        var accounts = _accounts.Where(a => a.IsShown).DefaultIfEmpty(_active)
+            .Select(a => new OverviewAccount(BuildViewState(a), HistoryOf(a).DailyUsage, NextFetchOf(a)));
         return new OverviewState([.. accounts], GreyscaleActive);
     }
 

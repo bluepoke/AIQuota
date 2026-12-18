@@ -78,11 +78,6 @@ internal sealed class UsageAlerts(Func<IEnumerable<LimitResetNotice>> loadNotifi
     /// <summary>Notify once that an unused limit reset ends within this time (#21).</summary>
     private static readonly TimeSpan LimitResetExpiryWarnWithin = TimeSpan.FromHours(24);
 
-    private const string SessionWindow = "session";
-    private const string WeekWindow = "week";
-
-    private static string LimitWindow(UsageLimitInfo limit) => "limit:" + limit.Key;
-
     private readonly ThresholdWarnings _thresholds = new(WarnThresholdPercent);
     private bool _sessionForecastShown;
     private HashSet<LimitResetNotice>? _notifiedLimitResets;
@@ -92,16 +87,16 @@ internal sealed class UsageAlerts(Func<IEnumerable<LimitResetNotice>> loadNotifi
     public IReadOnlyList<UsageAlert> Evaluate(UsageSnapshot snapshot, UsageForecast sessionForecast, DateTimeOffset now)
     {
         var alerts = new List<UsageAlert>();
-        if (_thresholds.ShouldWarn(SessionWindow, snapshot.SessionPercent, snapshot.SessionResetsAt, now))
+        if (_thresholds.ShouldWarn(UsageSectionKeys.Session, snapshot.SessionPercent, snapshot.SessionResetsAt, now))
             alerts.Add(new SessionUsageAlert(snapshot.SessionPercent, snapshot.SessionResetsAt));
-        if (_thresholds.ShouldWarn(WeekWindow, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt, now))
+        if (_thresholds.ShouldWarn(UsageSectionKeys.Week, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt, now))
             alerts.Add(new WeeklyUsageAlert(snapshot.WeeklyPercent, snapshot.WeeklyResetsAt));
 
         var limits = snapshot.AdditionalLimits ?? [];
-        _thresholds.KeepOnly([SessionWindow, WeekWindow, .. limits.Select(LimitWindow)]);
+        _thresholds.KeepOnly([UsageSectionKeys.Session, UsageSectionKeys.Week, .. limits.Select(UsageSectionKeys.Limit)]);
         foreach (var limit in limits)
         {
-            if (_thresholds.ShouldWarn(LimitWindow(limit), limit.RoundedPercent, limit.ResetsAt, now))
+            if (_thresholds.ShouldWarn(UsageSectionKeys.Limit(limit), limit.RoundedPercent, limit.ResetsAt, now))
                 alerts.Add(new LimitUsageAlert(limit));
         }
 

@@ -1,7 +1,7 @@
 namespace AIQuota;
 
-/// <summary>Lengths of the two usage windows, and the weekly pace derived from them - shared
-/// by the tray icon, the Stream Dock keys and the tray flyout.</summary>
+/// <summary>The two usage windows: their lengths, when two reset times mean the same one, and
+/// the pace derived from them.</summary>
 internal static class UsageWindows
 {
     public static readonly TimeSpan Session = TimeSpan.FromHours(5);

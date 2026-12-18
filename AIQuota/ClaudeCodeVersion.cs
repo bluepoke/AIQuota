@@ -23,7 +23,7 @@ internal static partial class ClaudeCodeVersion
 
     private const string ReleaseChannelUrl = "https://downloads.claude.ai/claude-code-releases/latest";
     private const string NpmUrl = "https://registry.npmjs.org/@anthropic-ai/claude-code/latest";
-    private const string KeyPath = @"Software\AIQuota";
+    private const string KeyPath = Preferences.KeyPath;
     private const string ValueName = "ClaudeCodeVersion";
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
@@ -80,11 +80,7 @@ internal static partial class ClaudeCodeVersion
         try
         {
             using var document = JsonDocument.Parse(await Http.GetStringAsync(NpmUrl, cancellationToken));
-            return document.RootElement.TryGetProperty("version", out var value)
-                && value.ValueKind == JsonValueKind.String
-                && value.GetString() is { } version && IsVersion(version)
-                ? version
-                : null;
+            return document.RootElement.GetString("version") is { } version && IsVersion(version) ? version : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {

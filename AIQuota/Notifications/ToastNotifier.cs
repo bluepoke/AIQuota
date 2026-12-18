@@ -77,7 +77,8 @@ internal sealed class ToastNotifier : INotifier
             LimitUsageAlert limit => "limit-" + limit.Limit.Key,
             LimitResetsAvailableAlert => "reset-available",
             LimitResetExpiringAlert => "reset-expiring",
-            _ => "forecast",
+            SessionForecastAlert => "forecast",
+            _ => throw new ArgumentOutOfRangeException(nameof(alert), alert, null),
         };
         // Each account has its own notification per kind (#18).
         tag += "-" + accountKey[..Math.Min(8, accountKey.Length)];

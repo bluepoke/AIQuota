@@ -333,12 +333,12 @@ public sealed partial class UsageTrayContext
         var nextFirstFetch = now + TimeSpan.FromSeconds(5);
         foreach (var account in _accounts)
         {
-            var wasPolled = account.Role is AccountRole.Monitored or AccountRole.DeckOnly;
+            var wasPolled = account.IsPolledInBackground;
             account.Role = account == _active ? AccountRole.Active
                 : account.Account.MonitorInBackground ? AccountRole.Monitored
                 : IsDeckRequested(account.Key) ? AccountRole.DeckOnly
                 : AccountRole.Idle;
-            if (wasPolled || account.Role is not (AccountRole.Monitored or AccountRole.DeckOnly))
+            if (wasPolled || !account.IsPolledInBackground)
                 continue;
 
             ShowLastKnownUsage(account);
@@ -397,7 +397,7 @@ public sealed partial class UsageTrayContext
     {
         ExpireDeckRequests();
         var now = DateTimeOffset.Now;
-        foreach (var account in _accounts.Where(a => a.Role is AccountRole.Monitored or AccountRole.DeckOnly).ToList())
+        foreach (var account in _accounts.Where(a => a.IsPolledInBackground).ToList())
         {
             if (account.Account.HasToken && now >= account.NextFetchAt && _backoffs.WaitingUntil(account.Key, now) is null)
                 _ = FetchAsync(account);
@@ -476,22 +476,14 @@ public sealed partial class UsageTrayContext
         account.ErrorText = result.ErrorText;
         account.NextFetchAt = _backoffs.WaitingUntil(account.Key, now) ?? now + PollInterval;
 
-        switch (result.Status)
-        {
-            case UsageFetchStatus.Ok when result.Snapshot is { } usage:
-                HistoryOf(account).Append(UsageHistoryRecord.FromSnapshot(usage));
-                account.Snapshot = usage;
-                account.FetchedThisRun = true;
-                UpdateForecasts(account, now);
-                if (account.Role is AccountRole.Active or AccountRole.Monitored)
-                    Notify(account, usage, now);
-                break;
-
-            case UsageFetchStatus.AuthExpired:
-                // Only this account needs a new login; it isn't fetched until it has a token.
-                TokenStore.Clear(account.Key);
-                break;
-        }
+        if (result is not { Status: UsageFetchStatus.Ok, Snapshot: { } usage })
+            return;
+        HistoryOf(account).Append(UsageHistoryRecord.FromSnapshot(usage));
+        account.Snapshot = usage;
+        account.FetchedThisRun = true;
+        UpdateForecasts(account, now);
+        if (account.IsShown)
+            Notify(account, usage, now);
     }
 
     /// <summary>Recomputes the session and week burn-rate forecasts from the account's history
@@ -577,7 +569,7 @@ public sealed partial class UsageTrayContext
             StatusText: StatusTextOf(account),
             IsRefreshing: account is { IsFetching: true },
             Snapshot: account?.Snapshot,
-            ShowPaceMarker: _showWeeklyPaceItem.Checked,
+            ShowPaceMarker: _showPaceMarkersItem.Checked,
             SessionForecast: account?.SessionForecast ?? UsageForecast.None,
             WeeklyForecast: account?.WeeklyForecast ?? UsageForecast.None,
             History: HistoryOf(account).Records,

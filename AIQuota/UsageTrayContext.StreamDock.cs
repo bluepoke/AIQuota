@@ -103,7 +103,7 @@ public sealed partial class UsageTrayContext
             WeeklyPaceFraction: usage is null ? null : ShownWeeklyPace(usage, now),
             Greyscale: GreyscaleActive,
             SessionResetsAt: usage?.SessionResetsAt,
-            ShowSessionPace: _showWeeklyPaceItem.Checked,
+            ShowSessionPace: _showPaceMarkersItem.Checked,
             SessionProjectedPercent: account.SessionForecast.ProjectedPercent,
             WeeklyProjectedPercent: account.WeeklyForecast.ProjectedPercent);
     }

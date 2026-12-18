@@ -532,7 +532,7 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
             Activator.CreateInstance(stateType,
                 true, name, Strings.StatusUpdated(accountSnapshot.FetchedAt), false, accountSnapshot, true,
                 session, week, accountHistory, false, false, key, true, null, order)!,
-            accountHistory, accountDays, (DateTimeOffset?)(now + nextFetch))!;
+            accountDays, (DateTimeOffset?)(now + nextFetch))!;
     var overviewAccounts = Array.CreateInstance(accountType, 2);
     overviewAccounts.SetValue(OverviewAccount("Private", "private", 0, privateSnapshot, history, days,
         new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78),

@@ -91,7 +91,14 @@ public sealed class UsageApiClient(OAuthClient oauth)
 
             using var response = await _http.SendAsync(request, cancellationToken);
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                // A login finished meanwhile: that token is the one that counts.
+                if (TokenStore.Load(accountKey) is { } current && current.AccessToken != accessToken)
+                    return await FetchAsync(accountKey, cancellationToken);
+                // Only this account needs a new login; it isn't fetched until it has a token.
+                TokenStore.Clear(accountKey);
                 return new UsageFetchResult(UsageFetchStatus.AuthExpired, null);
+            }
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
                 return UsageFetchResult.ForRateLimiting(RateLimiting.RetryAfterOf(response));
             var status = (int)response.StatusCode;

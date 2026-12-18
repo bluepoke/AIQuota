@@ -47,7 +47,7 @@ public sealed partial class UsageTrayContext
     private void SyncAccountIcons()
     {
         var wanted = _iconPerAccount
-            ? _accounts.Where(a => a.Role is AccountRole.Active or AccountRole.Monitored).ToList()
+            ? _accounts.Where(a => a.IsShown).ToList()
             : [];
 
         foreach (var (key, icon) in _accountIcons.Where(p => wanted.All(a => a.Key != p.Key)).ToList())
@@ -188,7 +188,7 @@ public sealed partial class UsageTrayContext
     /// <summary>The weekly pace marker's position (see <see cref="UsageSnapshot.WeeklyPaceFraction"/>);
     /// null when the marker is turned off in the menu.</summary>
     private double? ShownWeeklyPace(UsageSnapshot usage, DateTimeOffset now) =>
-        _showWeeklyPaceItem.Checked ? usage.WeeklyPaceFraction(now) : null;
+        _showPaceMarkersItem.Checked ? usage.WeeklyPaceFraction(now) : null;
 
     /// <summary><see cref="ShownWeeklyPace"/> as a whole percentage, for the tooltip and menu.</summary>
     private int? ShownWeeklyPacePercent(UsageSnapshot usage, DateTimeOffset now) =>

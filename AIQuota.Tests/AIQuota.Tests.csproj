@@ -23,6 +23,7 @@
     <Compile Include="..\AIQuota\RateLimitBackoffs.cs" Link="Linked\RateLimitBackoffs.cs" />
     <Compile Include="..\AIQuota\ThresholdWarnings.cs" Link="Linked\ThresholdWarnings.cs" />
     <Compile Include="..\AIQuota\UsageAlerts.cs" Link="Linked\UsageAlerts.cs" />
+    <Compile Include="..\AIQuota\UsageSectionKeys.cs" Link="Linked\UsageSectionKeys.cs" />
     <Compile Include="..\AIQuota\WindowPositions.cs" Link="Linked\WindowPositions.cs" />
     <Compile Include="..\AIQuota\UsageSnapshot.cs" Link="Linked\UsageSnapshot.cs" />
     <Compile Include="..\AIQuota\JsonReading.cs" Link="Linked\JsonReading.cs" />

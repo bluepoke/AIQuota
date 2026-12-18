@@ -11,8 +11,7 @@ internal readonly record struct SectionLine(string Text, bool Emphasized = false
 
 /// <summary>One usage bar with everything shown around it - what the tray flyout and the
 /// mini dashboard draw for the session, the week, each additional limit and the credits.</summary>
-/// <param name="Key">Stable identifier: "session", "week", "credits" or "limit:&lt;limit key&gt;"
-/// - what the mini dashboard stores as its bar selection.</param>
+/// <param name="Key">See <see cref="UsageSectionKeys"/>.</param>
 /// <param name="Sections">How many equal parts the bar's scale ticks divide it into.</param>
 /// <param name="Details">Reset time, pace, allowance or amount, then the forecast - in
 /// display order.</param>
@@ -31,12 +30,6 @@ internal sealed record UsageSection(
 /// additional limits, credits. Empty while logged out or before the first fetch.</summary>
 internal static class UsageSections
 {
-    public const string SessionKey = "session";
-    public const string WeekKey = "week";
-    public const string CreditsKey = "credits";
-
-    public static string LimitKey(UsageLimitInfo limit) => "limit:" + limit.Key;
-
     public static IReadOnlyList<UsageSection> Build(AccountViewState state, DateTimeOffset now)
     {
         if (!state.LoggedIn || state.Snapshot is not { } snapshot)
@@ -53,9 +46,7 @@ internal static class UsageSections
         // Session - with a pace marker like the week's (the same setting turns both on/off),
         // here for an even spread over the 5 hours. None before a session starts: there's no
         // clock running yet.
-        double? sessionPace = snapshot.SessionResetsAt is { } resetForPace
-            ? UsageWindows.SessionPaceFraction(resetForPace, now)
-            : null;
+        var sessionPace = snapshot.SessionPaceFraction(now);
         var sessionDetails = new List<SectionLine>
         {
             new(snapshot.SessionResetsAt is not { } sessionReset
@@ -65,13 +56,13 @@ internal static class UsageSections
         };
         AddForecast(sessionDetails, state.SessionForecast);
         AddResetOffers(sessionDetails, resetOffers.Where(o => o.IsSessionKind), now);
-        sections.Add(new UsageSection(SessionKey, Strings.FlyoutSessionTitle, snapshot.SessionPercent, snapshot.SessionNotStarted,
+        sections.Add(new UsageSection(UsageSectionKeys.Session, Strings.FlyoutSessionTitle, snapshot.SessionPercent, snapshot.SessionNotStarted,
             state.ShowPaceMarker ? sessionPace : null, state.SessionForecast.ProjectedPercent, UsageWindows.SessionHours, sessionDetails));
 
         sections.AddRange(limits.Where(l => l.IsSessionGroup).Select(l => LimitSection(l, now)));
 
         // Week
-        double? weekPace = snapshot.WeeklyResetsAt is { } weekReset ? UsageWindows.WeeklyPaceFraction(weekReset, now) : null;
+        var weekPace = snapshot.WeeklyPaceFraction(now);
         var weekDetails = new List<SectionLine>();
         if (snapshot.WeeklyResetsAt is { } weeklyReset)
         {
@@ -80,7 +71,7 @@ internal static class UsageSections
         }
         AddForecast(weekDetails, state.WeeklyForecast);
         AddResetOffers(weekDetails, resetOffers.Where(o => !o.IsSessionKind), now);
-        sections.Add(new UsageSection(WeekKey, Strings.FlyoutWeekTitle, snapshot.WeeklyPercent, OutlineOnly: false,
+        sections.Add(new UsageSection(UsageSectionKeys.Week, Strings.FlyoutWeekTitle, snapshot.WeeklyPercent, OutlineOnly: false,
             state.ShowPaceMarker ? weekPace : null, state.WeeklyForecast.ProjectedPercent, UsageWindows.WeekDays, weekDetails));
 
         sections.AddRange(limits.Where(l => !l.IsSessionGroup).Select(l => LimitSection(l, now)));
@@ -88,7 +79,7 @@ internal static class UsageSections
         // Credits
         if (snapshot is { CreditPercent: { } creditPercent, CreditUsed: { } used, CreditLimit: { } limit, CreditCurrency: { } currency })
         {
-            sections.Add(new UsageSection(CreditsKey, Strings.FlyoutCreditsTitle, creditPercent, OutlineOnly: false,
+            sections.Add(new UsageSection(UsageSectionKeys.Credits, Strings.FlyoutCreditsTitle, creditPercent, OutlineOnly: false,
                 PaceFraction: null, ProjectedPercent: null, Sections: 4, [new(Strings.CreditsAmount(used, limit, currency))]));
         }
 
@@ -105,7 +96,7 @@ internal static class UsageSections
             details.Add(new(Strings.FlyoutResetLine(reset, now)));
         if (limit.AllowanceShareOfWeekly is { } share)
             details.Add(new(Strings.LimitAllowanceLine(share)));
-        return new UsageSection(LimitKey(limit), Strings.LimitLabel(limit), limit.RoundedPercent, OutlineOnly: false,
+        return new UsageSection(UsageSectionKeys.Limit(limit), Strings.LimitLabel(limit), limit.RoundedPercent, OutlineOnly: false,
             PaceFraction: null, ProjectedPercent: null, SectionsFor(limit.Group), details);
     }
 

@@ -322,8 +322,8 @@ internal static class DeckKeyRenderer
         g.Clip = previousClip;
     }
 
-    /// <summary>Mirrors <see cref="TrayIconFactory.CreateUnavailableIcon"/>'s "dark
-    /// taskbar" branch: a grey ring with a "?" centered in it.</summary>
+    /// <summary>Mirrors <see cref="TrayIconFactory.CreateUnavailableIcon"/> with a dark
+    /// palette: a grey ring with a "?" centered in it.</summary>
     private static void DrawUnavailableGlyph(Graphics g)
     {
         var greyColor = Color.FromArgb(180, 200, 200, 200);

@@ -11,7 +11,7 @@ internal enum AccountRole
     /// <summary>Only in the account list: not polled.</summary>
     Idle,
 
-    /// <summary>The one shown in the menu, and everywhere else first.</summary>
+    /// <summary>The one the menu acts on, and the flyout and the single tray icon show.</summary>
     Active,
 
     /// <summary>Monitored in the background by the user's choice (#18): shown next to the
@@ -26,8 +26,8 @@ internal enum AccountRole
 /// <summary>
 /// A saved account and everything the app knows about it at runtime - the same for the active
 /// account and all others, so fetching and showing an account doesn't depend on which one is
-/// active. Kept as long as the account is saved: switching accounts only changes the <see
-/// cref="Role"/>s.
+/// active. Kept as long as the account is saved: switching accounts changes the <see
+/// cref="Role"/>s, and shows the new active account's last known usage.
 /// </summary>
 internal sealed class AccountState(SavedAccount account)
 {
@@ -40,6 +40,14 @@ internal sealed class AccountState(SavedAccount account)
     public string Name => Account.DisplayName ?? Strings.AccountUnnamed;
 
     public AccountRole Role { get; set; }
+
+    /// <summary>It has a place in the windows (and an icon, with one per account), and is
+    /// notified about.</summary>
+    public bool IsShown => Role is AccountRole.Active or AccountRole.Monitored;
+
+    /// <summary>Fetched whenever <see cref="NextFetchAt"/> is reached; the active account has
+    /// the poll timer instead.</summary>
+    public bool IsPolledInBackground => Role is AccountRole.Monitored or AccountRole.DeckOnly;
 
     /// <summary>The last known usage (kept through later errors): fetched, or - before the
     /// first fetch of this run - from the history.</summary>
@@ -57,8 +65,7 @@ internal sealed class AccountState(SavedAccount account)
 
     public bool IsFetching { get; set; }
 
-    /// <summary>When it's fetched next while it's polled in the background. The active account
-    /// is fetched by the poll timer instead.</summary>
+    /// <summary>When it's fetched next, while <see cref="IsPolledInBackground"/>.</summary>
     public DateTimeOffset NextFetchAt { get; set; }
 
     public UsageForecast SessionForecast { get; set; } = UsageForecast.None;

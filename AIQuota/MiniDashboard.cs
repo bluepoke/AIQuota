@@ -397,7 +397,7 @@ internal sealed class MiniDashboard : Form
         var selected = all.Where(s => bars.Contains(s.Key)).ToList();
         return selected.Count > 0
             ? selected
-            : all.Where(s => s.Key is UsageSections.SessionKey or UsageSections.WeekKey).ToList();
+            : all.Where(s => s.Key is UsageSectionKeys.Session or UsageSectionKeys.Week).ToList();
     }
 
     /// <summary>The accounts shown: the active one, and with "All monitored accounts" every

@@ -35,7 +35,7 @@ internal sealed class MiniDashboardSettings
     /// reported stay selected, so they come back when the bar does. This is the default for
     /// an account without its own selection (see <see cref="BarsFor"/>) - the selection from
     /// before multiple accounts.</summary>
-    public List<string> Bars { get; set; } = [UsageSections.SessionKey, UsageSections.WeekKey];
+    public List<string> Bars { get; set; } = [UsageSectionKeys.Session, UsageSectionKeys.Week];
 
     /// <summary>Bar selection per saved account (by <see cref="Auth.SavedAccount.Key"/>), since
     /// accounts on different plans report different additional limits (#13). Saved under

@@ -27,8 +27,12 @@ public sealed record UsageSnapshot(
 
     /// <summary>Fraction (0-1) of the session still left, for its countdown. Full before a
     /// session starts: all 5 hours are available the moment it does.</summary>
-    public double SessionRemainingFraction(DateTimeOffset now) =>
-        SessionResetsAt is { } resetsAt ? 1.0 - UsageWindows.SessionPaceFraction(resetsAt, now) : 1.0;
+    public double SessionRemainingFraction(DateTimeOffset now) => 1.0 - (SessionPaceFraction(now) ?? 0.0);
+
+    /// <summary>Elapsed fraction (0-1) of the session, i.e. where usage would be by now if its
+    /// quota were spread evenly; null while no session is running.</summary>
+    public double? SessionPaceFraction(DateTimeOffset now) =>
+        SessionResetsAt is { } resetsAt ? UsageWindows.SessionPaceFraction(resetsAt, now) : null;
 
     /// <summary>Elapsed fraction (0-1) of the week, i.e. where usage would be by now if the
     /// weekly quota were spread evenly; null without a weekly reset time.</summary>

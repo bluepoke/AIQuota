@@ -3,7 +3,8 @@ using Xunit;
 
 namespace AIQuota.Tests;
 
-/// <summary>The same cases as the Android app's <c>UsageAlertsTest</c>.</summary>
+/// <summary>The cases of the Android app's <c>UsageAlertsTest</c>, and what's kept of the
+/// limit reset notifications.</summary>
 public class UsageAlertsTest
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 9, 0, 0, TimeSpan.Zero);

@@ -34,7 +34,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private readonly ToolStripMenuItem _loginItem;
     private readonly ToolStripMenuItem _startupItem;
     private readonly ToolStripMenuItem _showSessionRingItem;
-    private readonly ToolStripMenuItem _showWeeklyPaceItem;
+    private readonly ToolStripMenuItem _showPaceMarkersItem;
     private readonly ToolStripMenuItem _accessibilityModeItem;
     private readonly ToolStripMenuItem _streamDockItem;
     private readonly ToolStripMenuItem _checkForNewVersionItem;
@@ -118,8 +118,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _startupItem.Click += OnToggleStartup;
         _showSessionRingItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.SessionRing.IsEnabled };
         _showSessionRingItem.Click += OnToggleSessionRing;
-        _showWeeklyPaceItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.WeeklyPace.IsEnabled };
-        _showWeeklyPaceItem.Click += OnToggleWeeklyPace;
+        _showPaceMarkersItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.PaceMarkers.IsEnabled };
+        _showPaceMarkersItem.Click += OnTogglePaceMarkers;
         _accessibilityModeItem = new ToolStripMenuItem { CheckOnClick = false };
         _accessibilityModeItem.Click += OnToggleAccessibilityMode;
         _iconPerAccountItem = new ToolStripMenuItem { CheckOnClick = false, Checked = _iconPerAccount };
@@ -161,7 +161,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _settingsMenu = new ToolStripMenuItem();
         _settingsMenu.DropDownItems.Add(_startupItem);
         _settingsMenu.DropDownItems.Add(_showSessionRingItem);
-        _settingsMenu.DropDownItems.Add(_showWeeklyPaceItem);
+        _settingsMenu.DropDownItems.Add(_showPaceMarkersItem);
         _settingsMenu.DropDownItems.Add(_accessibilityModeItem);
         _settingsMenu.DropDownItems.Add(_iconPerAccountItem);
         _settingsMenu.DropDownItems.Add(_streamDockItem);
@@ -262,7 +262,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _iconPerAccountItem.Text = Strings.MenuIconPerAccount;
         _startupItem.Text = Strings.MenuStartup;
         _showSessionRingItem.Text = Strings.MenuShowSessionRing;
-        _showWeeklyPaceItem.Text = Strings.MenuShowWeeklyPace;
+        _showPaceMarkersItem.Text = Strings.MenuShowPaceMarkers;
         ApplyAccessibilityMenuState();
         _streamDockItem.Text = Strings.MenuEnableStreamDock;
         _checkForNewVersionItem.Text = Strings.MenuCheckForNewVersion;
@@ -541,13 +541,13 @@ public sealed partial class UsageTrayContext : ApplicationContext
         RedrawAll();
     }
 
-    /// <summary>Shows or hides the weekly pace marker on the tray icon and deck keys, and the
-    /// matching pace value in the tooltip and the week menu entry, right away.</summary>
-    private void OnToggleWeeklyPace(object? sender, EventArgs e)
+    /// <summary>Shows or hides the pace markers and the matching pace values everywhere (see
+    /// <see cref="Preferences.PaceMarkers"/>), right away.</summary>
+    private void OnTogglePaceMarkers(object? sender, EventArgs e)
     {
-        var enable = !_showWeeklyPaceItem.Checked;
-        Preferences.WeeklyPace.IsEnabled = enable;
-        _showWeeklyPaceItem.Checked = enable;
+        var enable = !_showPaceMarkersItem.Checked;
+        Preferences.PaceMarkers.IsEnabled = enable;
+        _showPaceMarkersItem.Checked = enable;
         ShowEverything();
     }
 

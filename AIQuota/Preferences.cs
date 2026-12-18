@@ -36,9 +36,10 @@ internal static class Preferences
     /// <summary>The session countdown ring drawn around the tray icon.</summary>
     public static readonly RegistrySwitch SessionRing = new("ShowSessionRing", defaultValue: true);
 
-    /// <summary>The weekly pace marker drawn on the week bar, and the matching pace value in
-    /// the tooltip and context menu.</summary>
-    public static readonly RegistrySwitch WeeklyPace = new("ShowWeeklyPaceMarker", defaultValue: true);
+    /// <summary>The pace markers: the week's on the tray icon and the Stream Dock keys, the
+    /// session's and the week's in the windows, and the matching pace values in the texts. The
+    /// value's name is from when there was only the week's.</summary>
+    public static readonly RegistrySwitch PaceMarkers = new("ShowWeeklyPaceMarker", defaultValue: true);
 
     /// <summary>Whether the local Stream Dock bridge (<see cref="StreamDock.StreamDockBridge"/>)
     /// runs. Off by default since, unlike the others, this one opens a (loopback-only) HTTP

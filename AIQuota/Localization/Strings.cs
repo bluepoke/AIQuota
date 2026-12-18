@@ -94,7 +94,7 @@ public static class Strings
     public static string MenuStartup => T("Bei Windows-Start ausführen", "Run at Windows startup");
     public static string MenuCheckForNewVersion => T("Automatisch nach neuer Version suchen", "Automatically check for new version");
     public static string MenuShowSessionRing => T("Sitzungs-Countdown-Ring anzeigen", "Show session countdown ring");
-    public static string MenuShowWeeklyPace => T("Pace-Markierungen anzeigen", "Show pace markers");
+    public static string MenuShowPaceMarkers => T("Pace-Markierungen anzeigen", "Show pace markers");
     public static string MenuAccessibilityMode => T("Barrierefreiheitsmodus (kontrastreiche Graustufen)", "Accessibility mode (high-contrast greyscale)");
     public static string MenuAccessibilityModeForced => T(
         "Barrierefreiheitsmodus (aktiv, solange ein Windows-Kontrastdesign an ist)",

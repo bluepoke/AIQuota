@@ -5,11 +5,10 @@ using AIQuota.Localization;
 
 namespace AIQuota;
 
-/// <summary>One account in the full-screen overview (#26): its state as in the flyout (with
-/// its history), its daily values for the heatmap, and when it's fetched next.</summary>
+/// <summary>One account in the full-screen overview (#26): its state as in the flyout, its
+/// daily values for the heatmap, and when it's fetched next.</summary>
 internal sealed record OverviewAccount(
     AccountViewState State,
-    IReadOnlyList<UsageHistoryRecord> History,
     IReadOnlyList<DailyUsageRecord> Days,
     DateTimeOffset? NextFetchAt)
 {
@@ -218,12 +217,12 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
         else if (state.Snapshot is { } snapshot)
         {
             var sections = UsageSections.Build(state, now);
-            var session = sections.First(s => s.Key == UsageSections.SessionKey);
-            var week = sections.First(s => s.Key == UsageSections.WeekKey);
+            var session = sections.First(s => s.Key == UsageSectionKeys.Session);
+            var week = sections.First(s => s.Key == UsageSectionKeys.Week);
             if (parts.Contains(OverviewPart.Rings))
                 blocks[new(OverviewSlotKind.Primary)] = (g, left, top, width, height) => DrawHero(g, account, snapshot, session, week, left, top, width, height, now);
 
-            var further = sections.Where(s => s.Key is not (UsageSections.SessionKey or UsageSections.WeekKey)).ToList();
+            var further = sections.Where(s => s.Key is not (UsageSectionKeys.Session or UsageSectionKeys.Week)).ToList();
             if (parts.Contains(OverviewPart.FurtherLimits) && further.Count > 0)
                 blocks[new(OverviewSlotKind.FurtherLimits)] = (g, left, top, width, height) => DrawFurtherLimits(g, further, left, top, width, height);
 
@@ -358,7 +357,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
             var weekProjected = week.ProjectedPercent is { } wp ? (int?)(int)Math.Round(wp) : null;
             if (!reachesLimit && (sessionProjected is not null || weekProjected is not null))
                 chips.Add((Strings.OverviewForecastChip(sessionProjected, weekProjected), true));
-            else if (!reachesLimit && !ChartHistory.HasEnough(ChartHistory.Points(account.History, now)))
+            else if (!reachesLimit && !ChartHistory.HasEnough(ChartHistory.Points(account.State.History, now)))
                 chips.Add((Strings.OverviewForecastPending, false)); // a new account: no forecast without history
             if (chips.Count > 0)
                 y = DrawChips(g, chips, innerLeft, y + S(12f), innerWidth);
@@ -576,7 +575,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
         {
             var innerLeft = left + S(CardPadH);
             var innerWidth = width - 2 * S(CardPadH);
-            var points = ChartHistory.Points(account.History, now);
+            var points = ChartHistory.Points(account.State.History, now);
             var enoughData = ChartHistory.HasEnough(points);
             var bars = WeekBars.Build(points, snapshot, account.State.WeeklyForecast.ProjectedPercent, now);
 
@@ -594,7 +593,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
             y += S(20f) + S(12f);
 
             if (!enoughData)
-                return DrawCollecting(g, account.History, innerLeft, y, innerWidth, now);
+                return DrawCollecting(g, account.State.History, innerLeft, y, innerWidth, now);
 
             var plot = new RectangleF(innerLeft, y, innerWidth, S(PlotHeight));
             var barRects = DrawBars(g, bars, plot, account.Key);

@@ -678,7 +678,7 @@ internal sealed class UsageFlyout : Form
         foreach (var other in _state.Others)
         {
             var sections = UsageSections.Build(other, now)
-                .Where(s => s.Key is UsageSections.SessionKey or UsageSections.WeekKey)
+                .Where(s => s.Key is UsageSectionKeys.Session or UsageSectionKeys.Week)
                 .ToList();
             var height = S(20f) + (sections.Count > 0 ? sections.Count * rowHeight + (sections.Count - 1) * S(2f) : S(18f));
             var block = new RectangleF(left - S(8f), y - S(4f), width + S(16f), height + S(8f));

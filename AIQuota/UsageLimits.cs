@@ -79,7 +79,7 @@ internal static class UsageLimitParser
             if (scopeName is null && PrimaryKinds.Contains(kind))
                 continue;
 
-            var groupName = entry.GetString("group") is { Length: > 0 } g ? g : kind;
+            var groupName = entry.GetNonEmptyString("group") ?? kind;
             var group = groupName.ToLowerInvariant() switch
             {
                 "session" => UsageLimitGroup.Session,
