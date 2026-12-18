@@ -1,6 +1,6 @@
 {
   "Name": "AIQuota",
-  "Version": "1.3.0",
+  "Version": "1.4.0",
   "Author": "Peter Kossek",
   "Description": "Shows Claude Code session/weekly/credit usage from AIQuota and refreshes it on click.",
   "Icon": "static/icon.png",

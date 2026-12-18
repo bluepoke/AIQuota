@@ -1,5 +1,6 @@
 /// <reference path="../utils/common.js" />
 /// <reference path="../utils/action.js" />
+/// <reference path="./texts.js" />
 
 // Settings panel for the AIQuota action: picks which display style and which account this
 // key shows, whether the account's name is its title, and whether and from which percentage
@@ -19,6 +20,21 @@ const $local = false, $back = false, $dom = {
     flashThreshold: $('#flashThreshold'),
 };
 
+// Called by the host app with, among others, its language. Wrapped, since utils/action.js is
+// the SDK's and keeps the language to itself. The panel is translated before the connection
+// is opened, i.e. before any settings or account names arrive.
+const connectToHost = connectElgatoStreamDeckSocket;
+connectElgatoStreamDeckSocket = function (port, uuid, event, app, info) {
+    let language;
+    try {
+        language = JSON.parse(app)?.application?.language;
+    } catch {
+        // Not told the language: English.
+    }
+    translatePanel($dom.main, language);
+    return connectToHost(port, uuid, event, app, info);
+};
+
 // A whole number from 1 to 100, or null.
 function parseThreshold(value) {
     const number = Number(value);
@@ -34,20 +50,20 @@ let accounts = null;
 // name while the list isn't known.
 function renderAccounts(settings) {
     const selected = settings.account ?? '';
-    const options = [{ value: '', text: 'Active account' }];
+    const options = [{ value: '', label: text('Active account') }];
     for (const account of accounts ?? []) {
-        options.push({ value: account.key, text: account.name + (account.active ? ' (active now)' : '') });
+        options.push({ value: account.key, label: account.name + (account.active ? ` (${text('active now')})` : '') });
     }
     if (selected && !options.some(o => o.value === selected)) {
-        const name = settings.accountName || 'Account';
-        options.push({ value: selected, text: accounts ? `${name} (removed)` : name });
+        const name = settings.accountName || text('Account');
+        options.push({ value: selected, label: accounts ? `${name} (${text('removed')})` : name });
     }
 
     $dom.account.innerHTML = '';
-    for (const { value, text } of options) {
+    for (const { value, label } of options) {
         const option = document.createElement('option');
         option.value = value;
-        option.textContent = text;
+        option.textContent = label;
         $dom.account.appendChild(option);
     }
     $dom.account.value = selected;

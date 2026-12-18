@@ -14,8 +14,8 @@ can put several keys side by side:
 | Style | Shows |
 |---|---|
 | **Combined** (default) | Like the Android app's Icon widget: the session (outside, 5 segments) and the week (inside, 7 segments, in a lighter shade) as two rings, each with its forecast as striped arc and its pace tick (following "Show pace markers"). In the centre a third ring for the usage credits (4 segments) when the plan reports them, otherwise nothing. Before a session starts the outer ring is only outlined. Logged out: empty rings with a "?". |
-| **5h session** | The session usage as one large bar, with its forecast as stripes above the fill and 5 countdown blocks underneath - one per hour left. Before a session starts, the bar is an outline and the blocks are dimmed. |
-| **Week** | The weekly usage as one large bar, with its forecast as stripes above the fill and the weekly pace marker as two notches at the bar's left and right edges (following AIQuota's "Show weekly pace marker" setting). |
+| **5h session** | The session usage as one large bar, with its forecast as stripes above the fill and 5 countdown blocks underneath - one per hour left (following AIQuota's "Show session countdown ring" setting). Before a session starts, the bar is an outline and the blocks are dimmed. |
+| **Week** | The weekly usage as one large bar, with its forecast as stripes above the fill and the weekly pace marker as two notches at the bar's left and right edges (following AIQuota's "Show pace markers" setting). |
 | **Credit** | The usage credit balance as one large bar, or "–" when your plan reports none. |
 
 All styles share the combined key's colours: a neutral grey track and the forecast stripes in the colour of the level the projected value would reach.
@@ -45,7 +45,9 @@ Pick it from the key's **Account** dropdown:
   (its short name if you gave it one) on the key, so two otherwise identical
   keys can be told apart.
 
-Global settings - accessibility mode, pace markers - apply to every key.
+AIQuota's global settings - accessibility mode, pace markers, session countdown -
+apply to every key, and so does its language: the titles of the single-value keys are
+in English or German, as chosen in AIQuota.
 
 ## Flashing at a threshold
 
@@ -77,6 +79,11 @@ A key flashes while the value it shows is at or above a percentage you set:
   that is still at or above its threshold flashes again.
 - **Short press**: still refreshes, as before. Holding a key that isn't
   flashing does nothing.
+
+## Settings panel language
+
+The key's settings panel is in German if the Stream Dock software is set to German, and
+in English otherwise.
 
 ## How it works
 
@@ -115,7 +122,7 @@ flowchart LR
   `manifest.json`). It saves the choices as the key's `style`, `account`
   (plus `accountName`, to name a removed account), `showAccountTitle`,
   `flashEnabled` and `flashThreshold` settings, which the plugin receives via
-  `willAppear`/`didReceiveSettings`. For the account list it asks the plugin
+  `willAppear`/`didReceiveSettings`. Its German texts are in `texts.js`. For the account list it asks the plugin
   (`sendToPlugin`), which fetches `/accounts` and answers with
   `sendToPropertyInspector`.
 - The two only talk to each other via `127.0.0.1` - no pairing, no vendor
@@ -123,6 +130,11 @@ flowchart LR
 
 In AIQuota, enable the bridge from the tray menu: **"Show on Stream Dock
 controller"** (off by default, since it opens a local port).
+
+If another program already uses the port - or AIQuota of another Windows user who is
+signed in at the same time - AIQuota says so in a notification and runs without the
+bridge. It tries again every 15 seconds, so the keys start working by themselves once
+the port is free.
 
 ## Setup
 

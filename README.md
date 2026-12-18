@@ -315,7 +315,8 @@ much of your current 5-hour session is left before it resets:
   5-minute steps rather than continuously.
 
 It can be turned off under **Settings → Show session countdown ring** if you'd rather
-keep just the bars.
+keep just the bars. That also hides the countdown on a [Stream Dock](#stream-dock-controller-support)
+key showing the 5-hour session.
 
 ### Before a session starts
 
@@ -599,7 +600,9 @@ session starts), and trigger a refresh on press. With several accounts, each key
 different one, so you can watch them side by side. Instead of the rings, a key can show a single value - the 5-hour session (with
 an hour-by-hour countdown underneath), the week, or the usage credits - as one large
 bar, so you can spread them over several keys. A key can also flash once its value
-reaches a threshold you set (90% by default); hold the key to stop it. This needs a small companion plugin
+reaches a threshold you set (90% by default); hold the key to stop it. If the local port the keys
+are served on is in use by another program, a notification says so, and the keys start
+working once it's free. This needs a small companion plugin
 installed in the controller's host app - see [`streamdock-plugin/README.md`](streamdock-plugin/README.md)
 for how it works and how to install it.
 
