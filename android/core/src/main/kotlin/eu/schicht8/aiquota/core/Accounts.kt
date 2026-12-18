@@ -21,7 +21,8 @@ data class SavedAccount(
     val displayName: String? get() = shortName ?: label
 }
 
-/** Where the saved accounts are kept (not their tokens: see [TokenStore]). */
+/** Where the saved accounts are kept (not their tokens: see [TokenStore]). Everything throws an
+ * [java.io.IOException] while the list can't be read, instead of taking it for empty. */
 interface AccountStore {
     /** All saved accounts, in the list's order - new ones are added at the end. */
     fun loadAll(): List<SavedAccount>

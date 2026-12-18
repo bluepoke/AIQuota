@@ -16,8 +16,9 @@ import java.time.Instant
 
 /** The saved accounts as one JSON array, in the list's order (no tokens in it, see
  * [TokenStore]). Written to a temp file and moved over the original, so a crash can't lose
- * the list. */
-class JsonFileAccountStore(private val file: File) : AccountStore {
+ * the list. [readText] reads the file, or throws an [IOException] - then nothing is written
+ * either, which would replace the list. */
+class JsonFileAccountStore(private val file: File, private val readText: (File) -> String = { it.readText() }) : AccountStore {
     @Synchronized
     override fun loadAll(): List<SavedAccount> = read()
 
@@ -39,7 +40,7 @@ class JsonFileAccountStore(private val file: File) : AccountStore {
     private fun read(): List<SavedAccount> {
         if (!file.exists()) return emptyList()
         return try {
-            (Json.parseToJsonElement(file.readText()) as? JsonArray).orEmpty().mapNotNull { element ->
+            (Json.parseToJsonElement(readText(file)) as? JsonArray).orEmpty().mapNotNull { element ->
                 val json = element as? JsonObject ?: return@mapNotNull null
                 val key = json.string("key") ?: return@mapNotNull null
                 SavedAccount(
@@ -50,8 +51,6 @@ class JsonFileAccountStore(private val file: File) : AccountStore {
                     json.instant("addedAt") ?: Instant.EPOCH,
                 )
             }
-        } catch (_: IOException) {
-            emptyList()
         } catch (_: SerializationException) {
             emptyList()
         }

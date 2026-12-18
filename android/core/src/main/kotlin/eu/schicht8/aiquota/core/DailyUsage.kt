@@ -84,6 +84,15 @@ object DailyUsageAggregator {
         return days
     }
 
+    /** The same day from two sources that may each lack some of its samples: the higher values
+     * of both. */
+    fun merge(a: DailyUsageRecord, b: DailyUsageRecord): DailyUsageRecord = a.copy(
+        weekPoints = max(a.weekPoints, b.weekPoints),
+        sessionPeak = max(a.sessionPeak, b.sessionPeak),
+        hourMask = a.hourMask or b.hourMask,
+        weekResetsAt = a.weekResetsAt ?: b.weekResetsAt,
+    )
+
     /** .NET's Math.Round(value, 3): halves to even. */
     private fun round3(value: Double): Double = BigDecimal.valueOf(value).setScale(3, RoundingMode.HALF_EVEN).toDouble()
 

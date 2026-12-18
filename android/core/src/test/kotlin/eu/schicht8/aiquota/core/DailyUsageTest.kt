@@ -62,8 +62,12 @@ class DailyHistoryFileTest {
     private var now = Instant.parse("2026-11-24T10:00:00Z")
     private val weekReset = Instant.parse("2026-11-27T09:00:00Z")
 
-    private fun history() = JsonlUsageHistory(dir, "account-1", clock = { now }, zone = berlin)
+    private var dailyReadable = true
     private fun dailyFile() = java.io.File(dir, JsonlUsageHistory.fileNameFor("account-1") + ".daily.jsonl")
+    private fun history() = JsonlUsageHistory(
+        dir, "account-1", clock = { now }, zone = berlin,
+        readText = { if (it != dailyFile() || dailyReadable) it.readText() else throw java.io.IOException("I/O error") },
+    )
 
     private fun record(time: String, week: Double) = UsageHistoryRecord(Instant.parse(time), 10.0, null, week, weekReset)
 
@@ -114,6 +118,48 @@ class DailyHistoryFileTest {
 
         assertEquals(listOf(0.0, 6.0), days.map { it.weekPoints })
         assertTrue(dailyFile().exists())
+    }
+
+    private val lastYear = """{"date":"2025-12-24","weekPoints":4,"sessionPeak":30,"hours":3}""" + "\n"
+    private val savedLastYear = DailyUsageRecord(LocalDate.of(2025, 12, 24), 4.0, 30.0, 3, null)
+
+    @Test
+    fun `a daily file that can't be read is left alone until it can, then gets the samples since`() {
+        dailyFile().writeText(lastYear)
+        dailyReadable = false
+        val history = history()
+        history.append(record("2026-11-24T08:00:00Z", 10.0))
+        now = now.plusSeconds(2 * 86_400) // the daily clean-up is due
+        history.append(record("2026-11-26T08:00:00Z", 13.0))
+
+        assertEquals(listOf(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 26)), history.daily.map { it.date }, "shown meanwhile")
+        assertEquals(lastYear, dailyFile().readText())
+
+        dailyReadable = true
+        history.append(record("2026-11-26T09:00:00Z", 15.0))
+
+        val expected = listOf(
+            savedLastYear,
+            DailyUsageRecord(LocalDate.of(2026, 11, 24), 0.0, 10.0, 1 shl 9, weekReset),
+            DailyUsageRecord(LocalDate.of(2026, 11, 26), 5.0, 10.0, (1 shl 9) or (1 shl 10), weekReset),
+        )
+        assertEquals(expected, history.daily)
+        assertEquals(expected, history().daily, "saved")
+    }
+
+    @Test
+    fun `samples of an earlier run that couldn't read the daily file are added from the raw history`() {
+        dailyFile().writeText(lastYear)
+        dailyReadable = false
+        history().apply {
+            append(record("2026-11-24T08:00:00Z", 10.0))
+            append(record("2026-11-24T09:00:00Z", 13.0))
+        }
+
+        dailyReadable = true
+
+        val today = DailyUsageRecord(LocalDate.of(2026, 11, 24), 3.0, 10.0, (1 shl 9) or (1 shl 10), weekReset)
+        assertEquals(listOf(savedLastYear, today), history().daily)
     }
 
     @Test

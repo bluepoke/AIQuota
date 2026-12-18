@@ -2,19 +2,22 @@ package eu.schicht8.aiquota.core
 
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** The background job runs [AccountMonitor.fetchInBackground] in what is often a fresh process:
  * what must not be forgotten between runs is kept on disk. */
 class BackgroundMonitoringTest {
     private var now = Instant.parse("2026-11-24T10:00:00Z")
     private val dir: File = Files.createTempDirectory("aiquota-background").toFile()
-    private val accounts = JsonFileAccountStore(File(dir, "accounts.json"))
+    private var accountsReadable = true
+    private val accounts = JsonFileAccountStore(File(dir, "accounts.json"), readText = { if (accountsReadable) it.readText() else throw IOException("I/O error") })
     private val tokens = InMemoryTokenStore()
     private val usage = FakeUsageSource()
     private val shown = mutableListOf<Pair<String, String>>()
@@ -183,6 +186,26 @@ class BackgroundMonitoringTest {
         monitor.fetchDue()
 
         assertEquals(listOf("work"), usage.fetched)
+    }
+
+    @Test
+    fun `accounts whose list can't be read at the start are back with the next fetch, and none is lost`() = runTest {
+        savedAccount("a", "A", minutesAgo = 30)
+        savedAccount("b", "B", minutesAgo = 20)
+        usage.results["a"] = ok(20)
+
+        accountsReadable = false
+        val monitor = monitor()
+        monitor.fetchDue()
+        assertEquals(emptyList(), monitor.states.value)
+        assertFailsWith<IOException>("a login must not replace the list") { monitor.addLogin(null, TokenSet("new", null, null, null), AccountInfo("id-c", "C")) }
+
+        accountsReadable = true
+        monitor.fetchInBackground()
+
+        assertEquals(listOf("a", "b"), monitor.states.value.map { it.account.key })
+        assertEquals(listOf("a", "b"), usage.fetched)
+        assertEquals(listOf("a", "b"), accounts.loadAll().map { it.key })
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -80,10 +81,33 @@ class AccountMonitor(
     /** Accounts whose profile was fetched this run - it's asked once, after the first
      * successful fetch (or with the login). */
     private val resolvedAccounts: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    private val _states = MutableStateFlow(accounts.loadAll().map { initialState(it) })
+    private val _states = MutableStateFlow(emptyList<AccountState>())
+
+    /** The account list has been read - guarded by [lock]. Until then [states] is empty, and
+     * every fetch and login tries again. */
+    private var accountsLoaded = false
 
     /** One entry per saved account, in the account list's order. */
     val states: StateFlow<List<AccountState>> = _states.asStateFlow()
+
+    init {
+        tryLoadAccounts()
+    }
+
+    /** Reads the account list, unless it has been read; throws an [IOException] if it can't be. */
+    private fun loadAccounts(): Unit = synchronized(lock) {
+        if (accountsLoaded) return
+        _states.value = accounts.loadAll().map { initialState(it) }
+        accountsLoaded = true
+    }
+
+    private fun tryLoadAccounts() {
+        try {
+            loadAccounts()
+        } catch (_: IOException) {
+            // Tried again with the next fetch.
+        }
+    }
 
     /** Fetches every account with a token whose next fetch is due, all at once. */
     suspend fun fetchDue() {
@@ -118,6 +142,7 @@ class AccountMonitor(
     }
 
     private suspend fun fetchAll(select: (AccountState) -> Boolean) {
+        tryLoadAccounts()
         val due = startFetching { it.hasToken && !it.isFetching && select(it) }
         coroutineScope { due.forEach { launch { fetch(it) } } }
     }
@@ -127,9 +152,11 @@ class AccountMonitor(
      * when logging in again for that account, else a new one - unless [info] (the profile
      * fetched with the new token) shows it's another saved account, which is then renewed
      * instead. The account is fetched with the next [fetchDue]. Returns what the user should
-     * be told when that isn't what they presumably meant.
+     * be told when that isn't what they presumably meant. Throws an [IOException] while the
+     * account list can't be read.
      */
     fun addLogin(targetKey: String?, newTokens: TokenSet, info: AccountInfo?): LoginMessage? = synchronized(lock) {
+        loadAccounts()
         val target = targetKey?.let { state(it)?.account }
         val signedInName = info?.displayLabel
         val existing = info?.id?.let { id -> _states.value.firstOrNull { it.account.accountId == id }?.account }
