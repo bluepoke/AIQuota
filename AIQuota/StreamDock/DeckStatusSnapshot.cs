@@ -4,10 +4,9 @@ namespace AIQuota.StreamDock;
 /// a small, render-only projection of what <see cref="UsageTrayContext"/> already tracks
 /// for the tray icon, so <see cref="StreamDockBridge"/> doesn't need access to its private
 /// fields.</summary>
-/// <param name="SessionRemainingFraction">Session time left, regardless of <paramref
-/// name="ShowSessionRing"/> - the Session key always shows its countdown.</param>
-/// <param name="ShowSessionRing">Whether the tray icon shows its countdown ring (the combined
-/// key no longer shows a countdown).</param>
+/// <param name="SessionRemainingFraction">Session time left, for the Session key's countdown
+/// (the combined key has none); null when the countdown is turned off in the tray menu or
+/// there's no usage yet.</param>
 /// <param name="WeeklyPaceFraction">Elapsed fraction of the current 7-day window, where the
 /// weekly pace marker is drawn on the Combined and Week keys; null when the marker is turned
 /// off or there's no weekly reset time.</param>
@@ -33,7 +32,6 @@ public sealed record DeckStatusSnapshot(
     int? CreditPercent,
     double? SessionRemainingFraction,
     bool SessionNotStarted,
-    bool ShowSessionRing,
     double? WeeklyPaceFraction = null,
     bool Greyscale = false,
     DateTimeOffset? SessionResetsAt = null,

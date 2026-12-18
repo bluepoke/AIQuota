@@ -718,6 +718,11 @@ public static class Strings
                  $"Unused {name} ends {when} ({grant.ResetsLeft} left). Use it in Claude Code with /limit-reset.");
     }
 
+    // Titles of the Stream Dock's single-value keys. A key has room for about 10 letters.
+    public static string DeckKeySession => T("Sitzung", "Session");
+    public static string DeckKeyWeek => T("Woche", "Week");
+    public static string DeckKeyCredit => T("Guthaben", "Credit");
+
     /// <summary>Windows shows about four lines of a notification, so it's kept short.</summary>
     public static string NotificationStreamDockPortInUse => T(
         $"Stream-Dock-Tasten funktionieren nicht: Ein anderes Programm (oder AI Quota eines anderen Windows-Benutzers) belegt Port {StreamDockBridge.Port}. Sobald er frei ist, geht es von selbst weiter.",

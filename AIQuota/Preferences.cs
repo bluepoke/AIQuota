@@ -33,7 +33,8 @@ internal static class Preferences
     /// <summary>Automatically checking for a new version.</summary>
     public static readonly RegistrySwitch CheckForNewVersion = new("CheckForNewVersion", defaultValue: true);
 
-    /// <summary>The session countdown ring drawn around the tray icon.</summary>
+    /// <summary>The session countdown: the ring drawn around the tray icon, and the blocks on
+    /// the Stream Dock's Session key.</summary>
     public static readonly RegistrySwitch SessionRing = new("ShowSessionRing", defaultValue: true);
 
     /// <summary>The pace markers: the week's on the tray icon and the Stream Dock keys, the

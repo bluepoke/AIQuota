@@ -171,7 +171,7 @@ TraySheet(greyscale: true, "accessibility_tray_icon_states.png");
     DeckStatusSnapshot Deck(int session, int week, int? credit, double? remaining, double? pace) => new(
         LoggedIn: true, IsWarning: false, IsRefreshing: false,
         SessionPercent: session, WeeklyPercent: week, CreditPercent: credit,
-        SessionRemainingFraction: remaining, SessionNotStarted: false, ShowSessionRing: remaining is not null,
+        SessionRemainingFraction: remaining, SessionNotStarted: false,
         WeeklyPaceFraction: pace, Greyscale: true,
         SessionResetsAt: remaining is { } r ? now + TimeSpan.FromHours(5 * r) : null, ShowSessionPace: true);
 }

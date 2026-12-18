@@ -180,10 +180,15 @@ public sealed partial class UsageTrayContext
 
         var now = DateTimeOffset.Now;
         var values = new TrayIconValues(usage.SessionPercent, usage.WeeklyPercent, usage.CreditPercent,
-            _showSessionRingItem.Checked ? usage.SessionRemainingFraction(now) : null,
+            ShownSessionRemaining(usage, now),
             usage.SessionNotStarted, ShownWeeklyPace(usage, now));
         return TrayIconFactory.CreateUsageIcon(TrayPalette, values, refreshing: kind == IconKind.Refreshing, HasUpdate);
     }
+
+    /// <summary>What's left of the session, for the countdown (see <see
+    /// cref="UsageSnapshot.SessionRemainingFraction"/>); null when it's turned off in the menu.</summary>
+    private double? ShownSessionRemaining(UsageSnapshot usage, DateTimeOffset now) =>
+        _showSessionRingItem.Checked ? usage.SessionRemainingFraction(now) : null;
 
     /// <summary>The weekly pace marker's position (see <see cref="UsageSnapshot.WeeklyPaceFraction"/>);
     /// null when the marker is turned off in the menu.</summary>

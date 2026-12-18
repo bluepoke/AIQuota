@@ -47,7 +47,7 @@ internal static class DeckStatusHolder
     public static readonly DeckStatusSnapshot LoggedOut = new(
         LoggedIn: false, IsWarning: false, IsRefreshing: false,
         SessionPercent: 0, WeeklyPercent: 0, CreditPercent: null, SessionRemainingFraction: null,
-        SessionNotStarted: false, ShowSessionRing: false);
+        SessionNotStarted: false);
 
     public static readonly DeckStatusSnapshot Removed = LoggedOut with { AccountRemoved = true };
 

@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using AIQuota.Localization;
 
 namespace AIQuota.StreamDock;
 
@@ -62,17 +63,17 @@ internal static class DeckKeyRenderer
                 switch (style)
                 {
                     case DeckKeyStyle.Session:
-                        DrawSingleValue(g, palette, "Session", snapshot.SessionPercent, snapshot.SessionNotStarted,
+                        DrawSingleValue(g, palette, Strings.DeckKeySession, snapshot.SessionPercent, snapshot.SessionNotStarted,
                             projectedPercent: snapshot.SessionProjectedPercent);
                         if (snapshot.SessionRemainingFraction is { } remaining)
                             DrawCountdownBlocks(g, palette, remaining, snapshot.SessionNotStarted);
                         break;
                     case DeckKeyStyle.Week:
-                        DrawSingleValue(g, palette, "Week", snapshot.WeeklyPercent, paceFraction: snapshot.WeeklyPaceFraction,
+                        DrawSingleValue(g, palette, Strings.DeckKeyWeek, snapshot.WeeklyPercent, paceFraction: snapshot.WeeklyPaceFraction,
                             projectedPercent: snapshot.WeeklyProjectedPercent);
                         break;
                     case DeckKeyStyle.Credit:
-                        DrawSingleValue(g, palette, "Credit", snapshot.CreditPercent);
+                        DrawSingleValue(g, palette, Strings.DeckKeyCredit, snapshot.CreditPercent);
                         break;
                     default:
                         DeckKeyRings.Draw(g, palette, snapshot, now ?? DateTimeOffset.Now, Size, Background);
@@ -93,9 +94,9 @@ internal static class DeckKeyRenderer
     }
 
     // Layout of the single-value keys (Session/Week/Credit): a title on top, one tall bar that
-    // fills from the bottom with the percentage in its middle, and - Session only - a row of
-    // 5 countdown blocks underneath. Week/Credit keep the same bar position so a row of keys
-    // lines up.
+    // fills from the bottom with the percentage in its middle, and - Session only, unless
+    // the countdown is turned off - a row of 5 countdown blocks underneath. All keep the
+    // same bar position, so a row of keys lines up.
     private static readonly RectangleF SingleValueBar = new(22, 46, 156, 108);
     private const float SingleValueBarRadius = 16f;
     private const float SingleValueTitleCenterY = 24f;
