@@ -36,7 +36,7 @@ accounts](#multiple-accounts)), exact percentages with reset day/time,
 a burn-rate forecast, [additional limits](#additional-limits) such as a model's weekly
 limit, available [limit resets](#limit-resets), usage credit balance (used/limit, when available), manual refresh, the
 [mini dashboard](#mini-dashboard), login, the usage history ([yearly heatmap](#yearly-heatmap), export, clear), run-at-startup toggle, a session countdown ring
-toggle, a weekly pace marker toggle, an accessibility mode toggle, a Stream Dock controller toggle, a
+toggle, a pace markers toggle, an accessibility mode toggle, a Stream Dock controller toggle, a
 check-for-new-version toggle, and a language switch (German/English):
 
 ![Right-click menu with account, usage with forecast, credits, and app options](screenshots/context_menu.png)
@@ -208,9 +208,11 @@ them all and switch between them in two clicks, without logging out and in again
 - If an account's sign-in expires, it stays in the list marked **login required**; selecting
   it (or **Log in again as …**) signs it in again. The other accounts aren't affected.
 
-Unless you [monitor other accounts in the background](#monitoring-accounts-in-the-background),
-only the active account is polled, so the app makes no more requests than with one account.
-The menu, tooltip, heatmap, CSV export and the Stream Dock keys belong to the active account.
+Unless you [monitor other accounts in the background](#monitoring-accounts-in-the-background)
+or show one on a [Stream Dock key](#stream-dock-controller-support), only the active account is
+polled, so the app makes no more requests than with one account. The menu, heatmap and CSV
+export belong to the active account. A Stream Dock key shows the active account too, unless you
+pick another one for it.
 The accounts are listed in `HKCU\Software\AIQuota\Accounts`; their tokens are encrypted per
 account in `%APPDATA%\AIQuota\accounts\`. An existing sign-in from before is taken over as the
 first account.
@@ -348,9 +350,10 @@ the empty track. The tooltip and the right-click menu show the same value after 
 percentage, e.g. `Week: 62% (2d3h) · pace 43%`. If the tooltip would get too long (with a
 new version available, it can reach Windows' 127-character limit), it leaves out the pace.
 
-It can be turned off under **Settings → Show weekly pace marker**, which also removes the
-pace value from the tooltip and the menu, and both pace markers from the
-[flyout](#tray-flyout).
+It can be turned off under **Settings → Show pace markers**, which also removes the pace value
+from the tooltip and the menu, and the week's and the session's pace marker everywhere else:
+in the [flyout](#tray-flyout), the [mini dashboard](#mini-dashboard), the
+[full-screen overview](#full-screen-overview) and on the Stream Dock keys.
 
 ### Additional limits
 
@@ -565,19 +568,19 @@ click the "show hidden icons" `^` arrow the first time).
 3. The icon updates with your live usage bars. Right-click any time for exact numbers,
    or hover for a quick summary. To add a further Claude account, see
    [Multiple accounts](#multiple-accounts).
-4. Optionally check **Run at Windows startup** so it's always there after a reboot.
-5. The session countdown ring (**Show session countdown ring**) is on by default;
-   uncheck it if you'd rather see just the plain usage bars.
-6. The weekly pace marker (**Show weekly pace marker**) is on by default too; uncheck it
-   to hide the tick on the week bar and the pace value in the tooltip and menu.
-7. Switch the display language under **Language** (German/English) — it defaults to
+4. Optionally check **Settings → Run at Windows startup** so it's always there after a reboot.
+5. The session countdown ring (**Settings → Show session countdown ring**) is on by
+   default; uncheck it if you'd rather see just the plain usage bars.
+6. The pace markers (**Settings → Show pace markers**) are on by default too; uncheck it to hide the
+   ticks on the bars and the pace value in the tooltip and menu.
+7. Switch the display language under **Settings → Language** (German/English) — it defaults to
    your Windows UI language and remembers your choice.
 
 The app polls for updated usage every 5 minutes while it's running (plus whenever you
 hit the refresh button in the [flyout](#tray-flyout) or **Refresh now** in the menu), and
 refreshes its access token automatically in the background.
 
-**Automatically check for new version** (on by default) periodically checks GitHub
+**Settings → Automatically check for new version** (on by default) periodically checks GitHub
 Releases for a newer version. When one is found, you'll get a one-time
 [notification](#notifications) and a new menu entry (e.g. `New version available: v1.2.0`).
 Click **Install…** in the notification or the menu entry, and confirm the prompt to
@@ -588,7 +591,7 @@ warning for the manual zip route.
 
 ## Stream Dock controller support
 
-Enable **Show on Stream Dock controller** from the right-click menu and a key on any
+Enable **Settings → Show on Stream Dock controller** in the right-click menu and a key on any
 Stream Dock-protocol device (Soomfon "Stream Controller", Ajazz, Mirabox, ... - the same
 hardware/software family under different brands) can show the session, the week and - when your plan has them - the usage credits as
 concentric rings (the Android app's Icon widget, including the outlined look before a
