@@ -111,11 +111,7 @@ public sealed partial class UsageTrayContext
                 nextFirstFetch += BackgroundStagger;
             }
             // Rate limited while it was active: the wait goes on.
-            if (_backoffs.WaitingUntil(account.Key, now) is { } waitingUntil)
-            {
-                var limited = UsageFetchResult.ForRateLimiting();
-                (background.Status, background.Error, background.NextFetchAt) = (limited.Status, limited.Error, waitingUntil);
-            }
+            ShowIfWaiting(background);
             if (background.Snapshot is { } shown)
                 (background.SessionForecast, background.WeeklyForecast) = ComputeForecasts(HistoryFor(account.AccountId).Records, shown, now);
             _backgroundAccounts[account.Key] = background;
@@ -126,6 +122,16 @@ public sealed partial class UsageTrayContext
         SyncAccountIcons();
         UpdateFlyout();
         PublishDeckStatus();
+    }
+
+    /// <summary>If the account was rate limited while it was the active one, shows that and
+    /// when it's fetched again.</summary>
+    private void ShowIfWaiting(BackgroundAccount background)
+    {
+        if (_backoffs.WaitingUntil(background.Account.Key, DateTimeOffset.Now) is not { } waitingUntil)
+            return;
+        var limited = UsageFetchResult.ForRateLimiting();
+        (background.Status, background.Error, background.NextFetchAt) = (limited.Status, limited.Error, waitingUntil);
     }
 
     /// <summary>Monitored in the background by the user's choice - not only for the deck.</summary>
@@ -165,7 +171,13 @@ public sealed partial class UsageTrayContext
             // Also when the account became active meanwhile: the wait is the account's.
             _backoffs.Record(account.Key, result.RateLimited, result.RetryAfter, DateTimeOffset.Now);
             if (!IsCurrent(background))
+            {
+                // It's the active one now, and won't be fetched before the wait is over. (While
+                // the tray's own refresh runs, that says so when it's done.)
+                if (account == _active && result.RateLimited && !_refreshInProgress)
+                    ApplyResult(result);
                 return;
+            }
 
             if (result.Status == UsageFetchStatus.Ok && !_resolvedAccounts.Contains(account.Key)
                 && await _usageApi.FetchAccountAsync(account.Key, CancellationToken.None) is { } info)

@@ -1207,6 +1207,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 await RefreshOnceAsync(generation);
             }
             while (generation != _generation && !IsWaiting(_active));
+
+            // Switched to an account that's waiting: not fetched, so say why.
+            if (generation != _generation)
+                ApplyResult(UsageFetchResult.ForRateLimiting());
         }
         finally
         {
@@ -1234,7 +1238,15 @@ public sealed partial class UsageTrayContext : ApplicationContext
         // Also when the account isn't the active one any more: it may go on in the background.
         _backoffs.Record(account.Key, result.RateLimited, result.RetryAfter, DateTimeOffset.Now);
         if (generation != _generation)
+        {
+            if (_backgroundAccounts.TryGetValue(account.Key, out var background))
+            {
+                ShowIfWaiting(background);
+                RenderBackgroundIcon(background);
+                PublishDeckStatus();
+            }
             return;
+        }
 
         // The account is resolved before the result is applied, so the very first fetch
         // already lands in the right account's history and feeds the forecast.
