@@ -31,6 +31,7 @@ import eu.schicht8.aiquota.MainActivity
 import eu.schicht8.aiquota.core.WidgetConfig
 import eu.schicht8.aiquota.core.WidgetContent
 import eu.schicht8.aiquota.core.WidgetKind
+import eu.schicht8.aiquota.runAsync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -276,19 +277,5 @@ internal object WidgetIntents {
     fun redraw(context: Context): PendingIntent {
         val intent = Intent(context, WidgetActionReceiver::class.java).setAction(WidgetActionReceiver.ACTION_REDRAW)
         return PendingIntent.getBroadcast(context, 0, intent, FLAGS)
-    }
-}
-
-/** Runs [block] off the main thread, keeping the broadcast alive until it's done. */
-private fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
-    val pending = goAsync()
-    CoroutineScope(Dispatchers.Default).launch {
-        try {
-            block()
-        } catch (e: Exception) {
-            Log.e("Widgets", "Widget update failed", e)
-        } finally {
-            pending.finish()
-        }
     }
 }

@@ -3,7 +3,6 @@ package eu.schicht8.aiquota.update
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -16,9 +15,7 @@ import androidx.work.WorkerParameters
 import eu.schicht8.aiquota.AiQuotaApplication
 import eu.schicht8.aiquota.core.AppVersion
 import eu.schicht8.aiquota.core.UpdateCheckResult
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import eu.schicht8.aiquota.runAsync
 import java.util.concurrent.TimeUnit
 
 /** The update jobs (#24): the daily check, and the download the user started. */
@@ -81,19 +78,6 @@ class AppUpdateReceiver : BroadcastReceiver() {
                 runAsync { updater.dismiss(version) }
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> runAsync { updater.packageReplaced() }
-        }
-    }
-
-    private fun runAsync(block: suspend () -> Unit) {
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                block()
-            } catch (e: Exception) {
-                Log.e("AppUpdateReceiver", "Update cleanup failed", e)
-            } finally {
-                pending.finish()
-            }
         }
     }
 

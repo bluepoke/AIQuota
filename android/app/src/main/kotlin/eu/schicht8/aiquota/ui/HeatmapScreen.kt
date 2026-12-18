@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.schicht8.aiquota.core.DailyUsageRecord
-import eu.schicht8.aiquota.core.HeatmapDay
 import eu.schicht8.aiquota.core.HeatmapMonth
 import eu.schicht8.aiquota.core.HeatmapYear
 import eu.schicht8.aiquota.core.Strings
@@ -231,46 +230,30 @@ private fun MonthBlock(
         ) {
             val size = cell.toPx()
             val pitch = (cell + DayGap).toPx()
+            val radius = CornerRadius(3.dp.toPx())
             month.days.forEachIndexed { i, day ->
                 val index = month.leadingBlanks + i
-                drawDay(
-                    Offset((index % 7) * pitch, (index / 7) * pitch), size, day, colors,
-                    isSelected = day.date == selected, emptyToday = if (empty) today else null,
-                )
+                val topLeft = Offset((index % 7) * pitch, (index / 7) * pitch)
+                val look = when {
+                    day.future -> HeatmapDayLook.Future
+                    !empty -> HeatmapDayLook.Usage(day.level)
+                    day.date == today -> HeatmapDayLook.UnusedToday
+                    else -> HeatmapDayLook.Unused
+                }
+                drawHeatmapDay(look, topLeft, size, radius, colors)
+                if (day.date == selected) drawSelection(topLeft, size, radius, t.text)
             }
         }
     }
 }
 
-/** A day's square: its level's colour; an outline without data; a faint outline in the future;
- * a 2dp ring around the selected one. [emptyToday]: the heatmap has no usage yet - past days
- * are `skeleton` outlines and this day is filled with level 1, outlined in the low colour. */
-private fun DrawScope.drawDay(topLeft: Offset, size: Float, day: HeatmapDay, colors: AiQuotaColors, isSelected: Boolean, emptyToday: LocalDate?) {
-    val t = colors.tokens
-    val radius = CornerRadius(3.dp.toPx())
-    val level = day.level
-    val stroke = 1.dp.toPx()
-    when {
-        day.future -> drawOutline(topLeft, size, t.surfaceBorder, stroke, radius)
-        emptyToday != null && day.date == emptyToday -> {
-            drawRoundRect(colors.heatmapLevel(1), topLeft, Size(size, size), radius)
-            drawOutline(topLeft, size, Color(colors.usage.low), stroke, radius)
-        }
-        emptyToday != null -> drawOutline(topLeft, size, t.skeleton, stroke, radius)
-        level == null -> drawOutline(topLeft, size, colors.heatmapNoData, stroke, radius)
-        else -> drawRoundRect(colors.heatmapLevel(level), topLeft, Size(size, size), radius)
-    }
-    if (isSelected) {
-        val ring = 2.dp.toPx()
-        drawRoundRect(
-            t.text, topLeft - Offset(ring / 2, ring / 2), Size(size + ring, size + ring),
-            CornerRadius(radius.x + ring / 2), style = Stroke(ring),
-        )
-    }
-}
-
-private fun DrawScope.drawOutline(topLeft: Offset, size: Float, color: Color, stroke: Float, radius: CornerRadius) {
-    drawRoundRect(color, topLeft + Offset(stroke / 2, stroke / 2), Size(size - stroke, size - stroke), radius, style = Stroke(stroke))
+/** The ring around the selected day's square, 2dp wide, outside of it. */
+private fun DrawScope.drawSelection(topLeft: Offset, size: Float, radius: CornerRadius, color: Color) {
+    val ring = 2.dp.toPx()
+    drawRoundRect(
+        color, topLeft - Offset(ring / 2, ring / 2), Size(size + ring, size + ring),
+        CornerRadius(radius.x + ring / 2), style = Stroke(ring),
+    )
 }
 
 /** The selected day: its date, then its share of the week, session peak and active hours - or
@@ -321,7 +304,7 @@ private fun Legend(strings: Strings, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(12.dp)) { drawOutline(Offset.Zero, size.width, colors.heatmapNoData, 1.dp.toPx(), CornerRadius(3.dp.toPx())) }
+        Canvas(Modifier.size(12.dp)) { drawHeatmapDay(HeatmapDayLook.Usage(null), Offset.Zero, size.width, CornerRadius(3.dp.toPx()), colors) }
         Text(strings.heatmapNoData, Modifier.padding(end = 10.dp), style = small, color = t.textSecondary)
         Text(strings.heatmapLess, style = small, color = t.textSecondary)
         for (level in 0..4) {

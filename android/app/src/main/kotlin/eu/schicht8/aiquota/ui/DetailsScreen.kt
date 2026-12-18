@@ -40,10 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -330,10 +328,7 @@ private fun HeatmapPreviewCard(days: List<DailyUsageRecord>?, app: AppContext, m
     if (empty) {
         DetailsCard(modifier) {
             Text(strings.heatmapPreviewTitle, style = MaterialTheme.typography.titleSmall, color = t.text)
-            BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-                val weeks = previewWeeks(maxWidth)
-                EmptyHeatmapGrid(model, Heatmap.WEEKS - weeks, weeks, PreviewCell, PreviewGap)
-            }
+            PreviewGrid(model, empty = true)
             Text(strings.heatmapNoUsageYetText, style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp), color = t.textSecondary)
         }
         return
@@ -344,31 +339,7 @@ private fun HeatmapPreviewCard(days: List<DailyUsageRecord>?, app: AppContext, m
             Text(strings.open, style = AiQuotaText.bodyCompact, color = t.accent)
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = t.accent, modifier = Modifier.size(16.dp))
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-            val cell = PreviewCell
-            val gap = PreviewGap
-            val weeks = previewWeeks(maxWidth)
-            val firstColumn = Heatmap.WEEKS - weeks
-            Canvas(Modifier.size((cell + gap) * weeks - gap, (cell + gap) * 7 - gap)) {
-                val c = cell.toPx()
-                val pitch = c + gap.toPx()
-                val radius = CornerRadius(2.dp.toPx())
-                for (square in model.cells) {
-                    if (square.column < firstColumn) continue
-                    val topLeft = Offset((square.column - firstColumn) * pitch, square.row * pitch)
-                    val level = square.level
-                    if (level != null) {
-                        drawRoundRect(colors.heatmapLevel(level), topLeft, Size(c, c), radius)
-                    } else {
-                        val stroke = 1.dp.toPx()
-                        drawRoundRect(
-                            colors.heatmapNoData, topLeft + Offset(stroke / 2, stroke / 2), Size(c - stroke, c - stroke),
-                            radius, style = Stroke(stroke),
-                        )
-                    }
-                }
-            }
-        }
+        PreviewGrid(model, empty = false)
         Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val small = AiQuotaText.finePrint
             Text(strings.heatmapLess, Modifier.padding(end = 4.dp), style = small, color = t.textSecondary)
@@ -383,32 +354,26 @@ private fun HeatmapPreviewCard(days: List<DailyUsageRecord>?, app: AppContext, m
 private val PreviewCell = 9.dp
 private val PreviewGap = 3.dp
 
-/** The preview's weeks: up to 26 that fit in [width]. */
-private fun previewWeeks(width: Dp) = minOf(26, ((width + PreviewGap) / (PreviewCell + PreviewGap)).toInt()).coerceAtLeast(1)
-
-/**
- * The heatmap without any usage (REDESIGN.md 5): every day an outline in `skeleton`, today
- * filled with level 1 and outlined in the low colour - weeks [firstColumn] on, [weeks] of them.
- */
+/** The last weeks' days, up to 26 as they fit. [empty]: nothing recorded yet - only outlines,
+ * with today marked (REDESIGN.md 5). */
 @Composable
-fun EmptyHeatmapGrid(model: HeatmapModel, firstColumn: Int, weeks: Int, cell: Dp, gap: Dp) {
+private fun PreviewGrid(model: HeatmapModel, empty: Boolean) {
     val colors = LocalAiQuotaColors.current
-    val t = colors.tokens
-    Canvas(Modifier.size((cell + gap) * weeks - gap, (cell + gap) * 7 - gap)) {
-        val c = cell.toPx()
-        val pitch = c + gap.toPx()
-        val radius = CornerRadius(2.dp.toPx())
-        val stroke = 1.dp.toPx()
-        for (square in model.cells) {
-            if (square.column < firstColumn) continue
-            val topLeft = Offset((square.column - firstColumn) * pitch, square.row * pitch)
-            val isToday = square.date == model.today
-            if (isToday) drawRoundRect(colors.heatmapLevel(1), topLeft, Size(c, c), radius)
-            drawRoundRect(
-                if (isToday) Color(colors.usage.low) else t.skeleton,
-                topLeft + Offset(stroke / 2, stroke / 2), Size(c - stroke, c - stroke),
-                radius, style = Stroke(stroke),
-            )
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+        val weeks = minOf(26, ((maxWidth + PreviewGap) / (PreviewCell + PreviewGap)).toInt()).coerceAtLeast(1)
+        val firstColumn = Heatmap.WEEKS - weeks
+        Canvas(Modifier.size((PreviewCell + PreviewGap) * weeks - PreviewGap, (PreviewCell + PreviewGap) * 7 - PreviewGap)) {
+            val pitch = (PreviewCell + PreviewGap).toPx()
+            val radius = CornerRadius(2.dp.toPx())
+            for (day in model.cells) {
+                if (day.column < firstColumn) continue
+                val look = when {
+                    !empty -> HeatmapDayLook.Usage(day.level)
+                    day.date == model.today -> HeatmapDayLook.UnusedToday
+                    else -> HeatmapDayLook.Unused
+                }
+                drawHeatmapDay(look, Offset((day.column - firstColumn) * pitch, day.row * pitch), PreviewCell.toPx(), radius, colors)
+            }
         }
     }
 }

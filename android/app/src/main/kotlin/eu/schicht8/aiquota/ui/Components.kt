@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.schicht8.aiquota.R
 import eu.schicht8.aiquota.render.UsageBarPainter
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -133,6 +134,33 @@ fun InfoChip(
             leading?.invoke()
             Text(text, style = MaterialTheme.typography.bodySmall, color = content)
         }
+    }
+}
+
+/**
+ * A warning in the warning container (REDESIGN.md 2.1): an icon, [text] and, if given, an
+ * [action] button at the end. [roomy]: the settings' larger box, with the icon at the top.
+ */
+@Composable
+fun WarningBox(
+    text: String,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ic_warning,
+    roomy: Boolean = false,
+    action: (@Composable () -> Unit)? = null,
+) {
+    val warning = LocalAiQuotaColors.current.tokens.warning
+    val side = if (roomy) 14.dp else 12.dp
+    val vertical = if (roomy) 6.dp else 4.dp
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(side)).background(warning.container)
+            .padding(start = side, end = if (action != null) 4.dp else side, top = vertical, bottom = vertical),
+        verticalAlignment = if (roomy) Alignment.Top else Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = warning.icon, modifier = Modifier.padding(vertical = 6.dp).size(18.dp))
+        Text(text, Modifier.weight(1f).padding(vertical = 6.dp), style = AiQuotaText.bodyCompact, color = warning.content)
+        action?.invoke()
     }
 }
 

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -120,7 +119,7 @@ fun AccountCard(
                 }
             }
             when {
-                failed -> FetchFailedRow(app.strings.fetchFailed(error), app.strings, app.viewModel::refresh)
+                failed -> FetchFailedWarning(app.strings.fetchFailed(error), app.strings, app.viewModel::refresh)
                 snapshot == null -> SkeletonTiles()
                 else -> {
                     val sections = UsageSections.build(snapshot, state.sessionForecast, state.weeklyForecast, showPaceMarker, app.now, app.strings)
@@ -282,23 +281,12 @@ private fun SkeletonTile(labelWidth: Dp, captionWidth: Dp, modifier: Modifier) {
     }
 }
 
-/** The fetch failed: why, in the warning container, with "Retry" (fetches all accounts, as
- * pulling does). */
+/** The fetch failed: why, with "Retry" (fetches all accounts, as pulling does). */
 @Composable
-private fun FetchFailedRow(text: String, strings: Strings, onRetry: () -> Unit) {
-    val warning = LocalAiQuotaColors.current.tokens.warning
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warning.container)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
-        Text(
-            text, Modifier.weight(1f).padding(vertical = 6.dp),
-            style = AiQuotaText.bodyCompact, color = warning.content,
-        )
-        TextButton(onClick = onRetry, colors = ButtonDefaults.textButtonColors(contentColor = warning.action)) {
+private fun FetchFailedWarning(text: String, strings: Strings, onRetry: () -> Unit) {
+    val action = LocalAiQuotaColors.current.tokens.warning.action
+    WarningBox(text) {
+        TextButton(onClick = onRetry, colors = ButtonDefaults.textButtonColors(contentColor = action)) {
             Text(strings.retry, style = AiQuotaText.actionCompact)
         }
     }
@@ -348,22 +336,7 @@ class UsageForecastAt(val session: Boolean, val forecast: UsageForecast, val sna
 fun ForecastWarning(forecast: UsageForecastAt, app: AppContext) {
     if (forecast.forecast.kind != ForecastKind.Limit) return
     val at = forecast.limitAt ?: return
-    WarningRow(app.strings.forecastHitsLimit(forecast.session, at, app.now))
-}
-
-/** A row in the warning container with the trend-up icon - a forecast that reaches a limit. */
-@Composable
-fun WarningRow(text: String, modifier: Modifier = Modifier) {
-    val warning = LocalAiQuotaColors.current.tokens.warning
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warning.container)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_trend_up), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
-        Text(text, style = AiQuotaText.bodyCompact, color = warning.content)
-    }
+    WarningBox(app.strings.forecastHitsLimit(forecast.session, at, app.now), icon = R.drawable.ic_trend_up)
 }
 
 /** Without a token: avatar, name, "login required" and a button to log in, in a dashed frame. */

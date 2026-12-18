@@ -280,25 +280,12 @@ private fun AppUpdateSection(app: AppContext) {
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = t.textTertiary, modifier = Modifier.size(16.dp))
                     Text(strings.upToDate, style = AiQuotaText.bodyCompact, color = t.textSecondary)
                 }
-                is UpdateNote.CheckFailed -> UpdateWarning(strings.updateCheckFailed(note.error))
-                is UpdateNote.Failed -> UpdateWarning(strings.updateFailed(note.reason))
-                UpdateNote.InstallerUnavailable -> UpdateWarning(strings.installerUnavailable)
-                UpdateNote.DownloadGone -> UpdateWarning(strings.updateDownloadGone)
+                is UpdateNote.CheckFailed -> WarningBox(strings.updateCheckFailed(note.error), roomy = true)
+                is UpdateNote.Failed -> WarningBox(strings.updateFailed(note.reason), roomy = true)
+                UpdateNote.InstallerUnavailable -> WarningBox(strings.installerUnavailable, roomy = true)
+                UpdateNote.DownloadGone -> WarningBox(strings.updateDownloadGone, roomy = true)
             }
         }
-    }
-}
-
-/** A failure in the warning container, with the warning icon. */
-@Composable
-private fun UpdateWarning(text: String) {
-    val warning = LocalAiQuotaColors.current.tokens.warning
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(warning.container).padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
-        Text(text, style = AiQuotaText.bodyCompact, color = warning.content)
     }
 }
 
