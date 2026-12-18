@@ -409,6 +409,21 @@ public static class Strings
         $"Änderungen seit Version {previousVersion}:", $"Changes since version {previousVersion}:");
     public static string NoChangelogAvailable => T("Keine Änderungsliste verfügbar.", "No changelog available.");
     public static string UpdateFailed(string message) => T($"Update fehlgeschlagen:\n{message}", $"Update failed:\n{message}");
+    public static string UpdateExePathUnknown => T(
+        "Der Pfad der laufenden Programmdatei konnte nicht ermittelt werden.",
+        "Could not determine the running executable's path.");
+    public static string UpdateNoZip => T(
+        "Dieses Release enthält kein ZIP für diese Programmvariante.",
+        "This release has no zip for this build.");
+    public static string UpdateExeMissing => T(
+        "Das heruntergeladene Paket enthält keine AIQuota.exe.",
+        "The downloaded package doesn't contain AIQuota.exe.");
+    public static string UpdateHelperNotStarted => T(
+        "Das Hilfsskript für das Update (powershell.exe) konnte nicht gestartet werden. Möglicherweise blockiert es die Sicherheitssoftware deines Systems.",
+        "Could not start the update helper (powershell.exe). Your system's security software may be blocking it.");
+    public static string UpdateHelperClosed(int exitCode) => T(
+        $"Das Hilfsskript für das Update wurde sofort beendet (Exitcode {exitCode}). Möglicherweise blockiert es die Sicherheitssoftware deines Systems.",
+        $"The update helper closed immediately (exit code {exitCode}). Your system's security software may be blocking it.");
 
     public static string StatusPromptLogin => T("Rechtsklick > Anmelden", "Right-click > Log in");
     public static string StatusPleaseReauth => T("Bitte erneut anmelden", "Please log in again");
@@ -422,13 +437,13 @@ public static class Strings
         "Could not bind a local port for the OAuth redirect.");
     public static string LoopbackSuccessTitle => T("Anmeldung erfolgreich", "Login successful");
     public static string LoopbackSuccessBody => T(
-        "Du kannst dieses Fenster jetzt schliessen und zur Claude Nutzung-App zurueckkehren.",
+        "Du kannst dieses Fenster jetzt schließen und zur Claude Nutzung-App zurückkehren.",
         "You can close this window now and return to the Claude Usage app.");
     public static string LoopbackFailureTitle => T("Anmeldung fehlgeschlagen", "Login failed");
 
     public static string LoginRejected(string error) => T($"Anmeldung wurde abgelehnt: {error}", $"Login was declined: {error}");
     public static string LoginInvalidResponse => T(
-        "Ungueltige Antwort vom Login (Code oder State fehlt/stimmt nicht ueberein).",
+        "Ungültige Antwort vom Login (Code oder State fehlt/stimmt nicht überein).",
         "Invalid response from login (missing or mismatched code/state).");
     public static string TokenExchangeFailed(int status, string text) =>
         T($"Token-Austausch fehlgeschlagen ({status}): {text}", $"Token exchange failed ({status}): {text}");

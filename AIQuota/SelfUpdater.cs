@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using AIQuota.Localization;
 
 namespace AIQuota;
 
@@ -15,7 +16,6 @@ namespace AIQuota;
 /// </summary>
 public static class SelfUpdater
 {
-
     /// <summary>
     /// Downloads and extracts the update, then launches a helper script that will replace
     /// the running executable and restart it once this process exits. The caller is
@@ -24,10 +24,10 @@ public static class SelfUpdater
     public static async Task PrepareAsync(NewVersionInfo update, CancellationToken cancellationToken)
     {
         var currentExePath = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Could not determine the running executable's path.");
+            ?? throw new InvalidOperationException(Strings.UpdateExePathUnknown);
 
         var downloadUrl = update.AssetUrl
-            ?? throw new InvalidOperationException("This release has no zip for this build.");
+            ?? throw new InvalidOperationException(Strings.UpdateNoZip);
 
         var stagingDir = UpdateFolder.Create(Path.GetTempPath());
         try
@@ -60,7 +60,7 @@ public static class SelfUpdater
         ZipFile.ExtractToDirectory(zipPath, extractDir);
 
         var newExePath = Directory.EnumerateFiles(extractDir, "AIQuota.exe", SearchOption.AllDirectories).FirstOrDefault()
-            ?? throw new FileNotFoundException("The downloaded package doesn't contain AIQuota.exe.");
+            ?? throw new FileNotFoundException(Strings.UpdateExeMissing);
 
         var logPath = Path.Combine(stagingDir, "update.log");
         var scriptPath = Path.Combine(stagingDir, "apply-update.ps1");
@@ -77,12 +77,11 @@ public static class SelfUpdater
                 UseShellExecute = false,
                 // Not the staging folder, which the script couldn't delete then.
                 WorkingDirectory = Path.GetTempPath(),
-            }) ?? throw new InvalidOperationException("powershell.exe did not start.");
+            }) ?? throw new InvalidOperationException(Strings.UpdateHelperNotStarted);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new InvalidOperationException(
-                "Could not start the update helper (powershell.exe). Your system's security software may be blocking it.", ex);
+            throw new InvalidOperationException(Strings.UpdateHelperNotStarted, ex);
         }
 
         // powershell.exe starting doesn't mean the script ran - security software can kill it
@@ -93,9 +92,7 @@ public static class SelfUpdater
         {
             var log = File.Exists(logPath) ? File.ReadAllText(logPath).Trim() : null;
             var detail = string.IsNullOrEmpty(log) ? "" : $"\n\n{log}";
-            throw new InvalidOperationException(
-                $"The update helper closed immediately (exit code {helper.ExitCode}). " +
-                $"Your system's security software may be blocking it.{detail}");
+            throw new InvalidOperationException(Strings.UpdateHelperClosed(helper.ExitCode) + detail);
         }
     }
 
