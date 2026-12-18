@@ -29,8 +29,7 @@ public static class SelfUpdater
         var downloadUrl = update.AssetUrl
             ?? throw new InvalidOperationException("This release has no zip for this build.");
 
-        var stagingDir = Path.Combine(Path.GetTempPath(), "AIQuota-update-" + Guid.NewGuid());
-        Directory.CreateDirectory(stagingDir);
+        var stagingDir = UpdateFolder.Create(Path.GetTempPath());
         var zipPath = Path.Combine(stagingDir, "update.zip");
         var extractDir = Path.Combine(stagingDir, "extracted");
 
@@ -61,7 +60,8 @@ public static class SelfUpdater
                 $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"")
             {
                 UseShellExecute = false,
-                WorkingDirectory = stagingDir,
+                // Not the staging folder, which the script couldn't delete then.
+                WorkingDirectory = Path.GetTempPath(),
             }) ?? throw new InvalidOperationException("powershell.exe did not start.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

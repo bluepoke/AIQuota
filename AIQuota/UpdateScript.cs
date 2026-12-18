@@ -27,6 +27,9 @@ internal static class UpdateScript
         return $$"""
             try { Start-Transcript -Path '{{Escape(p.LogPath)}}' -Append | Out-Null } catch {}
             $Host.UI.RawUI.WindowTitle = 'AIQuota update'
+            # Not the folder that's deleted below - also because the app, when it's started
+            # again, takes over this one as its own and would keep it in use.
+            Set-Location $env:TEMP
 
             # A background tray app has no foreground window to hand off to, so Windows
             # often opens this new console behind everything else instead of on top.
@@ -76,15 +79,17 @@ internal static class UpdateScript
                 Start-Process -FilePath $target -ArgumentList '{{p.RelaunchArgument}}'
             }
 
+            # Before the countdown: most people close the window as soon as the app is back. The
+            # transcript would keep its file in use.
+            try { Stop-Transcript | Out-Null } catch {}
+            Remove-Item -LiteralPath '{{Escape(p.StagingDirectory)}}' -Recurse -Force -ErrorAction SilentlyContinue
+
             Write-Host ''
             for ($secondsLeft = 20; $secondsLeft -ge 1; $secondsLeft--) {
                 Write-Host -NoNewline ("`rThis window will close automatically in {0,2} second(s)... " -f $secondsLeft)
                 Start-Sleep -Seconds 1
             }
             Write-Host ''
-
-            Set-Location $env:TEMP
-            Remove-Item -LiteralPath '{{Escape(p.StagingDirectory)}}' -Recurse -Force -ErrorAction SilentlyContinue
             """;
     }
 

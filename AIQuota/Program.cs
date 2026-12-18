@@ -49,6 +49,9 @@ static class Program
             Application.ThreadException += (_, e) => ShowUnexpectedError(e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (_, e) => ShowUnexpectedError(e.ExceptionObject as Exception);
 
+            // In the background: it can be a lot to delete.
+            _ = Task.Run(() => UpdateFolder.RemoveAll(Path.GetTempPath()));
+
             ApplicationConfiguration.Initialize();
             Application.Run(new UsageTrayContext());
         }
