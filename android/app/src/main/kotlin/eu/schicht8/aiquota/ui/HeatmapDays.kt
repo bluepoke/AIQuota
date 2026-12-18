@@ -21,6 +21,15 @@ internal sealed interface HeatmapDayLook {
 
     /** ... and today, where it starts: filled with level 1, outlined in the low colour. */
     data object UnusedToday : HeatmapDayLook
+
+    companion object {
+        /** A day up to today. [empty]: the heatmap has no usage yet. */
+        fun of(level: Int?, isToday: Boolean, empty: Boolean): HeatmapDayLook = when {
+            !empty -> Usage(level)
+            isToday -> UnusedToday
+            else -> Unused
+        }
+    }
 }
 
 /** A day's square, [size] pixels wide, at [topLeft]. */

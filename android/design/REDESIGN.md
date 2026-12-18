@@ -139,7 +139,7 @@ Percentages have no space before the sign, in German, too: "62%".
 
 ### 2.3 Shape and spacing
 
-- Radii: card 24dp (Details hero 28dp), tile 16dp, chip/banner 10–12dp, icon buttons and pills
+- Radii: card 24dp (Details hero 28dp), tile 16dp, chip/banner 10–12dp (the settings' warnings 14dp), icon buttons and pills
   fully rounded, avatar 12dp, widgets 28dp (system radius on Android 12+).
 - Screen padding 16dp; gap between cards 12dp; card padding 14–16dp; tile padding 12×14dp.
 - Touch targets ≥ 48dp (icon buttons 44dp in the artboards → use 48dp).

@@ -119,7 +119,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
             is LoginError.TokenExchangeFailed -> tokenExchangeFailed(error.status)
             LoginError.NoPort -> loopbackNoPort
             is TimeoutCancellationException -> loginTimedOut
-            else -> unexpectedError(error)
+            else -> errorText(error)
         },
     )
 
@@ -149,8 +149,9 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         is FetchError.Other -> t("Unerwarteter Fehler (${error.type})", "Unexpected error (${error.type})")
     }
 
-    /** An exception no one expected, e.g. from the Keystore or the storage. */
-    fun unexpectedError(error: Throwable): String = fetchError(fetchErrorOf(error))
+    /** What went wrong, for any exception: the network's, or an unexpected one, e.g. from the
+     * Keystore or the storage. */
+    fun errorText(error: Throwable): String = fetchError(fetchErrorOf(error))
 
     // ------------------------------------------------------------------ usage sections
 

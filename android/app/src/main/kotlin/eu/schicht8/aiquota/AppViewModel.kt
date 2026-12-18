@@ -91,7 +91,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** A storage failure (disk full, Keystore unavailable) in a background step is shown,
      * not a crash. */
     private val showFailure = CoroutineExceptionHandler { _, error ->
-        _messages.trySend(strings().unexpectedError(error))
+        _messages.trySend(strings().errorText(error))
     }
 
     /** Called periodically while the app is in front: fetches the accounts that are due. */

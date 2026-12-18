@@ -150,10 +150,11 @@ fun WarningBox(
     action: (@Composable () -> Unit)? = null,
 ) {
     val warning = LocalAiQuotaColors.current.tokens.warning
+    val radius = if (roomy) 14.dp else 12.dp
     val side = if (roomy) 14.dp else 12.dp
     val vertical = if (roomy) 6.dp else 4.dp
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(side)).background(warning.container)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(warning.container)
             .padding(start = side, end = if (action != null) 4.dp else side, top = vertical, bottom = vertical),
         verticalAlignment = if (roomy) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -367,11 +367,7 @@ private fun PreviewGrid(model: HeatmapModel, empty: Boolean) {
             val radius = CornerRadius(2.dp.toPx())
             for (day in model.cells) {
                 if (day.column < firstColumn) continue
-                val look = when {
-                    !empty -> HeatmapDayLook.Usage(day.level)
-                    day.date == model.today -> HeatmapDayLook.UnusedToday
-                    else -> HeatmapDayLook.Unused
-                }
+                val look = HeatmapDayLook.of(day.level, isToday = day.date == model.today, empty)
                 drawHeatmapDay(look, Offset((day.column - firstColumn) * pitch, day.row * pitch), PreviewCell.toPx(), radius, colors)
             }
         }

@@ -234,12 +234,7 @@ private fun MonthBlock(
             month.days.forEachIndexed { i, day ->
                 val index = month.leadingBlanks + i
                 val topLeft = Offset((index % 7) * pitch, (index / 7) * pitch)
-                val look = when {
-                    day.future -> HeatmapDayLook.Future
-                    !empty -> HeatmapDayLook.Usage(day.level)
-                    day.date == today -> HeatmapDayLook.UnusedToday
-                    else -> HeatmapDayLook.Unused
-                }
+                val look = if (day.future) HeatmapDayLook.Future else HeatmapDayLook.of(day.level, isToday = day.date == today, empty)
                 drawHeatmapDay(look, topLeft, size, radius, colors)
                 if (day.date == selected) drawSelection(topLeft, size, radius, t.text)
             }

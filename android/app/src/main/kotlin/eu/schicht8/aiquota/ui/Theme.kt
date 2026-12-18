@@ -164,10 +164,10 @@ fun usagePalette(greyscale: Boolean, light: Boolean): UsagePalette {
 
 /**
  * The tokens as a [CardPalette], for the drawing code that takes one ([UsageBarPainter],
- * [Heatmap]): the card is [ColorTokens.surface], the even-pace line [ColorTokens.textMuted].
+ * [Heatmap]): the card is [ColorTokens.surface].
  */
 fun cardPalette(light: Boolean): CardPalette {
-    // Only the neutral tokens, which accessibility mode leaves as they are.
+    // Only tokens that accessibility mode doesn't change.
     val t = ColorTokens.of(light, greyscale = false)
     fun Color.argb() = toArgb().toLong() and 0xFFFFFFFFL
     return CardPalette(
@@ -176,9 +176,6 @@ fun cardPalette(light: Boolean): CardPalette {
         text = t.text.argb(),
         secondary = t.textSecondary.argb(),
         track = t.track.argb(),
-        border = t.surfaceBorder.argb(),
-        grid = t.surfaceBorder.argb(),
-        pace = t.textMuted.argb(),
     )
 }
 
