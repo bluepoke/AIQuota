@@ -20,6 +20,7 @@
     <Compile Include="..\AIQuota\AtomicFile.cs" Link="Linked\AtomicFile.cs" />
     <Compile Include="..\AIQuota\RateLimitBackoffs.cs" Link="Linked\RateLimitBackoffs.cs" />
     <Compile Include="..\AIQuota\ThresholdWarnings.cs" Link="Linked\ThresholdWarnings.cs" />
+    <Compile Include="..\AIQuota\WindowPositions.cs" Link="Linked\WindowPositions.cs" />
     <Compile Include="..\AIQuota\UsageSnapshot.cs" Link="Linked\UsageSnapshot.cs" />
     <Compile Include="..\AIQuota\UsageLimits.cs" Link="Linked\UsageLimits.cs" />
     <Compile Include="..\AIQuota\LimitResets.cs" Link="Linked\LimitResets.cs" />

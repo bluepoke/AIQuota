@@ -132,8 +132,9 @@ It doesn't appear in the taskbar or in Alt+Tab, doesn't take the focus when it o
 follows the light/dark theme, the [accessibility mode](#accessibility) and the display
 scaling of the monitor it's on. Everything – whether it's open, its position, width and
 settings – is remembered (in `HKCU\Software\AIQuota\MiniDashboard`), so it comes back after a
-restart. If its saved position isn't on any screen any more (e.g. a monitor was unplugged),
-it's moved back onto the nearest one. It uses the same data as the flyout and never fetches
+restart. The position is remembered for each arrangement of monitors: place it once at your
+desk and once with only the laptop, and it's in the right place after docking and undocking. If
+a position isn't on any screen, the window moves onto the nearest one. It uses the same data as the flyout and never fetches
 on its own.
 
 ### Full-screen overview

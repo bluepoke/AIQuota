@@ -73,6 +73,13 @@ internal sealed class MiniDashboard : Form
     /// edge; instead the unsnapped position is always derived from the cursor.</summary>
     private (Point Cursor, Point Location)? _moveAnchor;
 
+    /// <summary>Where the window was when the current move or resize began.</summary>
+    private Point _moveStart;
+
+    /// <summary>The arrangement of monitors the window was last placed for (see <see
+    /// cref="WindowPositions"/>).</summary>
+    private string _monitorLayout = "";
+
     private Font _labelFont = null!;
     private Font _valueFont = null!;
     private Font _titleFont = null!;
@@ -165,6 +172,7 @@ internal sealed class MiniDashboard : Form
         _menu.Opening += (_, _) => BuildMenu();
         _clockTimer.Tick += (_, _) => UpdateState();
         _hoverTimer.Tick += (_, _) => UpdateCloseButton();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -206,10 +214,12 @@ internal sealed class MiniDashboard : Form
         _state = _getState();
         ApplyTheme();
 
-        var location = _settings.Location ?? DefaultLocation();
+        _monitorLayout = CurrentMonitorLayout();
+        var location = _settings.Positions.For(_monitorLayout) ?? DefaultLocation();
         _scale = NativeMethods.DpiAt(location, DeviceDpi) / 96f;
         ApplyLayout();
-        Location = _settings.Location ?? DefaultLocation();
+        // Again, since the default depends on the window's size.
+        Location = _settings.Positions.For(_monitorLayout) ?? DefaultLocation();
         EnsureOnScreen();
 
         Show();
@@ -269,10 +279,33 @@ internal sealed class MiniDashboard : Form
         return new Point(work.Right - Width - margin, work.Bottom - Height - margin);
     }
 
-    /// <summary>Moves the window fully into the nearest working area unless it already lies
-    /// fully within one - e.g. after a monitor was unplugged, or the content grew taller.</summary>
+    private static string CurrentMonitorLayout() => WindowPositions.LayoutOf(Screen.AllScreens.Select(s => s.Bounds));
+
+    /// <summary>Monitors were connected, disconnected or rearranged: goes to the window's place
+    /// in that arrangement.</summary>
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        if (IsHandleCreated && !IsDisposed)
+            BeginInvoke(UpdateState);
+    }
+
+    /// <summary>Moves the window to its place in the current arrangement of monitors if that
+    /// has changed, and fully into the nearest working area unless it already lies fully within
+    /// one - e.g. after a monitor was unplugged, or the content grew taller. Only where the user
+    /// puts the window is saved, not this: it's back in its place once there's room again.</summary>
     private void EnsureOnScreen()
     {
+        if (CurrentMonitorLayout() is var layout && layout != _monitorLayout && _moveAnchor is null)
+        {
+            _monitorLayout = layout;
+            if (_settings.Positions.For(layout) is { } position)
+            {
+                Location = position;
+                // Once more: on a monitor with another scaling, the first move resized the window.
+                Location = position;
+            }
+        }
+
         var bounds = Bounds;
         if (Screen.AllScreens.Any(s => s.WorkingArea.Contains(bounds)))
             return;
@@ -281,16 +314,9 @@ internal sealed class MiniDashboard : Form
         var x = Math.Clamp(bounds.X, work.Left, Math.Max(work.Left, work.Right - bounds.Width));
         var y = Math.Clamp(bounds.Y, work.Top, Math.Max(work.Top, work.Bottom - bounds.Height));
         Location = new Point(x, y);
-        if (Visible)
-            SaveSettings();
     }
 
-    private void SaveSettings()
-    {
-        if (Visible)
-            _settings.Location = Location;
-        _save(_settings);
-    }
+    private void SaveSettings() => _save(_settings);
 
     // ---------------------------------------------------------------- layout
 
@@ -800,6 +826,7 @@ internal sealed class MiniDashboard : Form
 
             case NativeMethods.WM_ENTERSIZEMOVE:
                 _moveAnchor = (Cursor.Position, Location);
+                _moveStart = Location;
                 break;
 
             case NativeMethods.WM_MOVING:
@@ -812,6 +839,10 @@ internal sealed class MiniDashboard : Form
                 base.WndProc(ref m);
                 ApplyLayout();
                 Invalidate();
+                // Not after a mere click, which may hit a window that was only moved out of
+                // the way (EnsureOnScreen).
+                if (Location != _moveStart)
+                    _settings.Positions.Set(_monitorLayout, Location);
                 SaveSettings();
                 return;
         }
@@ -895,6 +926,7 @@ internal sealed class MiniDashboard : Form
     {
         if (disposing)
         {
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _clockTimer.Dispose();
             _hoverTimer.Dispose();
             _toolTip.Dispose();

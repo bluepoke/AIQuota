@@ -19,8 +19,10 @@ internal sealed class MiniDashboardSettings
     /// <summary>Whether the window was open when the app last ran - it reopens on start.</summary>
     public bool IsOpen { get; set; }
 
-    /// <summary>Top-left corner in screen pixels; null until the window was first placed.</summary>
-    public Point? Location { get; set; }
+    /// <summary>Where the user put the window (top-left corner in screen pixels), per
+    /// arrangement of monitors. Saved under <c>MiniDashboard\Positions</c>, one value per
+    /// arrangement, and the one used last as <c>X</c> and <c>Y</c>.</summary>
+    public WindowPositions Positions { get; private set; } = new();
 
     /// <summary>Width in 96-DPI logical pixels, so it keeps its size across monitors with
     /// different scaling. The height always follows the content.</summary>
@@ -64,6 +66,7 @@ internal sealed class MiniDashboardSettings
     }
 
     private const string BarsKeyPath = KeyPath + @"\Bars";
+    private const string PositionsKeyPath = KeyPath + @"\Positions";
 
     public int OpacityPercent { get; set; } = 100;
 
@@ -83,8 +86,7 @@ internal sealed class MiniDashboardSettings
             return settings;
 
         settings.IsOpen = key.GetValue("Open") is int open && open != 0;
-        if (key.GetValue("X") is int x && key.GetValue("Y") is int y)
-            settings.Location = new Point(x, y);
+        settings.Positions = LoadPositions(key.GetValue("X") is int x && key.GetValue("Y") is int y ? new Point(x, y) : null);
         if (key.GetValue("Width") is int width)
             settings.LogicalWidth = Math.Clamp(width, MinLogicalWidth, MaxLogicalWidth);
         settings.Expanded = key.GetValue("Expanded") is int expanded && expanded != 0;
@@ -105,14 +107,32 @@ internal sealed class MiniDashboardSettings
         return settings;
     }
 
+    private static WindowPositions LoadPositions(Point? lastUsed)
+    {
+        var byLayout = new Dictionary<string, Point>();
+        using var key = Registry.CurrentUser.OpenSubKey(PositionsKeyPath, writable: false);
+        foreach (var layout in key?.GetValueNames() ?? [])
+        {
+            if (key!.GetValue(layout) is string text && text.Split(',') is [var left, var top]
+                && int.TryParse(left, out var x) && int.TryParse(top, out var y))
+                byLayout[layout] = new Point(x, y);
+        }
+        return new WindowPositions(lastUsed, byLayout);
+    }
+
     public void Save()
     {
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
         key.SetValue("Open", IsOpen ? 1 : 0, RegistryValueKind.DWord);
-        if (Location is { } location)
+        if (Positions.LastUsed is { } position)
         {
-            key.SetValue("X", location.X, RegistryValueKind.DWord);
-            key.SetValue("Y", location.Y, RegistryValueKind.DWord);
+            key.SetValue("X", position.X, RegistryValueKind.DWord);
+            key.SetValue("Y", position.Y, RegistryValueKind.DWord);
+        }
+        using (var positionsKey = Registry.CurrentUser.CreateSubKey(PositionsKeyPath, writable: true))
+        {
+            foreach (var (layout, at) in Positions.ByLayout)
+                positionsKey.SetValue(layout, $"{at.X},{at.Y}");
         }
         key.SetValue("Width", LogicalWidth, RegistryValueKind.DWord);
         key.SetValue("Expanded", Expanded ? 1 : 0, RegistryValueKind.DWord);
