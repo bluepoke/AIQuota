@@ -21,7 +21,7 @@ in `core/.../Strings.kt` (DE + EN) – new strings are listed in [New strings](#
 | Heatmap | 53 week columns, scrolls horizontally | **12 small month calendars** (3 columns), stat tiles on top, selected-day card below; no horizontal scroll |
 | Settings | Material list (incl. app updates, #24) | Same content; grouped cards with section labels, segmented button for theme, M3 switches, app-update status as a tile |
 | Bars | Painter as today | Same painter, changed projection (see 4.2) |
-| Forecast | Hatched projection from 0 to the projected level, in the projected level's colour | Hatched segment **from the current value to the projected value, in the current value's colour** – on bars **and rings** |
+| Forecast | Hatched projection from 0 to the projected level, in the projected level's colour | Hatched segment **from the current value to the projected value, in the projected value's colour** – on bars **and rings** |
 | Segments | Bars have `sections` ticks (session 5, week 7) | Same rule, now also on **rings** (5 / 7 arc segments) |
 | Icon widget | Tray icon enlarged (bars + countdown ring) | Two concentric segmented rings (outer session, inner week) with the session countdown in the middle |
 | States | Login banner, "Refreshing…", empty text + button | Designed empty, login, loading, first-fetch, error, collecting-data and empty-heatmap states, for app and widgets |
@@ -73,10 +73,21 @@ Tinted containers (background / text):
 > The "Privat" sample on the artboards shows 86 % in amber. With the app's thresholds that is
 > **high** (red). Follow the thresholds, not the sample.
 
-`UsagePalette`/`CardPalette` are documented as "the same as the Windows app". The redesign
-gives Android its own colours: either add Android-only palettes in `app` (preferred: keep
-`core` shared) or change `core` and drop that promise in its KDoc. **Accessibility mode
-(greyscale) stays unchanged** – its palettes and the high-level notch still apply.
+Android has its own colours: the tokens in `ui/Theme.kt`. `core`'s `UsagePalette`/`CardPalette`
+keep the Windows app's; the app uses their greyscale palettes, the widgets also the card colours.
+
+**Accessibility mode** (greyscale): bars, rings and heatmap use `core`'s greyscale palettes with
+the high-level notch. Everything else that is tinted becomes neutral, as in the Windows app's
+full-screen overview:
+
+| Token | In accessibility mode |
+|---|---|
+| Info, limit-reset, warning and positive containers | `surfaceTile` / `text`, secondary `textSecondary`; icons and actions `text` |
+| Account avatars | `skeleton` / `textSecondary`, for every account |
+| `accent` / `onAccent` | `text` / `background` |
+| Error text | the greyscale palette's high level |
+
+In the Details widget the limit-reset chip's text is `widget_text` instead of `widget_accent`.
 
 Heatmap levels 0–4 (replace the strength-based green in `Heatmap.levelColor` for the
 standard palette; greyscale stays):
@@ -107,11 +118,23 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
 | Screen title (top bar) | 20sp, 600 |
 | Tile value | 32sp, 600, line height 1; the `%` sign 18sp in `textSecondary` |
 | Ring value | 34sp, 600 (`%` 18sp) |
+| Figures on the heatmap screen | 24sp, 600 (the year's), 20sp, 600 (the selected day's), numbers font |
+| "?" in the empty ring | 40sp, 600, numbers font |
+| Title of the empty overview | 24sp, 600 |
 | Card title | 16sp, 600 |
-| Section heading in a card | 14sp, 600 |
+| Section heading in a card | 14sp, 600 (login banner 15sp) |
+| Avatar letter | 17sp, 600, numbers font |
 | Body | 14–15sp |
+| Compact body (`bodyCompact`): warnings, further limits, update status, theme buttons, snackbar | 13sp; buttons 600 (`actionCompact` next to a warning) |
+| Compact numbers (`numberCompact`): ring countdown, percentages in lists | 13sp, 500, numbers font |
+| Overview subtitle (`subtitle`) | 13sp |
 | Caption / status | 12sp |
+| Fine print (`finePrint`): legends, weekdays and month names, captions of small tiles | 11sp |
 | Settings group label | 12sp, 600, uppercase, 0.6sp tracking, `accent` |
+
+The widgets use the system font in 11–15sp.
+
+Percentages have no space before the sign, in German, too: "62%".
 
 ### 2.3 Shape and spacing
 
@@ -138,7 +161,7 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
   - **Two tiles** in a 2-column grid, Session and Week. Each: label ("Sitzung · 5 h" / "Woche"),
     big percentage in the level colour (medium/high) or `text` (low), the bar (4.1),
     caption `"{countdown} · Reset {time}"` in `textTertiary`.
-  - Below: chips – pace (`"Pace Woche 72 % · gut im Plan"` [N] wording) and the limit-reset
+  - Below: chips – pace (`"Pace Woche 72% · gut im Plan"` [N] wording) and the limit-reset
     offer (tonal accent chip, opens the usage page as today).
   - When the forecast reaches the limit before reset: warning row with a trend-up icon,
     `"Prognose: Sitzungslimit um {time} erreicht"` [N] (derive from the existing forecast;
@@ -155,7 +178,7 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
   icon button.
 - **Hero card**: two rings (4.3) side by side, 140dp, value + countdown inside, label and
   reset time below. Under them chips: pace session, pace week, and a positive forecast chip
-  with the hatch swatch, `"Prognose: Sitzung {p} % · Woche {p} %"` [N].
+  with the hatch swatch, `"Prognose: Sitzung {p}% · Woche {p}%"` [N].
 - **"Weitere Limits"** card [N]: one bar per additional limit and the credits, label + percentage
   above (no detail lines, or one caption line).
 - **Limit-reset banner** (info container): icon, `"{n} Komplett-Reset verfügbar"`,
@@ -171,15 +194,15 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
 ### 3.3 Heatmap – `ui/HeatmapScreen.kt` (+ `core/Heatmap.kt`)
 
 - Top bar: back, `heatmapTitle` [S], account name below.
-- **Three stat tiles**: "Aktive Tage" {n} "von {m}", "Stärkste Woche" {p} % + range, "Ø aktiver
-  Tag" {p} % "der Woche" [N]. Active days and busiest week already exist in
+- **Three stat tiles**: "Aktive Tage" {n} "von {m}", "Stärkste Woche" {p}% + range, "Ø aktiver
+  Tag" {p}% "der Woche" [N]. Active days and busiest week already exist in
   `Heatmap.summary`; the average is new (mean `weekPoints` of days ≥ level 1).
 - **Month grid card**: 12 month blocks in 3 columns; each block = month name + a 7-column grid of
   12dp squares (2dp gap), weeks start on Monday, leading blank cells. Current month's name in
   `text`, others `textSecondary`. Future days: faint 1dp outline (`surfaceBorder`), not tappable.
   `HeatmapModel.cells` already has the dates – group them by month instead of week columns.
 - **Selected-day card** (`liveRegion = Polite`): date (`heatmapDate` [S], "· heute" for today) and
-  three tiles: "{p} %" der Woche, "{p} %" Sitzungsspitze, "{h} h" aktiv – the values of
+  three tiles: "{p}%" der Woche, "{p}%" Sitzungsspitze, "{h} h" aktiv – the values of
   `heatmapDayText` [S], split up. No data → "Keine Daten – die App lief an diesem Tag nicht."
   (`heatmapDayText` wording). Below: `heatmapTapHint` [S].
 - Legend (no data · Weniger ■■■■■ Mehr [S]) and `heatmapExplanation` [S].
@@ -245,18 +268,20 @@ Keep the painter; it is shared by app and widgets. Changes:
 
 Replace the current projection (0 → projected, colour of the projected level, 70 alpha fill):
 - Drawn **from the current value to the projected value** only (not under the fill).
-- **Colour of the current value's level** (`usage.forPercent(clamped)`), not of the projected level.
+- **Colour of the projected value's level**, not of the current one: at 20% with a forecast of 85%,
+  the fill is green and the stripes are red.
 - Pattern: diagonal stripes at -45°, 2dp stripe / 3dp gap, no fill between stripes (the track
   shows through). Right end rounded like the track.
 - Draw order: track → projection → fill → segment gaps → pace marker.
-- Greyscale mode: the same stripes in the greyscale level colour.
+- Greyscale mode: the same stripes in the projected value's greyscale level colour.
 
 ### 4.3 Usage ring – new, `ui/UsageRing.kt` (Compose `Canvas`)
 
 Used for the Details hero (140dp, stroke 12dp) and, via a bitmap painter, for the Icon widget.
 - Starts at 12 o'clock, clockwise; track `ringTrack`; value arc with round caps in the level colour.
-- **Projection arc** from value to projected value, butt caps, same stripe pattern as 4.2 (use a
-  `ShaderBrush` with a repeating stripe bitmap, or draw clipped lines).
+- **Projection arc** from value to projected value, butt caps, in the projected value's colour
+  (4.2). The stripes **radiate from the centre**: 2dp stripe / 3dp gap, measured along the ring's
+  centre line and starting at 12 o'clock, so they don't shift as the value changes.
 - **Segments**: `sections` gaps of 2.5dp arc length (5 for session, 7 for week) in the card
   background, drawn over value and projection.
 - **Pace tick** (week, and session when shown): a 2.5dp radial tick across the ring in `text`.
@@ -288,16 +313,16 @@ Used for the Details hero (140dp, stroke 12dp) and, via a bitmap painter, for th
 
 ---
 
-## 6. Widgets – `widget/`, `res/layout/widget_*.xml`, `render/UsageIconPainter.kt`
+## 6. Widgets – `widget/`, `res/layout/widget_*.xml`, `render/UsageRingPainter.kt`
 
 All four keep their size, behaviour and data; restyle:
 - **Details 4×2**: name, `widgetUpdated` [S], round refresh button (36dp tonal). Per bar: label +
   percentage, 8dp segmented bar with projection and pace, caption
-  `"Reset 13:50 · in 4:18:29 · Pace 14 % · Prognose 52 %"`. Limit-reset offer as a small accent chip.
+  `"Reset 13:50 · in 4:18:29 · Pace 14% · Prognose 52%"`. Limit-reset offer as a small accent chip.
 - **Icon 1×1**: replaces the enlarged tray icon. Two concentric rings, outer = session (r 28/64,
-  stroke 6), inner = week (r 19/64, stroke 5, a lighter shade of the low colour), each segmented
-  (5 / 7) and with its projection arc; session countdown "4:18" in the centre; account short name below.
-- **Bars 2×1**: name; two rows `[bar] 30 % · 4:18:29` / `[bar] 31 % · 1d 23h` (6dp bars, segmented,
+  stroke 6), inner = week (r 19/64, stroke 5, in a faded shade of its level colour), each segmented
+  (5 / 7) and with its projection arc; session countdown in the centre ("4h", in the last hour "MM:SS"); account short name below.
+- **Bars 2×1**: name; two rows `[bar] 30% · 4:18:29` / `[bar] 31% · 1d 23h` (6dp bars, segmented,
   projection, pace). Narrow fallback unchanged.
 - **All accounts 4×2**: rows of avatar letter, name, session mini bar + %, week mini bar + %
   (segments and projection too). Stale accounts at 50 % opacity plus a footnote
@@ -322,9 +347,9 @@ Add to `Strings.kt` (DE / EN). Wording of the artboards; adjust freely.
 |---|---|---|
 | `overviewSubtitle(n, time)` | {n} Konten · Stand {time} | {n} accounts · updated {time} |
 | `forecastLegend` | Schraffur = Prognose bis Reset | Hatched = forecast until reset |
-| `paceChip(window, p, onTrack)` | Pace Woche 72 % · gut im Plan | Week pace 72% · on track |
+| `paceChip(window, p, onTrack)` | Pace Woche 72% · gut im Plan | Week pace 72% · on track |
 | `forecastHitsLimit(time)` | Prognose: Sitzungslimit um {time} erreicht | Forecast: session limit reached at {time} |
-| `forecastChip(s, w)` | Prognose: Sitzung {s} % · Woche {w} % | Forecast: session {s}% · week {w}% |
+| `forecastChip(s, w)` | Prognose: Sitzung {s}% · Woche {w}% | Forecast: session {s}% · week {w}% |
 | `forecastPending` | Prognose folgt, sobald genug Daten da sind | Forecast follows once there's enough data |
 | `nextFetchIn(min)` | nächste Abfrage in {min} Min. | next fetch in {min} min |
 | `furtherLimitsTitle` | Weitere Limits | Further limits |
@@ -332,7 +357,7 @@ Add to `Strings.kt` (DE / EN). Wording of the artboards; adjust freely.
 | `heatmapActiveDays`, `heatmapBusiestWeek`, `heatmapAvgDay` | Aktive Tage / Stärkste Woche / Ø aktiver Tag | Active days / Busiest week / Avg. active day |
 | `heatmapStartsToday` | Ab heute füllt sich die Übersicht mit jedem Abruf. | From today on, every fetch fills it in. |
 | `noAccountsTitle` | Noch kein Konto | No account yet |
-| `featureCountdown`, `featureNotify`, `featureWidgets` | Sitzung und Woche mit Reset-Countdown / Hinweis bei 90 % und vor dem Sitzungslimit / Widgets für den Startbildschirm | Session and week with reset countdown / Alerts at 90% and before the session limit / Home screen widgets |
+| `featureCountdown`, `featureNotify`, `featureWidgets` | Sitzung und Woche mit Reset-Countdown / Hinweis bei 90% und vor dem Sitzungslimit / Widgets für den Startbildschirm | Session and week with reset countdown / Alerts at 90% and before the session limit / Home screen widgets |
 | `logInWithClaude` | Mit Claude anmelden | Log in with Claude |
 | `loginOpensBrowser` | Die Anmeldung öffnet deinen Browser. | Logging in opens your browser. |
 | `loginNoBrowserHint` | Kein Browser geöffnet? Kopiere den Link und öffne ihn selbst. | No browser opened? Copy the link and open it yourself. |
@@ -353,7 +378,7 @@ notifications) stay as they are unless decided otherwise.
 ## 8. Suggested order
 
 1. Tokens: Android palettes (+ heatmap levels), typography, shapes in `ui/Theme.kt`.
-2. `UsageBarPainter`: projection from value in the value's colour, 2dp segment gaps, height parameter.
+2. `UsageBarPainter`: projection from value in the projected value's colour, 2dp segment gaps, height parameter.
 3. `UsageRing` (Compose) + its bitmap twin for the Icon widget.
 4. Overview card (tiles, chips, warning row), login-required card.
 5. Details (hero rings, further limits, reset banner, chart with forecast bar, heatmap preview).
@@ -362,13 +387,13 @@ notifications) stay as they are unless decided otherwise.
 8. States (empty, login, loading, first fetch, error, collecting data, no history).
 9. Widgets and their states; update the `widget_preview_*` layouts and the README screenshots.
 
-## 9. Open questions
+## 9. Answered questions
 
-- Own Android palette vs. keeping it identical to Windows (see 2.1).
-- Should additional limits/credits stay on the overview card (compact) or only in Details?
-- Credits currently have 4 segments; the design shows none – keep 4 or drop?
-- Fonts: bundle Space Grotesk / Inter, or use system fonts?
-- High (red) level colours are not in the artboards – confirm `#FF7A6B` / `#D23F3F`.
+- Android has its own palette (2.1).
+- Additional limits and credits are only in Details, not on the overview card.
+- Credits keep their 4 segments.
+- Fonts: Space Grotesk and Inter as downloadable fonts, with the system sans as a fallback.
+- High (red) level: `#FF7A6B` / `#D23F3F`.
 
 ---
 
