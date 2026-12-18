@@ -124,7 +124,7 @@ fun SettingsScreen(app: AppContext, canNotify: () -> Boolean, openNotificationSe
                     SwitchRow(strings.showPaceMarkers, strings.paceMarkerHint, settings.showPaceMarker) { on -> update { it.copy(showPaceMarker = on) } }
                 }
 
-                Group(strings.settingsUsageUpdates, note = strings.backgroundNote) {
+                Group(strings.settingsUsageUpdates, note = strings.backgroundNote(settings.backgroundInterval)) {
                     PillRow(strings.pollInterval, strings.everyInterval(settings.pollInterval)) { picker = Picker.Poll }
                     Divider()
                     PillRow(strings.backgroundUpdates, backgrounds.first { it.first == settings.backgroundInterval }.second) { picker = Picker.Background }

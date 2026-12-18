@@ -370,10 +370,21 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val pollInterval get() = t("Bei geöffneter App", "While the app is open")
     val backgroundUpdates get() = t("Im Hintergrund", "In the background")
     val backgroundOff get() = t("Aus", "Off")
-    val backgroundNote get() = t(
-        "Android kann Hintergrund-Aktualisierungen verzögern, um Akku zu sparen.",
-        "Android may delay background updates to save battery.",
-    )
+
+    /** The note below the update intervals; [interval]: the background updates', null when off. */
+    fun backgroundNote(interval: Duration?): String {
+        val delay = t(
+            "Android kann Hintergrund-Aktualisierungen verzögern, um Akku zu sparen.",
+            "Android may delay background updates to save battery.",
+        )
+        val longest = BurnRateForecaster.MAX_SESSION_INTERVAL
+        if (interval == null || interval <= longest) return delay
+        return delay + " " + t(
+            "Bei Intervallen über ${longest.toMinutes()} Minuten gibt es bei geschlossener App keine Sitzungsprognose.",
+            "At intervals over ${longest.toMinutes()} minutes there's no session forecast while the app is closed.",
+        )
+    }
+
     val settingsNotifications get() = t("Benachrichtigungen", "Notifications")
     val notificationsEnabled get() = t("Bei 90%, kurz vor dem Sitzungslimit und bei Limit-Resets", "At 90%, shortly before the session limit, and for limit resets")
     val notificationsBlocked get() = t(

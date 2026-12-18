@@ -19,8 +19,12 @@ class BackgroundMonitoringTest {
     private val usage = FakeUsageSource()
     private val shown = mutableListOf<Pair<String, String>>()
 
+    private var pollInterval = Duration.ofMinutes(5)
+    private var backgroundInterval: Duration? = Duration.ofMinutes(15)
+
     private fun monitor() = AccountMonitor(
         accounts, tokens, usage, File(dir, "history"), clock = { now },
+        pollInterval = { pollInterval }, backgroundInterval = { backgroundInterval },
         stateStore = JsonFileMonitorStateStore(File(dir, "monitor.json")),
         alerts = AlertSink { account, alerts -> alerts.forEach { shown += account.key to it.text } },
         strings = { Strings(AppLanguage.English, ZoneOffset.UTC) },
@@ -84,6 +88,41 @@ class BackgroundMonitoringTest {
         monitor().fetchDue()
 
         assertEquals(listOf("work" to "Session usage (5h) at 92% · resets 12:00"), shown)
+    }
+
+    /** Background runs, each in a fresh process, at [minutes] after the start: usage grows by one
+     * point per minute, starting at [from] percent, in a session that resets after 3 hours. */
+    private suspend fun runInBackgroundAt(vararg minutes: Long, from: Int) {
+        val start = now
+        for (minute in minutes) {
+            now = start.plus(Duration.ofMinutes(minute))
+            val session = from + minute.toInt()
+            usage.results["work"] = UsageFetchResult(
+                UsageFetchStatus.Ok,
+                UsageSnapshot(session, 10, start.plus(Duration.ofHours(3)), start.plus(Duration.ofDays(3)), now, sessionUtilization = session.toDouble(), weeklyUtilization = 10.0),
+            )
+            monitor().fetchDue()
+        }
+    }
+
+    @Test
+    fun `a session heading for its limit is notified with the app closed, also when the runs are late`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+
+        runInBackgroundAt(0, 16, 33, from = 45)
+
+        assertEquals(listOf("work" to "Session limit (5h) in ~22min at current rate"), shown)
+    }
+
+    @Test
+    fun `background updates every 30 minutes are enough for a session forecast, every hour isn't`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        backgroundInterval = Duration.ofMinutes(30)
+        runInBackgroundAt(0, 31, 64, from = 5)
+        assertEquals(ForecastKind.Limit, monitor().states.value.single().sessionForecast.kind)
+
+        backgroundInterval = Duration.ofMinutes(60)
+        assertEquals(ForecastKind.None, monitor().states.value.single().sessionForecast.kind)
     }
 
     @Test

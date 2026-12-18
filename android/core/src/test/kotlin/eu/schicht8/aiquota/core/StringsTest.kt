@@ -129,4 +129,16 @@ class StringsTest {
             german.heatmapNoUsageYetText,
         )
     }
+
+    @Test
+    fun `the note on background updates says from which interval there's no session forecast`() {
+        val delay = "Android may delay background updates to save battery."
+
+        assertEquals(delay, english.backgroundNote(null))
+        assertEquals(delay, english.backgroundNote(Duration.ofMinutes(30)))
+        assertEquals(
+            "$delay At intervals over 30 minutes there's no session forecast while the app is closed.",
+            english.backgroundNote(Duration.ofMinutes(60)),
+        )
+    }
 }

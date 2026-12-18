@@ -58,6 +58,8 @@ class AccountMonitor(
     private val historyDirectory: File,
     private val clock: () -> Instant = Instant::now,
     private val pollInterval: () -> Duration = { DEFAULT_POLL_INTERVAL },
+    /** How often the background job runs; null if it's off. */
+    private val backgroundInterval: () -> Duration? = { null },
     private val newKey: () -> String = { UUID.randomUUID().toString().replace("-", "") },
     private val stateStore: MonitorStateStore = InMemoryMonitorStateStore(),
     private val alerts: AlertSink? = null,
@@ -287,7 +289,7 @@ class AccountMonitor(
         var shown = emptyList<UsageAlert>()
         if (result.status == UsageFetchStatus.Ok) {
             val snapshot = result.snapshot ?: previous.snapshot
-            val (session, week) = forecasts(history?.all.orEmpty(), snapshot, now)
+            val (session, week) = forecasts(history?.all.orEmpty(), snapshot, now, sessionSettings())
             next = next.copy(snapshot = snapshot, sessionForecast = session, weeklyForecast = week)
             if (result.snapshot != null) {
                 saved = saved.copy(snapshot = result.snapshot)
@@ -306,6 +308,9 @@ class AccountMonitor(
         return shown
     }
 
+    /** The session forecast's settings for how often the accounts are fetched. */
+    private fun sessionSettings() = BurnRateForecaster.sessionSettings(listOfNotNull(pollInterval(), backgroundInterval()))
+
     private fun state(key: String) = _states.value.firstOrNull { it.account.key == key }
 
     private fun updateState(key: String, change: (AccountState) -> AccountState) {
@@ -321,7 +326,7 @@ class AccountMonitor(
         val saved = persisted[account.key]
         val last = records.lastOrNull()
         val snapshot = saved?.snapshot?.takeIf { last == null || it.fetchedAt >= last.time }?.asOf(now) ?: last?.toSnapshot(now)
-        val (session, week) = forecasts(records, snapshot, now)
+        val (session, week) = forecasts(records, snapshot, now, sessionSettings())
         return AccountState(
             account, hasToken = tokens.exists(account.key), snapshot = snapshot,
             sessionForecast = session, weeklyForecast = week,
@@ -357,12 +362,17 @@ class AccountMonitor(
 
         /** The session and week forecasts of an account from its history (which already
          * includes [snapshot]). No session forecast while no session is running. */
-        fun forecasts(records: List<UsageHistoryRecord>, snapshot: UsageSnapshot?, now: Instant): Pair<UsageForecast, UsageForecast> {
+        fun forecasts(
+            records: List<UsageHistoryRecord>,
+            snapshot: UsageSnapshot?,
+            now: Instant,
+            sessionSettings: BurnRateForecaster.Settings,
+        ): Pair<UsageForecast, UsageForecast> {
             if (snapshot == null) return UsageForecast.NONE to UsageForecast.NONE
             val session = if (snapshot.sessionResetsAt == null) UsageForecast.NONE
             else BurnRateForecaster.forecast(
                 records.map { UsagePoint(it.time, it.session, it.sessionResetsAt) },
-                snapshot.sessionResetsAt, BurnRateForecaster.SESSION, now,
+                snapshot.sessionResetsAt, sessionSettings, now,
             )
             val week = BurnRateForecaster.forecast(
                 records.map { UsagePoint(it.time, it.week, it.weekResetsAt) },

@@ -85,6 +85,7 @@ class AppGraph(private val context: Context) {
     val monitor = AccountMonitor(
         accounts, tokens, usageApi, File(context.filesDir, "history"),
         pollInterval = { _settings.value.pollInterval },
+        backgroundInterval = { _settings.value.backgroundInterval },
         stateStore = JsonFileMonitorStateStore(File(context.filesDir, "monitor.json")),
         alerts = notifier,
         strings = ::strings,

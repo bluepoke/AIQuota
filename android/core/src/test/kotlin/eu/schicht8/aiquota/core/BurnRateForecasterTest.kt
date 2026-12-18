@@ -62,6 +62,18 @@ class BurnRateForecasterTest {
     }
 
     @Test
+    fun `goes back further than 30 minutes only as far as needed for a forecast`() {
+        // Fetched every 15 minutes in the background until minute 45, then every 5 with the app open.
+        val every15 = BurnRateForecaster.sessionSettings(listOf(Duration.ofMinutes(5), Duration.ofMinutes(15)))
+        val reset = at(200)
+        val sparse = listOf(UsagePoint(at(10), 0.0, reset), UsagePoint(at(28), 20.0, reset), UsagePoint(at(45), 40.0, reset))
+        val idleSince = listOf(50L, 55L, 60L, 65L, 70L, 75L).map { UsagePoint(at(it), 40.0, reset) }
+
+        assertEquals(ForecastKind.Limit, BurnRateForecaster.forecast(sparse, reset, every15, at(45)).kind)
+        assertEquals(ForecastKind.None, BurnRateForecaster.forecast(sparse + idleSince, reset, every15, at(75)).kind, "idle for the last 30 minutes")
+    }
+
+    @Test
     fun `treats reset times a few minutes apart as the same window`() {
         val reset = at(200)
         val points = listOf(

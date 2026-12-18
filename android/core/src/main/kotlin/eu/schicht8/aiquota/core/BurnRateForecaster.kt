@@ -39,19 +39,40 @@ data class UsagePoint(val time: Instant, val percent: Double, val resetsAt: Inst
 /**
  * Projects when a usage window will hit 100% if usage keeps growing at its recent rate: the
  * slope of a least-squares line through the window's recent samples. A port of
- * AIQuota/History/BurnRateForecaster.cs - same settings, same rules.
+ * AIQuota/History/BurnRateForecaster.cs - same settings, same rules, except that the session's
+ * allow for values that come less often (see [sessionSettings]).
  */
 object BurnRateForecaster {
     /** [lookback]: how far back samples are used. [maxGap]: walking back from the newest
      * sample, stop at the first gap longer than this. [minSpan]: minimum time between the
-     * oldest and newest sample used. */
-    data class Settings(val lookback: Duration, val maxGap: Duration, val minSpan: Duration, val minSamples: Int = 3)
+     * oldest and newest sample used. [sparseLookback]: how far back it goes for the first
+     * [minSamples], when [lookback] doesn't hold that many. */
+    data class Settings(
+        val lookback: Duration,
+        val maxGap: Duration,
+        val minSpan: Duration,
+        val minSamples: Int = 3,
+        val sparseLookback: Duration = lookback,
+    )
 
     /** The last 30 minutes, split at gaps over 15 minutes. */
     val SESSION = Settings(Duration.ofMinutes(30), Duration.ofMinutes(15), Duration.ofMinutes(10))
 
     /** The last 24 hours, not split at gaps; at least 6 hours of data. */
     val WEEK = Settings(Duration.ofHours(24), Duration.ofHours(24), Duration.ofHours(6))
+
+    /** The longest interval a session forecast is made for: at every hour or more, the three
+     * values it needs would cover much of the 5 hours, and a warning would come too late. */
+    val MAX_SESSION_INTERVAL: Duration = Duration.ofMinutes(30)
+
+    /** [SESSION] for an account fetched every [intervals] (with the app open, in the background):
+     * wide enough for three values at the longest of them, each up to half an interval late.
+     * Intervals over [MAX_SESSION_INTERVAL] don't count. */
+    fun sessionSettings(intervals: Iterable<Duration>): Settings {
+        val interval = intervals.filter { it <= MAX_SESSION_INTERVAL }.maxOrNull() ?: return SESSION
+        val maxGap = maxOf(SESSION.maxGap, interval.multipliedBy(3).dividedBy(2))
+        return SESSION.copy(maxGap = maxGap, sparseLookback = maxGap.multipliedBy(2))
+    }
 
     /** Reset times closer than this belong to the same window (the API's jitter). */
     private val SAME_WINDOW_TOLERANCE = Duration.ofMinutes(10)
@@ -65,12 +86,13 @@ object BurnRateForecaster {
             .filter { p -> p.resetsAt != null && abs(Duration.between(resetsAt, p.resetsAt).toMillis()) <= SAME_WINDOW_TOLERANCE.toMillis() }
             .sortedBy { it.time }
         val latest = window.lastOrNull() ?: return UsageForecast.NONE
-        if (latest.percent >= 100 || Duration.between(latest.time, now) > settings.lookback) return UsageForecast.NONE
+        if (latest.percent >= 100 || Duration.between(latest.time, now) > maxOf(settings.lookback, settings.maxGap)) return UsageForecast.NONE
 
         val used = mutableListOf(latest)
         for (i in window.size - 2 downTo 0) {
             val point = window[i]
-            if (Duration.between(point.time, latest.time) > settings.lookback ||
+            val lookback = if (used.size < settings.minSamples) settings.sparseLookback else settings.lookback
+            if (Duration.between(point.time, latest.time) > lookback ||
                 Duration.between(point.time, used.last().time) > settings.maxGap
             ) break
             used += point
