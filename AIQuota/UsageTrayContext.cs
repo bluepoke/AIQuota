@@ -774,10 +774,17 @@ public sealed partial class UsageTrayContext : ApplicationContext
         ApplyForecastMenuTexts();
     }
 
-    private void OnExportHistoryClicked(object? sender, EventArgs e)
+    private void OnExportHistoryClicked(object? sender, EventArgs e) =>
+        ExportCsv(_history.Records, Strings.HistoryExportDialogTitle, "AIQuota-history", UsageHistoryCsv.Write);
+
+    private void OnExportDailyClicked(object? sender, EventArgs e) =>
+        ExportCsv(_history.DailyUsage, Strings.HistoryExportDailyDialogTitle, "AIQuota-daily", UsageHistoryCsv.WriteDaily);
+
+    /// <summary>Asks where to save <paramref name="rows"/> and writes them there with <paramref
+    /// name="write"/> - or says that there's nothing to export yet.</summary>
+    private static void ExportCsv<T>(IReadOnlyList<T> rows, string dialogTitle, string fileNamePrefix, Action<string, IReadOnlyList<T>> write)
     {
-        var records = _history.Records;
-        if (records.Count == 0)
+        if (rows.Count == 0)
         {
             MessageBox.Show(Strings.HistoryEmpty, Strings.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
@@ -785,50 +792,19 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
         using var dialog = new SaveFileDialog
         {
-            Title = Strings.HistoryExportDialogTitle,
+            Title = dialogTitle,
             Filter = Strings.HistoryCsvFilter,
             DefaultExt = "csv",
             AddExtension = true,
             OverwritePrompt = true,
-            FileName = $"AIQuota-history-{DateTime.Now:yyyy-MM-dd}.csv",
+            FileName = $"{fileNamePrefix}-{DateTime.Now:yyyy-MM-dd}.csv",
         };
         if (dialog.ShowDialog() != DialogResult.OK)
             return;
 
         try
         {
-            UsageHistoryCsv.Write(dialog.FileName, records);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(Strings.HistoryExportFailed(ex.Message), Strings.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private void OnExportDailyClicked(object? sender, EventArgs e)
-    {
-        var days = _history.DailyUsage;
-        if (days.Count == 0)
-        {
-            MessageBox.Show(Strings.HistoryEmpty, Strings.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-
-        using var dialog = new SaveFileDialog
-        {
-            Title = Strings.HistoryExportDailyDialogTitle,
-            Filter = Strings.HistoryCsvFilter,
-            DefaultExt = "csv",
-            AddExtension = true,
-            OverwritePrompt = true,
-            FileName = $"AIQuota-daily-{DateTime.Now:yyyy-MM-dd}.csv",
-        };
-        if (dialog.ShowDialog() != DialogResult.OK)
-            return;
-
-        try
-        {
-            UsageHistoryCsv.WriteDaily(dialog.FileName, days);
+            write(dialog.FileName, rows);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
