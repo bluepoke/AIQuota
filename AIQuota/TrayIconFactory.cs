@@ -26,7 +26,7 @@ internal sealed record TrayIconValues(
 /// </summary>
 public static class TrayIconFactory
 {
-    private const int Size = 32;
+    private const int Size = StatusGlyphs.CanvasSize;
 
     /// <param name="refreshing">A fetch is in flight: the same bars, dimmed and overlaid with
     /// a spinning-refresh glyph.</param>
@@ -47,7 +47,7 @@ public static class TrayIconFactory
 
     /// <summary>"?" in a ring: not logged in, or nothing fetched yet.</summary>
     internal static Icon CreateUnavailableIcon(UsagePalette palette, bool updateAvailable = false) =>
-        CreateIcon(palette, updateAvailable, g => DrawUnavailable(g, Size, palette));
+        CreateIcon(palette, updateAvailable, g => StatusGlyphs.DrawUnavailable(g, palette));
 
     /// <summary>Warning-triangle glyph, shown when a fetch fails with a network error
     /// (e.g. no internet connection) so it's visually distinct from the "?" unavailable
@@ -55,7 +55,7 @@ public static class TrayIconFactory
     /// the greyscale palette black with a white outline and a white "!", which reads on
     /// both a light and a dark taskbar.</summary>
     internal static Icon CreateWarningIcon(UsagePalette palette, bool updateAvailable = false) =>
-        CreateIcon(palette, updateAvailable, g => DrawWarning(g, Size, palette));
+        CreateIcon(palette, updateAvailable, g => StatusGlyphs.DrawWarning(g, palette));
 
     /// <summary>An icon with what <paramref name="draw"/> draws, and the update badge on top.</summary>
     private static Icon CreateIcon(UsagePalette palette, bool updateAvailable, Action<Graphics> draw)
@@ -256,46 +256,6 @@ public static class TrayIconFactory
         var dx = b.X - a.X;
         var dy = b.Y - a.Y;
         return (float)Math.Sqrt(dx * dx + dy * dy);
-    }
-
-    private static void DrawUnavailable(Graphics g, int size, UsagePalette palette)
-    {
-        using var pen = new Pen(palette.UnavailableRing, 4f);
-        var rect = new RectangleF(3, 3, size - 6, size - 6);
-        g.DrawEllipse(pen, rect);
-
-        using var font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var textBrush = new SolidBrush(palette.UnavailableGlyph);
-        var textSize = g.MeasureString("?", font);
-        g.DrawString("?", font, textBrush,
-            (size - textSize.Width) / 2f,
-            (size - textSize.Height) / 2f);
-    }
-
-    private static void DrawWarning(Graphics g, int size, UsagePalette palette)
-    {
-        using var trianglePath = new GraphicsPath();
-        trianglePath.AddPolygon([
-            new PointF(size / 2f, 3f),
-            new PointF(size - 3f, size - 4f),
-            new PointF(3f, size - 4f),
-        ]);
-        trianglePath.CloseFigure();
-
-        using (var brush = new SolidBrush(palette.WarningFill))
-            g.FillPath(brush, trianglePath);
-        if (palette.WarningOutline is { } outline)
-        {
-            using var outlinePen = new Pen(outline, 2f) { LineJoin = LineJoin.Round };
-            g.DrawPath(outlinePen, trianglePath);
-        }
-
-        using var textBrush = new SolidBrush(palette.WarningGlyph);
-        using var font = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
-        var textSize = g.MeasureString("!", font);
-        g.DrawString("!", font, textBrush,
-            (size - textSize.Width) / 2f,
-            (size - textSize.Height) / 2f + 2f);
     }
 
     /// <summary>Small dot in the top-right corner flagging that a newer version is available

@@ -21,7 +21,7 @@ namespace AIQuota.StreamDock;
 internal static class DeckKeyRenderer
 {
     private const int Size = 200;
-    private const float Scale = Size / 32f; // the tray icon is drawn at a fixed 32px
+    private const float Scale = Size / (float)StatusGlyphs.CanvasSize; // the tray icon's size
 
     private static readonly Color Background = Color.FromArgb(255, 28, 28, 30);
 
@@ -43,7 +43,7 @@ internal static class DeckKeyRenderer
 
             if (snapshot.AccountRemoved)
             {
-                DrawAccountRemovedGlyph(g);
+                DrawAccountRemovedGlyph(g, palette);
             }
             else if (!snapshot.LoggedIn)
             {
@@ -51,11 +51,11 @@ internal static class DeckKeyRenderer
                 if (style == DeckKeyStyle.Combined)
                     DeckKeyRings.Draw(g, palette, snapshot, now ?? DateTimeOffset.Now, Size, Background);
                 else
-                    DrawUnavailableGlyph(g);
+                    StatusGlyphs.DrawUnavailable(g, palette, Scale);
             }
             else if (snapshot.IsWarning)
             {
-                DrawWarningGlyph(g, palette);
+                StatusGlyphs.DrawWarning(g, palette, Scale);
             }
             else
             {
@@ -81,7 +81,7 @@ internal static class DeckKeyRenderer
 
                 if (snapshot.IsRefreshing)
                 {
-                    using var dim = new SolidBrush(Color.FromArgb(150, 20, 20, 20));
+                    using var dim = new SolidBrush(palette.RefreshDim);
                     g.FillRectangle(dim, 0, 0, Size, Size);
                 }
             }
@@ -119,12 +119,12 @@ internal static class DeckKeyRenderer
             g.DrawString(title, titleFont, titleBrush, new RectangleF(0, 0, Size, SingleValueTitleCenterY * 2), titleFormat);
 
         var rect = SingleValueBar;
-        using var trackPath = RoundedRect(rect, SingleValueBarRadius);
+        using var trackPath = UsageBarRenderer.RoundedRect(rect, SingleValueBarRadius);
         if (outlineOnly)
         {
             const float outlineWidth = 6f;
             var inset = RectangleF.Inflate(rect, -outlineWidth / 2f, -outlineWidth / 2f);
-            using var outlinePath = RoundedRect(inset, SingleValueBarRadius - outlineWidth / 2f);
+            using var outlinePath = UsageBarRenderer.RoundedRect(inset, SingleValueBarRadius - outlineWidth / 2f);
             using var outlinePen = new Pen(DeckKeyRings.NotStartedColor(palette), outlineWidth);
             g.DrawPath(outlinePen, outlinePath);
         }
@@ -147,7 +147,7 @@ internal static class DeckKeyRenderer
             // Clipped to the bar's own shape so a low fill still follows its rounded bottom
             // corners instead of being stretched to a minimum height.
             var fillRect = new RectangleF(rect.X, rect.Bottom - fillHeight, rect.Width, fillHeight);
-            using var fillPath = RoundedRect(fillRect, Math.Min(SingleValueBarRadius, fillHeight / 2f));
+            using var fillPath = UsageBarRenderer.RoundedRect(fillRect, Math.Min(SingleValueBarRadius, fillHeight / 2f));
             fillArea.Intersect(fillPath);
             FillLevel(g, palette, fillArea, rect, clamped);
             projectionArea.Exclude(fillArea);
@@ -200,14 +200,14 @@ internal static class DeckKeyRenderer
     /// an outline that keeps the bar's extent visible against the key background.</summary>
     private static void FillTrack(Graphics g, UsagePalette palette, RectangleF rect, float radius)
     {
-        using (var trackPath = RoundedRect(rect, radius))
+        using (var trackPath = UsageBarRenderer.RoundedRect(rect, radius))
         using (var trackBrush = new SolidBrush(DeckKeyRings.TrackColor(palette)))
             g.FillPath(trackBrush, trackPath);
 
         if (palette.TrackOutline is { } outlineColor)
         {
             var inset = RectangleF.Inflate(rect, -TrackOutlineWidth / 2f, -TrackOutlineWidth / 2f);
-            using var outlinePath = RoundedRect(inset, radius - TrackOutlineWidth / 2f);
+            using var outlinePath = UsageBarRenderer.RoundedRect(inset, radius - TrackOutlineWidth / 2f);
             using var outlinePen = new Pen(outlineColor, TrackOutlineWidth);
             g.DrawPath(outlinePen, outlinePath);
         }
@@ -288,7 +288,7 @@ internal static class DeckKeyRenderer
 
             var x = CountdownRow.X + i * (blockWidth + CountdownGap);
             var block = new RectangleF(x, CountdownRow.Y, blockWidth * filled, CountdownRow.Height);
-            using var path = RoundedRect(block, Math.Min(radius, block.Width / 2f));
+            using var path = UsageBarRenderer.RoundedRect(block, Math.Min(radius, block.Width / 2f));
             g.FillPath(brush, path);
         }
     }
@@ -322,28 +322,12 @@ internal static class DeckKeyRenderer
         g.Clip = previousClip;
     }
 
-    /// <summary>Mirrors <see cref="TrayIconFactory.CreateUnavailableIcon"/> with a dark
-    /// palette: a grey ring with a "?" centered in it.</summary>
-    private static void DrawUnavailableGlyph(Graphics g)
-    {
-        var greyColor = Color.FromArgb(180, 200, 200, 200);
-        using var pen = new Pen(greyColor, 4f * Scale);
-        var rect = new RectangleF(3 * Scale, 3 * Scale, Size - 6 * Scale, Size - 6 * Scale);
-        g.DrawEllipse(pen, rect);
-
-        var textColor = Color.FromArgb(220, 200, 200, 200);
-        using var font = new Font("Segoe UI", 16f * Scale, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var textBrush = new SolidBrush(textColor);
-        var textSize = g.MeasureString("?", font);
-        g.DrawString("?", font, textBrush, (Size - textSize.Width) / 2f, (Size - textSize.Height) / 2f);
-    }
-
     /// <summary>A key set to an account that isn't saved any more (#25): a grey person
     /// struck through - so the key doesn't silently show another account. Same grey as the
-    /// "?" of <see cref="DrawUnavailableGlyph"/>.</summary>
-    private static void DrawAccountRemovedGlyph(Graphics g)
+    /// "?" of <see cref="StatusGlyphs.DrawUnavailable"/>.</summary>
+    private static void DrawAccountRemovedGlyph(Graphics g, UsagePalette palette)
     {
-        var grey = Color.FromArgb(220, 200, 200, 200);
+        var grey = palette.UnavailableGlyph;
         using var brush = new SolidBrush(grey);
         // Head and shoulders, centred on the key.
         g.FillEllipse(brush, 72, 34, 56, 56);
@@ -363,46 +347,4 @@ internal static class DeckKeyRenderer
         using var strike = new Pen(grey, 12f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawLine(strike, 40, 40, 160, 160);
     }
-
-    /// <summary>Mirrors <see cref="TrayIconFactory.CreateWarningIcon"/>: a warning triangle
-    /// with a "!" centered in it - orange, or in the greyscale palette black with a white
-    /// outline and a white "!".</summary>
-    private static void DrawWarningGlyph(Graphics g, UsagePalette palette)
-    {
-        using var trianglePath = new GraphicsPath();
-        trianglePath.AddPolygon([
-            new PointF(Size / 2f, 3f * Scale),
-            new PointF(Size - 3f * Scale, Size - 4f * Scale),
-            new PointF(3f * Scale, Size - 4f * Scale),
-        ]);
-        trianglePath.CloseFigure();
-
-        using (var brush = new SolidBrush(palette.WarningFill))
-            g.FillPath(brush, trianglePath);
-        if (palette.WarningOutline is { } outline)
-        {
-            using var outlinePen = new Pen(outline, 2f * Scale) { LineJoin = LineJoin.Round };
-            g.DrawPath(outlinePen, trianglePath);
-        }
-
-        using var textBrush = new SolidBrush(palette.WarningGlyph);
-        using var font = new Font("Segoe UI", 15f * Scale, FontStyle.Bold, GraphicsUnit.Pixel);
-        var textSize = g.MeasureString("!", font);
-        g.DrawString("!", font, textBrush,
-            (Size - textSize.Width) / 2f,
-            (Size - textSize.Height) / 2f + 2f * Scale);
-    }
-
-    private static GraphicsPath RoundedRect(RectangleF rect, float radius)
-    {
-        var d = radius * 2f;
-        var path = new GraphicsPath();
-        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
 }
