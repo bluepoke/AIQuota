@@ -25,4 +25,18 @@ public sealed record UsageHistoryRecord(
         snapshot.CreditUsed,
         snapshot.CreditLimit,
         snapshot.CreditCurrency);
+
+    /// <summary>The record as the usage last known at <paramref name="now"/>: a window whose
+    /// reset has passed since then counts as empty again.</summary>
+    public UsageSnapshot ToSnapshot(DateTimeOffset now)
+    {
+        var sessionOver = SessionResetsAt <= now;
+        var weekOver = WeekResetsAt <= now;
+        var session = sessionOver ? 0 : Math.Clamp(Session, 0, 100);
+        var week = weekOver ? 0 : Math.Clamp(Week, 0, 100);
+        return new UsageSnapshot(
+            (int)Math.Round(session), (int)Math.Round(week),
+            sessionOver ? null : SessionResetsAt, weekOver ? null : WeekResetsAt,
+            Time, CreditUsed, CreditLimit, CreditCurrency, session, week);
+    }
 }

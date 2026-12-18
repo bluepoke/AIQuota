@@ -99,7 +99,7 @@ public sealed partial class UsageTrayContext
             IsRefreshing: background.IsFetching,
             SessionPercent: snapshot.SessionPercent,
             WeeklyPercent: snapshot.WeeklyPercent,
-            CreditPercent: CreditPercentOf(snapshot),
+            CreditPercent: snapshot.CreditPercent,
             SessionRemainingFraction: SessionRemainingFraction(snapshot),
             SessionNotStarted: snapshot.SessionResetsAt is null,
             ShowSessionRing: _showSessionRingItem.Checked,

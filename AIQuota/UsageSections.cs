@@ -26,7 +26,7 @@ internal sealed record UsageSection(
     int Sections,
     IReadOnlyList<SectionLine> Details);
 
-/// <summary>Builds the <see cref="UsageSection"/>s from a <see cref="FlyoutState"/>, in the
+/// <summary>Builds the <see cref="UsageSection"/>s from a <see cref="AccountViewState"/>, in the
 /// order they're shown: session, additional limits of the session window, week, all other
 /// additional limits, credits. Empty while logged out or before the first fetch.</summary>
 internal static class UsageSections
@@ -37,7 +37,7 @@ internal static class UsageSections
 
     public static string LimitKey(UsageLimitInfo limit) => "limit:" + limit.Key;
 
-    public static IReadOnlyList<UsageSection> Build(FlyoutState state, DateTimeOffset now)
+    public static IReadOnlyList<UsageSection> Build(AccountViewState state, DateTimeOffset now)
     {
         if (!state.LoggedIn || state.Snapshot is not { } snapshot)
             return [];
@@ -53,19 +53,19 @@ internal static class UsageSections
         // Session - with a pace marker like the week's (the same setting turns both on/off),
         // here for an even spread over the 5 hours. None before a session starts: there's no
         // clock running yet.
-        double? sessionPace = !state.SessionNotStarted && snapshot.SessionResetsAt is { } resetForPace
+        double? sessionPace = snapshot.SessionResetsAt is { } resetForPace
             ? UsageWindows.SessionPaceFraction(resetForPace, now)
             : null;
         var sessionDetails = new List<SectionLine>
         {
-            new(state.SessionNotStarted || snapshot.SessionResetsAt is not { } sessionReset
+            new(snapshot.SessionResetsAt is not { } sessionReset
                 ? Strings.FlyoutSessionNotStarted
                 : Strings.FlyoutResetLine(sessionReset, now)
                     + (state.ShowPaceMarker && sessionPace is { } sp ? Strings.PaceSuffix((int)Math.Round(sp * 100)) : "")),
         };
         AddForecast(sessionDetails, state.SessionForecast);
         AddResetOffers(sessionDetails, resetOffers.Where(o => o.IsSessionKind), now);
-        sections.Add(new UsageSection(SessionKey, Strings.FlyoutSessionTitle, snapshot.SessionPercent, state.SessionNotStarted,
+        sections.Add(new UsageSection(SessionKey, Strings.FlyoutSessionTitle, snapshot.SessionPercent, snapshot.SessionNotStarted,
             state.ShowPaceMarker ? sessionPace : null, state.SessionForecast.ProjectedPercent, UsageWindows.SessionHours, sessionDetails));
 
         sections.AddRange(limits.Where(l => l.IsSessionGroup).Select(l => LimitSection(l, now)));
@@ -86,8 +86,7 @@ internal static class UsageSections
         sections.AddRange(limits.Where(l => !l.IsSessionGroup).Select(l => LimitSection(l, now)));
 
         // Credits
-        if (state.CreditPercent is { } creditPercent &&
-            snapshot is { CreditUsed: { } used, CreditLimit: { } limit, CreditCurrency: { } currency })
+        if (snapshot is { CreditPercent: { } creditPercent, CreditUsed: { } used, CreditLimit: { } limit, CreditCurrency: { } currency })
         {
             sections.Add(new UsageSection(CreditsKey, Strings.FlyoutCreditsTitle, creditPercent, OutlineOnly: false,
                 PaceFraction: null, ProjectedPercent: null, Sections: 4, [new(Strings.CreditsAmount(used, limit, currency))]));
@@ -134,7 +133,7 @@ internal static class UsageSections
 
     /// <summary>The number of available limit resets of an account (#21), for the marker next
     /// to another account's name in the flyout; 0 without any.</summary>
-    public static int AvailableResetCount(FlyoutState state, DateTimeOffset now) =>
+    public static int AvailableResetCount(AccountViewState state, DateTimeOffset now) =>
         state.Snapshot?.LimitResets?.Offers(now).Sum(o => o.Count) ?? 0;
 
     /// <summary>Scale sections of a bar: one per hour of the session window, one per day of

@@ -8,7 +8,7 @@ namespace AIQuota;
 /// <summary>One account in the full-screen overview (#26): its state as in the flyout (with
 /// its history), its daily values for the heatmap, and when it's fetched next.</summary>
 internal sealed record OverviewAccount(
-    FlyoutState State,
+    AccountViewState State,
     IReadOnlyList<UsageHistoryRecord> History,
     IReadOnlyList<DailyUsageRecord> Days,
     DateTimeOffset? NextFetchAt)
@@ -336,7 +336,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
             var columnWidth = (innerWidth - S(8f)) / 2f;
             var ringSize = Math.Min(S(RingSize), columnWidth);
 
-            var sessionStarted = !state.SessionNotStarted && snapshot.SessionResetsAt is not null;
+            var sessionStarted = !snapshot.SessionNotStarted;
             DrawRingColumn(g, session, Strings.OverviewSessionLabel,
                 countdown: sessionStarted ? snapshot.SessionResetsAt - now : null,
                 resetLine: sessionStarted ? Strings.OverviewRingResetLine(snapshot.SessionResetsAt!.Value, now) : Strings.OverviewNotStarted,

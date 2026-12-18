@@ -8,7 +8,7 @@ namespace AIQuota;
 /// <summary>
 /// Small, freely positionable window that shows selected usage bars permanently, in addition
 /// to the tray flyout (issue #16). It draws the same <see cref="UsageSection"/>s as the flyout
-/// with the shared <see cref="UsageBarRenderer"/>, from the same <see cref="FlyoutState"/> -
+/// with the shared <see cref="UsageBarRenderer"/>, from the same <see cref="AccountViewState"/> -
 /// it never calls the API itself.
 ///
 /// <list type="bullet">
@@ -43,7 +43,7 @@ internal sealed class MiniDashboard : Form
     private const float ResizeBorder = 6f;
     private const int SnapDistance = 12;
 
-    private readonly Func<FlyoutState> _getState;
+    private readonly Func<AccountViewState> _getState;
     private readonly Func<Task> _refresh;
     private readonly Action _openFlyout;
     private readonly Action _close;
@@ -60,7 +60,7 @@ internal sealed class MiniDashboard : Form
     /// the buttons or the resize edges (non-client), and not at all while it's being moved.</summary>
     private readonly System.Windows.Forms.Timer _hoverTimer = new() { Interval = 150 };
 
-    private FlyoutState _state;
+    private AccountViewState _state;
     private FlyoutPalette _palette = FlyoutPalette.For(SystemTheme.IsLightTaskbar());
     private UsagePalette _usage = UsagePalette.Standard(SystemTheme.IsLightTaskbar());
     private float _scale = 1f;
@@ -104,7 +104,7 @@ internal sealed class MiniDashboard : Form
     /// <param name="close">Called for the close button and "Close" in the window's menu; the
     /// owner hides the window and remembers that it's closed.</param>
     /// <param name="save">Persists <paramref name="settings"/> after every change.</param>
-    public MiniDashboard(Func<FlyoutState> getState, Func<Task> refresh, Action openFlyout, Action close,
+    public MiniDashboard(Func<AccountViewState> getState, Func<Task> refresh, Action openFlyout, Action close,
         MiniDashboardSettings settings, Action<MiniDashboardSettings> save)
     {
         _getState = getState;
@@ -390,7 +390,7 @@ internal sealed class MiniDashboard : Form
 
     /// <summary><see cref="SelectedSections(DateTimeOffset)"/> for any account shown, with
     /// that account's bar selection.</summary>
-    private List<UsageSection> SelectedSections(FlyoutState state, DateTimeOffset now)
+    private List<UsageSection> SelectedSections(AccountViewState state, DateTimeOffset now)
     {
         var all = UsageSections.Build(state, now);
         var bars = _settings.BarsFor(state.AccountKey);
@@ -403,7 +403,7 @@ internal sealed class MiniDashboard : Form
     /// <summary>The accounts shown: the active one, and with "All monitored accounts" every
     /// other monitored one (#18) - in the account list's order, so switching accounts doesn't
     /// reorder them.</summary>
-    private IReadOnlyList<FlyoutState> ShownAccounts =>
+    private IReadOnlyList<AccountViewState> ShownAccounts =>
         _settings.ShowAllAccounts && _state.Others.Count > 0
             ? [.. _state.Others.Append(_state).OrderBy(a => a.AccountOrder)]
             : [_state];
@@ -411,7 +411,7 @@ internal sealed class MiniDashboard : Form
     /// <summary>Status of an account in a group: "Please log in again" for a saved account
     /// whose sign-in expired (its status text says so), "Refreshing…", or the last update or
     /// error.</summary>
-    private static string StatusOf(FlyoutState state) =>
+    private static string StatusOf(AccountViewState state) =>
         state.IsRefreshing && state.LoggedIn ? Strings.FlyoutRefreshing : state.StatusText;
 
     private string StatusText => _state.IsRefreshing ? Strings.FlyoutRefreshing : _state.StatusText;
@@ -510,7 +510,7 @@ internal sealed class MiniDashboard : Form
 
     /// <summary>Under an account's compact rows: what went wrong, if its last fetch failed.
     /// Returns the y below it.</summary>
-    private float DrawErrorLine(Graphics? g, FlyoutState state, float left, float y, float width)
+    private float DrawErrorLine(Graphics? g, AccountViewState state, float left, float y, float width)
     {
         if (!state.HasError)
             return y;
@@ -522,7 +522,7 @@ internal sealed class MiniDashboard : Form
     /// account - its name (and status, unless it's simply up to date) followed by its selected
     /// bars, compact or expanded. In the compact layout with a single bar per account, each
     /// account is just one row, labelled with its name. Returns the y below the last group.</summary>
-    private float DrawAccountGroups(Graphics? g, UsageBarRenderer bars, IReadOnlyList<FlyoutState> accounts,
+    private float DrawAccountGroups(Graphics? g, UsageBarRenderer bars, IReadOnlyList<AccountViewState> accounts,
         float left, float width, float y, DateTimeOffset now)
     {
         var groups = accounts
@@ -600,7 +600,7 @@ internal sealed class MiniDashboard : Form
             ? string.Join(". ", accounts.Select(a => $"{a.AccountLabel}: {Describe(a)}"))
             : Describe(_state);
 
-        string Describe(FlyoutState state)
+        string Describe(AccountViewState state)
         {
             if (!state.LoggedIn)
                 return Strings.MenuNotLoggedIn;

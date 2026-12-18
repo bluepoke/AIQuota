@@ -120,7 +120,7 @@ public sealed partial class UsageTrayContext
             _backgroundAccounts[account.Key].DeckOnly = !account.MonitorInBackground;
 
         SyncAccountIcons();
-        UpdateFlyout();
+        UpdateViews();
         PublishDeckStatus();
     }
 
@@ -163,7 +163,7 @@ public sealed partial class UsageTrayContext
         var account = background.Account;
         background.IsFetching = true;
         RenderBackgroundIcon(background);
-        UpdateFlyout();
+        UpdateViews();
         PublishDeckStatus();
         try
         {
@@ -219,7 +219,7 @@ public sealed partial class UsageTrayContext
         {
             background.IsFetching = false;
             RenderBackgroundIcon(background);
-            UpdateFlyout();
+            UpdateViews();
             PublishDeckStatus();
         }
     }
@@ -242,11 +242,6 @@ public sealed partial class UsageTrayContext
             last.Time, last.CreditUsed, last.CreditLimit, last.CreditCurrency, session, week);
     }
 
-    private static int? CreditPercentOf(UsageSnapshot snapshot) =>
-        snapshot is { CreditUsed: { } used, CreditLimit: > 0 and { } limit }
-            ? (int)Math.Round(Math.Clamp(used / limit * 100m, 0, 100))
-            : null;
-
     /// <summary>Fraction of the session window still left (see <see
     /// cref="ComputeSessionRemainingFraction"/>), for a background account's icon.</summary>
     private static double SessionRemainingFraction(UsageSnapshot snapshot) =>
@@ -256,9 +251,9 @@ public sealed partial class UsageTrayContext
 
     /// <summary>The other monitored accounts for the flyout and mini dashboard, in the account
     /// list's order.</summary>
-    private List<FlyoutState> BuildOtherAccountStates()
+    private List<AccountViewState> BuildOtherAccountStates()
     {
-        var states = new List<FlyoutState>();
+        var states = new List<AccountViewState>();
         foreach (var account in _accounts)
         {
             if (!_backgroundAccounts.TryGetValue(account.Key, out var background) || background.DeckOnly)
@@ -269,14 +264,12 @@ public sealed partial class UsageTrayContext
                 : background.Status == UsageFetchStatus.NetworkError ? FetchErrorText(background.ErrorText)
                 : background.Status is null || snapshot is null ? Strings.FlyoutRefreshing
                 : Strings.StatusUpdated(snapshot.FetchedAt);
-            states.Add(new FlyoutState(
+            states.Add(new AccountViewState(
                 LoggedIn: account.HasToken,
                 AccountLabel: account.DisplayName ?? Strings.AccountUnnamed,
                 StatusText: status,
                 IsRefreshing: background.IsFetching,
                 Snapshot: snapshot,
-                CreditPercent: snapshot is null ? null : CreditPercentOf(snapshot),
-                SessionNotStarted: snapshot is { SessionResetsAt: null },
                 ShowPaceMarker: _showWeeklyPaceItem.Checked,
                 SessionForecast: background.SessionForecast,
                 WeeklyForecast: background.WeeklyForecast,
@@ -431,7 +424,7 @@ public sealed partial class UsageTrayContext
             double? pace = _showWeeklyPaceItem.Checked && snapshot.WeeklyResetsAt is { } weekReset
                 ? UsageWindows.WeeklyPaceFraction(weekReset, now)
                 : null;
-            var credit = CreditPercentOf(snapshot);
+            var credit = snapshot.CreditPercent;
             var values = new TrayIconValues(snapshot.SessionPercent, snapshot.WeeklyPercent, credit, ring, sessionNotStarted, pace);
             icon = TrayIconFactory.CreateUsageIcon(palette, values, refreshing: background.IsFetching, HasUpdate);
 

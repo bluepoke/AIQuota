@@ -41,7 +41,7 @@ public sealed partial class UsageTrayContext
     /// each with its history, daily values and next fetch.</summary>
     private OverviewState BuildOverviewState()
     {
-        var active = BuildFlyoutState();
+        var active = BuildActiveViewState();
         DateTimeOffset? nextActiveFetch = _active is null ? null : _backoffs.WaitingUntil(_active.Key, _nextPollAt) ?? _nextPollAt;
         var accounts = new List<OverviewAccount>
         {

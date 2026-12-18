@@ -418,7 +418,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 ActivateAccount(account);
             else
                 LoadActiveAccount();
-            UpdateFlyout();
+            UpdateViews();
             succeeded = true;
 
             if (message is not null)
@@ -596,7 +596,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (_lastFailure is { } failure)
             ApplyResult(failure);
         RedrawBackgroundIcons();
-        UpdateFlyout();
+        UpdateViews();
     }
 
     /// <summary>Makes the account the active one. It's only fetched right away if its values
@@ -610,7 +610,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (account != _active)
         {
             ActivateAccount(account);
-            UpdateFlyout();
+            UpdateViews();
         }
 
         if (!account.HasToken)
@@ -633,7 +633,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             return;
         }
         ApplyResult(UsageFetchResult.ForRateLimiting());
-        UpdateFlyout();
+        UpdateViews();
     }
 
     /// <summary>Successfully fetched within the poll interval, and the last fetch didn't
@@ -656,7 +656,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         UpdateAccountMenu();
         if (_currentIconKind == IconKind.Usage && _lastUsageSnapshot is { } snapshot)
             ApplyUsageTooltip(snapshot);
-        UpdateFlyout();
+        UpdateViews();
     }
 
     /// <summary>Removes the active account (its token; the history stays) and switches to
@@ -672,7 +672,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
         RemoveAccountEntry(account);
         ActivateAccount(_accounts.FirstOrDefault(a => a.HasToken) ?? _accounts.FirstOrDefault());
-        UpdateFlyout();
+        UpdateViews();
         await RefreshUnlessWaitingAsync();
     }
 
@@ -823,7 +823,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             (background.SessionForecast, background.WeeklyForecast) = (UsageForecast.None, UsageForecast.None);
         if (_currentIconKind == IconKind.Usage && _lastUsageSnapshot is { } snapshot)
             ApplyUsageTooltip(snapshot);
-        UpdateFlyout();
+        UpdateViews();
     }
 
     private void OnToggleStartup(object? sender, EventArgs e)
@@ -844,7 +844,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         {
             ApplyAccessibilityMenuState();
             RedrawIconForCurrentState();
-            UpdateFlyout();
+            UpdateViews();
         }
     }
 
@@ -863,7 +863,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         Flyout.Toggle(Cursor.Position);
     }
 
-    private UsageFlyout Flyout => _flyout ??= new UsageFlyout(BuildFlyoutState, RefreshAsync, ShowMiniDashboard, ShowHeatmap)
+    private UsageFlyout Flyout => _flyout ??= new UsageFlyout(BuildActiveViewState, RefreshAsync, ShowMiniDashboard, ShowHeatmap)
     {
         CreateAccountItems = () => CreateAccountItems(withManagement: false),
         SwitchAccount = key => _ = SwitchAccountByKeyAsync(key),
@@ -882,7 +882,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// it's open, so it reopens on the next start.</summary>
     private void ShowMiniDashboard()
     {
-        _miniDashboard ??= new MiniDashboard(BuildFlyoutState, RefreshAsync,
+        _miniDashboard ??= new MiniDashboard(BuildActiveViewState, RefreshAsync,
             openFlyout: OpenFlyoutAtIcon,
             close: CloseMiniDashboard,
             _miniDashboardSettings, settings => settings.Save())
@@ -954,7 +954,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     /// <summary>Re-reads the state of the flyout and the mini dashboard, if they have been
     /// created - each only repaints while it's open.</summary>
-    private void UpdateFlyout()
+    private void UpdateViews()
     {
         _flyout?.UpdateState();
         _miniDashboard?.UpdateState();
@@ -962,14 +962,12 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _overview?.UpdateState();
     }
 
-    private FlyoutState BuildFlyoutState() => new(
+    private AccountViewState BuildActiveViewState() => new(
         LoggedIn: IsLoggedIn,
         AccountLabel: _active?.DisplayName,
         StatusText: _statusItem.Text ?? "",
         IsRefreshing: _refreshInProgress,
         Snapshot: _lastUsageSnapshot,
-        CreditPercent: _lastCreditPercent,
-        SessionNotStarted: SessionNotStarted,
         ShowPaceMarker: _showWeeklyPaceItem.Checked,
         SessionForecast: _sessionForecast,
         WeeklyForecast: _weeklyForecast,
@@ -1005,7 +1003,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             if (_currentIconKind == IconKind.Usage)
                 ApplyUsageTooltip(snapshot);
         }
-        UpdateFlyout();
+        UpdateViews();
     }
 
     /// <summary>Switches the accessibility mode (greyscale palette) and redraws the tray icon,
@@ -1016,7 +1014,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         Preferences.AccessibilityMode.IsEnabled = _accessibilityModeEnabled;
         ApplyAccessibilityMenuState();
         RedrawIconForCurrentState();
-        UpdateFlyout();
+        UpdateViews();
     }
 
     /// <summary>The menu entry shows the saved choice, or - while Windows High Contrast forces
@@ -1171,7 +1169,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         finally
         {
             _refreshInProgress = false;
-            UpdateFlyout();
+            UpdateViews();
         }
     }
 
@@ -1182,7 +1180,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _currentIconKind = IconKind.Refreshing;
             SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, TrayValues, refreshing: true, HasUpdate));
         }
-        UpdateFlyout();
+        UpdateViews();
 
         if (_active is not { } account)
         {
@@ -1301,7 +1299,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _lastWeeklyResetsAt = snapshot.WeeklyResetsAt;
         _lastUsageSnapshot = snapshot;
 
-        var creditPercent = CreditPercentOf(snapshot);
+        var creditPercent = snapshot.CreditPercent;
         _lastCreditPercent = creditPercent;
 
         UpdateForecasts(snapshot);

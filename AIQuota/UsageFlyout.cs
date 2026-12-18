@@ -5,38 +5,6 @@ using AIQuota.Localization;
 
 namespace AIQuota;
 
-/// <summary>Everything the flyout shows, pulled from <see cref="UsageTrayContext"/> whenever
-/// it opens or the usage state changes - the flyout itself never calls the API.</summary>
-internal sealed record FlyoutState(
-    bool LoggedIn,
-    string? AccountLabel,
-    string StatusText,
-    bool IsRefreshing,
-    UsageSnapshot? Snapshot,
-    int? CreditPercent,
-    bool SessionNotStarted,
-    bool ShowPaceMarker,
-    UsageForecast SessionForecast,
-    UsageForecast WeeklyForecast,
-    IReadOnlyList<UsageHistoryRecord> History,
-    bool Greyscale = false,
-    bool HasError = false,
-    // The active account (SavedAccount.Key), e.g. for the mini dashboard's bar selection per
-    // account; null without one.
-    string? AccountKey = null,
-    // More than one account is saved: the flyout and mini dashboard offer switching, and the
-    // mini dashboard names the account.
-    bool CanSwitchAccount = false,
-    // The other monitored accounts (#18), each as its own state (without history), in the
-    // account list's order: summary rows in the flyout, groups in the mini dashboard.
-    IReadOnlyList<FlyoutState>? OtherAccounts = null,
-    // The account's position in the account list, so views showing several accounts keep a
-    // fixed order regardless of which one is active.
-    int AccountOrder = 0)
-{
-    public IReadOnlyList<FlyoutState> Others => OtherAccounts ?? [];
-}
-
 /// <summary>
 /// Small borderless panel shown next to the tray icon on left-click, like the Windows volume
 /// and network flyouts: the current usage at a readable size (session, week with its pace
@@ -68,7 +36,7 @@ internal sealed class UsageFlyout : Form
     /// running) - a few missed 5-minute polls still count as one line.</summary>
     private static readonly TimeSpan ChartGap = TimeSpan.FromMinutes(20);
 
-    private readonly Func<FlyoutState> _getState;
+    private readonly Func<AccountViewState> _getState;
     private readonly Func<Task> _refresh;
     private readonly Action _openMiniDashboard;
     private readonly Action _openHeatmap;
@@ -80,7 +48,7 @@ internal sealed class UsageFlyout : Form
     private readonly System.Windows.Forms.Timer _clockTimer = new() { Interval = 30_000 };
     private readonly System.Windows.Forms.Timer _reactivateCheck = new() { Interval = 150 };
 
-    private FlyoutState _state;
+    private AccountViewState _state;
     private FlyoutPalette _palette = FlyoutPalette.For(SystemTheme.IsLightTaskbar());
     private UsagePalette _usage = UsagePalette.Standard(SystemTheme.IsLightTaskbar());
     private float _scale = 1f;
@@ -141,7 +109,7 @@ internal sealed class UsageFlyout : Form
 
     /// <param name="openMiniDashboard">Opens the mini dashboard (header button next to refresh).</param>
     /// <param name="openHeatmap">Opens the yearly heatmap (button next to the chart's title).</param>
-    public UsageFlyout(Func<FlyoutState> getState, Func<Task> refresh, Action openMiniDashboard, Action openHeatmap)
+    public UsageFlyout(Func<AccountViewState> getState, Func<Task> refresh, Action openMiniDashboard, Action openHeatmap)
     {
         _getState = getState;
         _refresh = refresh;

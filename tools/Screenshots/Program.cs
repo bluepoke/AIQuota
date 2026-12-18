@@ -256,11 +256,11 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
     var flyoutType = asm.GetType("AIQuota.UsageFlyout")!;
     var dashboardType = asm.GetType("AIQuota.MiniDashboard")!;
     var settingsType = asm.GetType("AIQuota.MiniDashboardSettings")!;
-    var stateType = asm.GetType("AIQuota.FlyoutState")!;
+    var stateType = asm.GetType("AIQuota.AccountViewState")!;
     var paletteType = asm.GetType("AIQuota.FlyoutPalette")!;
 
     object State(bool greyscale) => Activator.CreateInstance(stateType,
-        true, Account, Strings.StatusUpdated(snapshot.FetchedAt), false, snapshot, 25, false, true,
+        true, Account, Strings.StatusUpdated(snapshot.FetchedAt), false, snapshot, true,
         new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78),
         (IReadOnlyList<UsageHistoryRecord>)history, greyscale, false, null, false, null, 0)!;
     Delegate Getter(object state) => Delegate.CreateDelegate(typeof(Func<>).MakeGenericType(stateType), new Holder(state),
@@ -346,7 +346,7 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
     object AccountState(bool loggedIn, string name, string status, UsageSnapshot? accountSnapshot, IReadOnlyList<UsageHistoryRecord> accountHistory,
         UsageForecast session, UsageForecast week, string key, int order, Array? others) =>
         Activator.CreateInstance(stateType,
-            loggedIn, name, status, false, accountSnapshot, accountSnapshot == snapshot ? 25 : null, false, true,
+            loggedIn, name, status, false, accountSnapshot, true,
             session, week, accountHistory, false, false, key, true, others, order)!;
     var otherAccounts = Array.CreateInstance(stateType, 2);
     otherAccounts.SetValue(AccountState(true, "Work", Strings.StatusUpdated(workSnapshot.FetchedAt), workSnapshot, [],
@@ -415,7 +415,7 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
     resetOthers.SetValue(AccountState(true, "Work", Strings.StatusUpdated(workSnapshot.FetchedAt), workResetSnapshot, [],
         UsageForecast.None, new UsageForecast(ForecastKind.Limit, TimeSpan.FromHours(30), 100), "work", 1, null), 0);
     var resetState = Activator.CreateInstance(stateType,
-        true, "Private", Strings.StatusUpdated(snapshot.FetchedAt), false, resetSnapshot, 25, false, true,
+        true, "Private", Strings.StatusUpdated(snapshot.FetchedAt), false, resetSnapshot, true,
         new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78),
         (IReadOnlyList<UsageHistoryRecord>)history, false, false, "private", true, resetOthers, 0)!;
     foreach (var light in new[] { false, true })
@@ -506,7 +506,7 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
     // Two accounts on a 1920×1080 monitor: "Private" (credits, an Opus limit, a weekly limit
     // reset, a session forecast that reaches the limit) and "Work" (a week heading for its limit
     // at the current rate, with a shorter history).
-    var stateType = asm.GetType("AIQuota.FlyoutState")!;
+    var stateType = asm.GetType("AIQuota.AccountViewState")!;
     var accountType = asm.GetType("AIQuota.OverviewAccount")!;
     var overviewStateType = asm.GetType("AIQuota.OverviewState")!;
     var overviewType = asm.GetType("AIQuota.FullScreenOverview")!;
@@ -527,18 +527,18 @@ double WeeklyPacePercent() => (1 - (weeklyReset - now) / TimeSpan.FromDays(7)) *
     var workDays = days.Where(d => today.DayNumber - d.Date.DayNumber < 150).ToList();
 
     object OverviewAccount(string name, string key, int order, UsageSnapshot accountSnapshot, IReadOnlyList<UsageHistoryRecord> accountHistory,
-        IReadOnlyList<DailyUsageRecord> accountDays, UsageForecast session, UsageForecast week, int? credits, TimeSpan nextFetch) =>
+        IReadOnlyList<DailyUsageRecord> accountDays, UsageForecast session, UsageForecast week, TimeSpan nextFetch) =>
         Activator.CreateInstance(accountType,
             Activator.CreateInstance(stateType,
-                true, name, Strings.StatusUpdated(accountSnapshot.FetchedAt), false, accountSnapshot, credits, false, true,
+                true, name, Strings.StatusUpdated(accountSnapshot.FetchedAt), false, accountSnapshot, true,
                 session, week, accountHistory, false, false, key, true, null, order)!,
             accountHistory, accountDays, (DateTimeOffset?)(now + nextFetch))!;
     var overviewAccounts = Array.CreateInstance(accountType, 2);
     overviewAccounts.SetValue(OverviewAccount("Private", "private", 0, privateSnapshot, history, days,
-        new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78), 25,
+        new UsageForecast(ForecastKind.Limit, TimeSpan.FromMinutes(38), 100), new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 78),
         TimeSpan.FromMinutes(3)), 0);
     overviewAccounts.SetValue(OverviewAccount("Work", "work", 1, workSnapshot, workHistory, workDays,
-        new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 34), new UsageForecast(ForecastKind.Limit, TimeSpan.FromHours(30), 100), null,
+        new UsageForecast(ForecastKind.ResetFirst, ProjectedPercent: 34), new UsageForecast(ForecastKind.Limit, TimeSpan.FromHours(30), 100),
         TimeSpan.FromMinutes(4)), 1);
     var overviewState = Activator.CreateInstance(overviewStateType, overviewAccounts, false)!;
     var overviewGetter = Delegate.CreateDelegate(typeof(Func<>).MakeGenericType(overviewStateType), new Holder(overviewState),
