@@ -85,13 +85,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// already notified isn't notified again - and doesn't carry over to another account.</summary>
     private sealed class AlertState
     {
-        public bool SessionWarningShown;
-        public bool WeeklyWarningShown;
+        /// <summary>The session, the week and the additional limits that were warned about, by
+        /// their <see cref="UsageSection.Key"/>.</summary>
+        public readonly ThresholdWarnings Warnings = new(WarnThresholdPercent);
         public bool SessionForecastWarningShown;
-
-        /// <summary>Keys of the additional limits (<see cref="UsageLimitInfo"/>) whose warning
-        /// has been shown, until they drop below the threshold again.</summary>
-        public readonly HashSet<string> LimitWarningsShown = [];
 
         /// <summary>The limit reset notifications shown (#21), "available:&lt;grant id&gt;" and
         /// "expiring:&lt;grant id&gt;" - loaded from and saved to the registry, since unlike a
@@ -1579,45 +1576,27 @@ public sealed partial class UsageTrayContext : ApplicationContext
         var accountKey = account.Key;
         string AlertText(string text) => MultipleAccounts ? $"{account.DisplayName ?? Strings.AccountUnnamed}: {text}" : text;
 
-        if (snapshot.SessionPercent >= WarnThresholdPercent && !alerts.SessionWarningShown)
+        var now = DateTimeOffset.Now;
+        if (alerts.Warnings.ShouldWarn(UsageSections.SessionKey, snapshot.SessionPercent, snapshot.SessionResetsAt, now))
         {
             _notifier.ShowUsageAlert(UsageAlert.Session,
                 AlertText(Strings.NotificationSessionWarning(snapshot.SessionPercent, snapshot.SessionResetsAt)), snapshot.SessionResetsAt,
                 accountKey: accountKey);
-            alerts.SessionWarningShown = true;
-        }
-        else if (snapshot.SessionPercent < WarnThresholdPercent)
-        {
-            alerts.SessionWarningShown = false;
         }
 
-        if (snapshot.WeeklyPercent >= WarnThresholdPercent && !alerts.WeeklyWarningShown)
+        if (alerts.Warnings.ShouldWarn(UsageSections.WeekKey, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt, now))
         {
             _notifier.ShowUsageAlert(UsageAlert.Weekly,
                 AlertText(Strings.NotificationWeeklyWarning(snapshot.WeeklyPercent, snapshot.WeeklyResetsAt)), snapshot.WeeklyResetsAt,
                 accountKey: accountKey);
-            alerts.WeeklyWarningShown = true;
-        }
-        else if (snapshot.WeeklyPercent < WarnThresholdPercent)
-        {
-            alerts.WeeklyWarningShown = false;
         }
 
-        // Additional limits: once per limit, until it drops below the threshold again (or
-        // is no longer reported).
         var limits = snapshot.AdditionalLimits ?? [];
-        alerts.LimitWarningsShown.IntersectWith(limits.Select(l => l.Key));
+        alerts.Warnings.KeepOnly([UsageSections.SessionKey, UsageSections.WeekKey, .. limits.Select(UsageSections.LimitKey)]);
         foreach (var limit in limits)
         {
-            if (limit.RoundedPercent >= WarnThresholdPercent)
-            {
-                if (alerts.LimitWarningsShown.Add(limit.Key))
-                    _notifier.ShowUsageAlert(UsageAlert.AdditionalLimit, AlertText(Strings.NotificationLimitWarning(limit)), limit.ResetsAt, limit.Key, accountKey);
-            }
-            else
-            {
-                alerts.LimitWarningsShown.Remove(limit.Key);
-            }
+            if (alerts.Warnings.ShouldWarn(UsageSections.LimitKey(limit), limit.RoundedPercent, limit.ResetsAt, now))
+                _notifier.ShowUsageAlert(UsageAlert.AdditionalLimit, AlertText(Strings.NotificationLimitWarning(limit)), limit.ResetsAt, limit.Key, accountKey);
         }
 
         if (sessionForecast.LimitIn is { } limitIn && limitIn <= ForecastWarnWithin)
