@@ -289,6 +289,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
         // Tooltips: only the limit reset lines (#21) have one.
         var menu = new ContextMenuStrip { ShowItemToolTips = true };
+        // With the limit resets that are still available now: the last fetch may be a while
+        // ago, e.g. while the PC is offline (#21).
+        menu.Opening += (_, _) => ShowLimitMenuItems();
         menu.Items.Add(_accountMenu);
         menu.Items.Add(_sessionItem);
         menu.Items.Add(_sessionForecastItem);
@@ -1350,13 +1353,18 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _creditsItem.Visible = false;
         }
 
-        ApplyLimitMenuItems(snapshot.AdditionalLimits ?? [], snapshot.LimitResets?.Offers(DateTimeOffset.Now) ?? []);
+        ShowLimitMenuItems();
 
         _statusItem.Text = Strings.StatusUpdated(snapshot.FetchedAt);
 
         if (live)
             MaybeWarn(snapshot);
     }
+
+    /// <summary>The additional limits of the last known usage, and its limit resets that
+    /// haven't ended yet.</summary>
+    private void ShowLimitMenuItems() => ApplyLimitMenuItems(
+        _lastUsageSnapshot?.AdditionalLimits ?? [], _lastUsageSnapshot?.LimitResets?.Offers(DateTimeOffset.Now) ?? []);
 
     /// <summary>One disabled menu line per additional limit (e.g. a model's weekly limit):
     /// limits of the session window right under the session entries, all others under the
