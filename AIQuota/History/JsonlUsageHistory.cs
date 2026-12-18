@@ -95,6 +95,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
         _missedByDaily.Clear();
         Load();
         LoadDaily();
+        CatchUpDaily();
     }
 
     public IReadOnlyList<UsageHistoryRecord> Query(DateTimeOffset from, DateTimeOffset to) =>
@@ -209,14 +210,39 @@ public sealed class JsonlUsageHistory : IUsageHistory
 
         _missedByDaily.Add((previous, record));
         LoadDaily();
-        foreach (var missed in _missedByDaily)
+        CatchUpDaily();
+    }
+
+    /// <summary>Adds what the daily file as just read doesn't have, because it couldn't be read
+    /// before: this run's samples, and those of earlier runs that ended before it could, from
+    /// the raw history. As long as it's still unreadable, this run's samples are only shown.</summary>
+    private void CatchUpDaily()
+    {
+        var lastSaved = _daily.Count > 0 ? _daily[^1].Date : (DateOnly?)null;
+        foreach (var (previous, record) in _missedByDaily)
+            AddToDay(previous, record);
+        if (_dailyUnreadable)
+            return;
+
+        var changed = _missedByDaily.Count > 0;
+        _missedByDaily.Clear();
+        // Only the last day that was saved, which may be incomplete, and later ones.
+        foreach (var raw in DailyUsageAggregator.Build(_records, _zone).Where(d => d.Date >= lastSaved))
         {
-            var day = AddToDay(missed.Previous, missed.Record);
-            if (!_dailyUnreadable)
-                SaveDay(day);
+            var index = _daily.FindIndex(d => d.Date == raw.Date);
+            var day = index < 0 ? raw : DailyUsageAggregator.Merge(_daily[index], raw);
+            if (index < 0)
+                _daily.Add(day);
+            else if (day != _daily[index])
+                _daily[index] = day;
+            else
+                continue;
+            changed = true;
         }
-        if (!_dailyUnreadable)
-            _missedByDaily.Clear();
+        if (!changed)
+            return;
+        _daily.Sort((a, b) => a.Date.CompareTo(b.Date));
+        TrimDaily(rewriteAnyway: true);
     }
 
     private DailyUsageRecord AddToDay(UsageHistoryRecord? previous, UsageHistoryRecord record)
@@ -298,7 +324,6 @@ public sealed class JsonlUsageHistory : IUsageHistory
                 }
             }
             _daily = [.. byDate.Values.OrderBy(d => d.Date)];
-            needsRewrite |= AddDaysMissedLastTime();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -308,19 +333,6 @@ public sealed class JsonlUsageHistory : IUsageHistory
         }
 
         TrimDaily(needsRewrite);
-    }
-
-    /// <summary>Adds later days that only the raw history has: the daily file was unreadable
-    /// until the app exited. Not while this run's own missed samples are still to be added
-    /// (see <see cref="AppendDaily"/>). Returns whether there were any.</summary>
-    private bool AddDaysMissedLastTime()
-    {
-        if (_missedByDaily.Count > 0 || _daily.Count == 0)
-            return false;
-        var last = _daily[^1].Date;
-        var missed = DailyUsageAggregator.Build(_records, _zone).Where(d => d.Date > last).ToList();
-        _daily.AddRange(missed);
-        return missed.Count > 0;
     }
 
     /// <summary>Drops days beyond <see cref="DailyRetention"/> and compacts the daily file to

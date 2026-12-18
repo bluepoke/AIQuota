@@ -86,6 +86,16 @@ public static class DailyUsageAggregator
         return days;
     }
 
+    /// <summary>The same day from two sources that may each lack some of its samples: the
+    /// higher values of both.</summary>
+    public static DailyUsageRecord Merge(DailyUsageRecord a, DailyUsageRecord b) => a with
+    {
+        WeekPoints = Math.Max(a.WeekPoints, b.WeekPoints),
+        SessionPeak = Math.Max(a.SessionPeak, b.SessionPeak),
+        HourMask = a.HourMask | b.HourMask,
+        WeekResetsAt = a.WeekResetsAt ?? b.WeekResetsAt,
+    };
+
     private static bool SameWindow(DateTimeOffset? a, DateTimeOffset? b) =>
         a is { } x && b is { } y ? (x - y).Duration() <= SameWindowTolerance : a is null && b is null;
 }
