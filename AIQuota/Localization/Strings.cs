@@ -415,6 +415,22 @@ public static class Strings
     public static string UpdateHelperClosed(int exitCode) => T(
         $"Das Hilfsskript für das Update wurde sofort beendet (Exitcode {exitCode}). Möglicherweise blockiert es die Sicherheitssoftware deines Systems.",
         $"The update helper closed immediately (exit code {exitCode}). Your system's security software may be blocking it.");
+    /// <summary>The console window that replaces the exe once the app has exited.</summary>
+    internal static UpdateScriptTexts UpdateScriptTexts => new(
+        Title: T("AIQuota-Update", "AIQuota update"),
+        Waiting: T("Warte, bis AIQuota beendet ist...", "Waiting for AIQuota to close..."),
+        Installing: T("Die neue Version wird installiert...", "Installing the new version..."),
+        Installed: T("Update installiert. AIQuota wird gestartet...", "Update installed. Starting AIQuota..."),
+        Complete: T("Update abgeschlossen.", "Update complete."),
+        Failed: T(
+            "Update fehlgeschlagen: AIQuota.exe konnte nicht ersetzt werden (möglicherweise wird die Datei noch verwendet oder der Datenträger ist voll).",
+            "Update failed: could not replace AIQuota.exe (it may still be in use, or the disk may be full)."),
+        RetryHint: T(
+            "Du kannst das Update über das Tray-Menü von AIQuota erneut versuchen oder es hier manuell herunterladen:",
+            "You can retry the update from the AIQuota tray menu, or update manually from:"),
+        ClosingIn: T(
+            "Dieses Fenster schließt sich automatisch in {0,2} Sekunde(n)... ",
+            "This window will close automatically in {0,2} second(s)... "));
 
     public static string StatusPromptLogin => T("Rechtsklick > Anmelden", "Right-click > Log in");
     public static string StatusPleaseReauth => T("Bitte erneut anmelden", "Please log in again");

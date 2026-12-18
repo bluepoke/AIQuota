@@ -66,7 +66,8 @@ public static class SelfUpdater
         var scriptPath = Path.Combine(stagingDir, "apply-update.ps1");
         UpdateScript.Write(scriptPath, new UpdateScriptParameters(
             Environment.ProcessId, newExePath, currentExePath, stagingDir, logPath,
-            Program.PostUpdateRelaunchArgument, $"{AppInfo.RepositoryUrl}/releases/latest"));
+            Program.PostUpdateRelaunchArgument, $"{AppInfo.RepositoryUrl}/releases/latest",
+            Strings.UpdateScriptTexts));
 
         Process helper;
         try

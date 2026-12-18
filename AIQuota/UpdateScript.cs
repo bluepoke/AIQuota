@@ -9,9 +9,21 @@ namespace AIQuota;
 /// <param name="TargetExe">The installed exe, replaced and then started.</param>
 /// <param name="RelaunchArgument">Passed to the exe when it's started again.</param>
 /// <param name="ManualDownloadUrl">Shown when the exe couldn't be replaced.</param>
+/// <param name="Texts">What the script's window says.</param>
 internal sealed record UpdateScriptParameters(
     int ProcessId, string SourceExe, string TargetExe, string StagingDirectory, string LogPath,
-    string RelaunchArgument, string ManualDownloadUrl);
+    string RelaunchArgument, string ManualDownloadUrl, UpdateScriptTexts Texts);
+
+/// <summary>The texts of the script's window, in the app's language.</summary>
+/// <param name="Title">Window title and heading.</param>
+/// <param name="Failed">The exe couldn't be replaced.</param>
+/// <param name="RetryHint">Follows <paramref name="Failed"/>; the download address comes
+/// after it.</param>
+/// <param name="ClosingIn">Countdown until the window closes, with a placeholder for the
+/// seconds left ("{0,2}").</param>
+internal sealed record UpdateScriptTexts(
+    string Title, string Waiting, string Installing, string Installed, string Complete,
+    string Failed, string RetryHint, string ClosingIn);
 
 /// <summary>The PowerShell helper script of <see cref="SelfUpdater"/>: waits for the app to
 /// exit, replaces its exe and starts it again. Free of WinForms, so the tests can link it.</summary>
@@ -26,7 +38,7 @@ internal static class UpdateScript
     {
         return $$"""
             try { Start-Transcript -Path '{{Escape(p.LogPath)}}' -Append | Out-Null } catch {}
-            $Host.UI.RawUI.WindowTitle = 'AIQuota update'
+            $Host.UI.RawUI.WindowTitle = '{{Escape(p.Texts.Title)}}'
             # Not the folder that's deleted below - also because the app, when it's started
             # again, takes over this one as its own and would keep it in use.
             Set-Location $env:TEMP
@@ -45,12 +57,12 @@ internal static class UpdateScript
                 [AIQuota.Win32ForceForeground]::SetForegroundWindow($consoleWindow) | Out-Null
             } catch {}
 
-            Write-Host 'AIQuota update'
-            Write-Host '-------------'
-            Write-Host 'Waiting for AIQuota to close...'
+            Write-Host '{{Escape(p.Texts.Title)}}'
+            Write-Host '{{new string('-', p.Texts.Title.Length)}}'
+            Write-Host '{{Escape(p.Texts.Waiting)}}'
             Wait-Process -Id {{p.ProcessId}} -Timeout 30 -ErrorAction SilentlyContinue
 
-            Write-Host 'Installing the new version...'
+            Write-Host '{{Escape(p.Texts.Installing)}}'
             # Copied next to the installed exe first and then swapped: copying over it directly
             # would leave no working exe if it breaks off, e.g. on a full disk.
             $target = '{{Escape(p.TargetExe)}}'
@@ -78,12 +90,12 @@ internal static class UpdateScript
             Remove-Item -LiteralPath "$target.new", "$target.old" -Force -ErrorAction SilentlyContinue
 
             if ($copied) {
-                Write-Host 'Update installed. Starting AIQuota...'
+                Write-Host '{{Escape(p.Texts.Installed)}}'
                 Start-Process -FilePath $target -ArgumentList '{{p.RelaunchArgument}}'
-                Write-Host 'Update complete.'
+                Write-Host '{{Escape(p.Texts.Complete)}}'
             } else {
-                Write-Host 'Update failed: could not replace AIQuota.exe (it may still be in use, or the disk may be full).' -ForegroundColor Red
-                Write-Host 'You can retry the update from the AIQuota tray menu, or update manually from:'
+                Write-Host '{{Escape(p.Texts.Failed)}}' -ForegroundColor Red
+                Write-Host '{{Escape(p.Texts.RetryHint)}}'
                 Write-Host '{{p.ManualDownloadUrl}}'
                 # The app has already exited: bring the installed version back.
                 Start-Process -FilePath $target -ArgumentList '{{p.RelaunchArgument}}'
@@ -96,7 +108,7 @@ internal static class UpdateScript
 
             Write-Host ''
             for ($secondsLeft = 20; $secondsLeft -ge 1; $secondsLeft--) {
-                Write-Host -NoNewline ("`rThis window will close automatically in {0,2} second(s)... " -f $secondsLeft)
+                Write-Host -NoNewline ("`r" + ('{{Escape(p.Texts.ClosingIn)}}' -f $secondsLeft))
                 Start-Sleep -Seconds 1
             }
             Write-Host ''
