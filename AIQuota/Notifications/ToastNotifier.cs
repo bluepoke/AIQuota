@@ -68,34 +68,32 @@ internal sealed class ToastNotifier : INotifier
         }
     }
 
-    public void ShowUsageAlert(UsageAlert alert, string text, DateTimeOffset? expiresAt, string? limitKey = null, string? accountKey = null)
+    public void ShowUsageAlert(UsageAlert alert, string text, string accountKey)
     {
         var tag = alert switch
         {
-            UsageAlert.Session => "session",
-            UsageAlert.Weekly => "weekly",
-            UsageAlert.AdditionalLimit => "limit-" + limitKey,
-            UsageAlert.LimitResetAvailable => "reset-available",
-            UsageAlert.LimitResetExpiring => "reset-expiring",
+            SessionUsageAlert => "session",
+            WeeklyUsageAlert => "weekly",
+            LimitUsageAlert limit => "limit-" + limit.Limit.Key,
+            LimitResetsAvailableAlert => "reset-available",
+            LimitResetExpiringAlert => "reset-expiring",
             _ => "forecast",
         };
         // Each account has its own notification per kind (#18).
-        if (accountKey is not null)
-            tag += "-" + accountKey[..Math.Min(8, accountKey.Length)];
+        tag += "-" + accountKey[..Math.Min(8, accountKey.Length)];
 
-        Show(Shorten(tag), expiresAt,
+        Show(Shorten(tag), alert.ExpiresAt,
             builder =>
             {
-                // A toast-level argument: the toast body's click carries it (buttons inherit it).
-                if (accountKey is not null)
-                    builder.AddArgument(AccountKey, accountKey);
                 builder
+                    // A toast-level argument: the toast body's click carries it (buttons inherit it).
+                    .AddArgument(AccountKey, accountKey)
                     .AddText(Strings.AppTitle)
                     .AddText(text)
                     .AddButton(new ToastButton().SetContent(Strings.ToastOpenUsagePage).AddArgument(ActionKey, OpenUsagePageAction))
                     .AddButton(new ToastButtonDismiss(Strings.ToastDismiss));
             },
-            () => _fallback.ShowUsageAlert(alert, text, expiresAt, limitKey, accountKey));
+            () => _fallback.ShowUsageAlert(alert, text, accountKey));
     }
 
     /// <summary>Toast tags are limited to 64 characters; a limit's key is made of API names,

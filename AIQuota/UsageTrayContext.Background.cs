@@ -205,7 +205,7 @@ public sealed partial class UsageTrayContext
                     _lastSnapshots[account.Key] = snapshot;
                     (background.SessionForecast, background.WeeklyForecast) = ComputeForecasts(history.Records, snapshot, now);
                     if (!background.DeckOnly)
-                        MaybeWarn(snapshot, account, AlertStateFor(account), background.SessionForecast);
+                        Notify(snapshot, account, background.SessionForecast);
                     break;
 
                 case UsageFetchStatus.AuthExpired:

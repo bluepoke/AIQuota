@@ -32,11 +32,11 @@ internal sealed class BalloonNotifier : INotifier
                 _lastWasNewVersion ? null : _lastAccountKey);
     }
 
-    public void ShowUsageAlert(UsageAlert alert, string text, DateTimeOffset? expiresAt, string? limitKey = null, string? accountKey = null)
+    public void ShowUsageAlert(UsageAlert alert, string text, string accountKey)
     {
         _lastWasNewVersion = false;
         _lastAccountKey = accountKey;
-        var icon = alert == UsageAlert.LimitResetAvailable ? ToolTipIcon.Info : ToolTipIcon.Warning;
+        var icon = alert is LimitResetsAvailableAlert ? ToolTipIcon.Info : ToolTipIcon.Warning;
         _notifyIcon.ShowBalloonTip(TimeoutMs, Strings.AppTitle, text, icon);
     }
 

@@ -587,20 +587,32 @@ public static class Strings
 
     // Notifications (toasts, or balloon tips as the fallback).
 
+    /// <summary>The text of a usage notification.</summary>
+    internal static string NotificationText(UsageAlert alert, DateTimeOffset now) => alert switch
+    {
+        SessionUsageAlert session => NotificationSessionWarning(session.Percent, session.ResetsAt),
+        WeeklyUsageAlert week => NotificationWeeklyWarning(week.Percent, week.ResetsAt),
+        LimitUsageAlert limit => NotificationLimitWarning(limit.Limit),
+        SessionForecastAlert forecast => NotificationSessionForecast(forecast.LimitIn),
+        LimitResetsAvailableAlert available => NotificationLimitResetAvailable(available.Offers, now),
+        LimitResetExpiringAlert expiring => NotificationLimitResetExpiring(expiring.Grant, now),
+        _ => throw new ArgumentOutOfRangeException(nameof(alert), alert, null),
+    };
+
     /// <summary>"Session usage (5h) at 92% · resets 14:30".</summary>
-    public static string NotificationSessionWarning(int percent, DateTimeOffset? resetsAt) =>
+    private static string NotificationSessionWarning(int percent, DateTimeOffset? resetsAt) =>
         T($"Sitzungsnutzung (5h) bei {percent}%", $"Session usage (5h) at {percent}%") + NotificationResetSuffix(resetsAt);
 
     /// <summary>"Weekly usage at 90% · resets Mon 09:00".</summary>
-    public static string NotificationWeeklyWarning(int percent, DateTimeOffset? resetsAt) =>
+    private static string NotificationWeeklyWarning(int percent, DateTimeOffset? resetsAt) =>
         T($"Wochennutzung bei {percent}%", $"Weekly usage at {percent}%") + NotificationResetSuffix(resetsAt);
 
     /// <summary>"Week · Opus at 91% · resets Mon 09:00".</summary>
-    public static string NotificationLimitWarning(UsageLimitInfo limit) =>
+    private static string NotificationLimitWarning(UsageLimitInfo limit) =>
         T($"{LimitLabel(limit)} bei {limit.RoundedPercent}%", $"{LimitLabel(limit)} at {limit.RoundedPercent}%")
         + NotificationResetSuffix(limit.ResetsAt);
 
-    public static string NotificationSessionForecast(TimeSpan timeToLimit) => T(
+    private static string NotificationSessionForecast(TimeSpan timeToLimit) => T(
         $"Sitzungslimit (5h) in ~{FormatDuration(timeToLimit)} beim aktuellen Verbrauch",
         $"Session limit (5h) in ~{FormatDuration(timeToLimit)} at current rate");
 
@@ -671,7 +683,7 @@ public static class Strings
     public static string LimitResetMarker(int count) => $"↺ {count}";
 
     /// <summary>"Limit reset available: 1 weekly reset · use by Sun 23:59. Use it in Claude Code with /limit-reset."</summary>
-    public static string NotificationLimitResetAvailable(IReadOnlyList<LimitResetOffer> offers, DateTimeOffset now)
+    private static string NotificationLimitResetAvailable(IReadOnlyList<LimitResetOffer> offers, DateTimeOffset now)
     {
         var parts = string.Join(", ", offers.Select(o => $"{o.Count} {LimitResetName(o.Kind, o.Count)}"));
         var end = offers.Where(o => o.FirstEndsAt is not null).Min(o => o.FirstEndsAt);
@@ -681,7 +693,7 @@ public static class Strings
     }
 
     /// <summary>"Unused weekly reset ends Sun 23:59 (1 left)".</summary>
-    public static string NotificationLimitResetExpiring(LimitResetGrant grant, DateTimeOffset now)
+    private static string NotificationLimitResetExpiring(LimitResetGrant grant, DateTimeOffset now)
     {
         var name = LimitResetName(grant.Kind, 1);
         var when = grant.EndsAt is { } end ? ShortDayTime(end, now) : "";

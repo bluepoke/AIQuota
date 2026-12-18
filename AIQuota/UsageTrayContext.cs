@@ -20,14 +20,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan NewVersionCheckInterval = TimeSpan.FromHours(6);
-    private const int WarnThresholdPercent = 90;
-
-    /// <summary>Warn once when the session is forecast to hit its limit within this time...</summary>
-    private static readonly TimeSpan ForecastWarnWithin = TimeSpan.FromMinutes(30);
-
-    /// <summary>...and only warn again after the forecast has gone back above this (or away),
-    /// so a forecast hovering around 30 minutes doesn't warn on every poll.</summary>
-    private static readonly TimeSpan ForecastRearmAbove = TimeSpan.FromMinutes(45);
 
     /// <summary>Windows caps <see cref="NotifyIcon.Text"/> at 127 characters.</summary>
     private const int MaxTooltipLength = 127;
@@ -81,24 +73,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private UsageHeatmap? _heatmap;
     private readonly MiniDashboardSettings _miniDashboardSettings = MiniDashboardSettings.Load();
 
-    /// <summary>Which usage notifications have been shown for one account, so a threshold
-    /// already notified isn't notified again - and doesn't carry over to another account.</summary>
-    private sealed class AlertState
-    {
-        /// <summary>The session, the week and the additional limits that were warned about, by
-        /// their <see cref="UsageSection.Key"/>.</summary>
-        public readonly ThresholdWarnings Warnings = new(WarnThresholdPercent);
-        public bool SessionForecastWarningShown;
-
-        /// <summary>The limit reset notifications shown (#21), "available:&lt;grant id&gt;" and
-        /// "expiring:&lt;grant id&gt;" - loaded from and saved to the registry, since unlike a
-        /// threshold an offer stays the same across restarts. Null until first needed.</summary>
-        public HashSet<string>? NotifiedLimitResets;
-    }
-
-    /// <summary>Notify once that an unused limit reset ends within this time (#21).</summary>
-    private static readonly TimeSpan LimitResetExpiryWarnWithin = TimeSpan.FromHours(24);
-
     /// <summary>The saved accounts (#13), oldest first, and the one that's shown in the menu,
     /// tooltip, flyout and heatmap. Other accounts are only fetched if they're monitored in
     /// the background (#18).</summary>
@@ -109,9 +83,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// account is discarded when it completes (see <see cref="RefreshAsync"/>).</summary>
     private int _generation;
 
-    private readonly Dictionary<string, AlertState> _alertStates = [];
-    /// <summary>The active account's notification state.</summary>
-    private AlertState _alerts = new();
+    /// <summary>Which usage notifications have been shown, per account: a threshold already
+    /// notified isn't notified again, and doesn't carry over to another account.</summary>
+    private readonly Dictionary<string, UsageAlerts> _alerts = [];
 
     /// <summary>The last fetched usage per account (this run), shown at once on switching
     /// back to it until the refresh completes.</summary>
@@ -534,7 +508,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 // for it may complete.
                 _active = twin;
                 AccountStore.SaveActiveKey(twin.Key);
-                _alerts = AlertStateFor(twin);
             }
             account = twin;
         }
@@ -571,7 +544,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// visible.</summary>
     private void LoadActiveAccount()
     {
-        _alerts = _active is null ? new AlertState() : AlertStateFor(_active);
         _accountId = _active?.AccountId;
         _history = HistoryFor(_accountId);
         _lastFailure = null;
@@ -580,11 +552,15 @@ public sealed partial class UsageTrayContext : ApplicationContext
         UpdateLoginMenuState();
     }
 
-    private AlertState AlertStateFor(SavedAccount account)
+    private UsageAlerts AlertsFor(SavedAccount account)
     {
-        if (!_alertStates.TryGetValue(account.Key, out var state))
-            _alertStates[account.Key] = state = new AlertState();
-        return state;
+        if (!_alerts.TryGetValue(account.Key, out var alerts))
+        {
+            _alerts[account.Key] = alerts = new UsageAlerts(
+                () => AccountStore.LoadNotifiedLimitResets(account.Key),
+                notified => AccountStore.SaveNotifiedLimitResets(account.Key, notified));
+        }
+        return alerts;
     }
 
     /// <summary>The usage fetched last for the active account this run, else its newest
@@ -704,7 +680,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     {
         AccountStore.Remove(account.Key);
         _accounts.Remove(account);
-        _alertStates.Remove(account.Key);
+        _alerts.Remove(account.Key);
         _lastSnapshots.Remove(account.Key);
         _resolvedAccounts.Remove(account.Key);
         _backoffs.Remove(account.Key);
@@ -843,7 +819,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _histories.Clear();
         _history = HistoryFor(_accountId);
         ResetForecasts();
-        _alerts.SessionForecastWarningShown = false;
         foreach (var background in _backgroundAccounts.Values)
             (background.SessionForecast, background.WeeklyForecast) = (UsageForecast.None, UsageForecast.None);
         if (_currentIconKind == IconKind.Usage && _lastUsageSnapshot is { } snapshot)
@@ -1355,7 +1330,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _statusItem.Text = Strings.StatusUpdated(snapshot.FetchedAt);
 
         if (live)
-            MaybeWarn(snapshot);
+            Notify(snapshot);
     }
 
     /// <summary>The additional limits of the last known usage, and its limit resets that
@@ -1589,106 +1564,22 @@ public sealed partial class UsageTrayContext : ApplicationContext
             : text;
 
     /// <summary>Notifies about the active account's usage.</summary>
-    private void MaybeWarn(UsageSnapshot snapshot)
+    private void Notify(UsageSnapshot snapshot)
     {
         if (_active is not null)
-            MaybeWarn(snapshot, _active, _alerts, _sessionForecast);
+            Notify(snapshot, _active, _sessionForecast);
     }
 
-    /// <summary>Notifies about an account's usage - the active one or one monitored in the
-    /// background (#18). What has been notified is kept per account (<see cref="AlertState"/>),
-    /// and each account's notifications replace only its own.</summary>
-    private void MaybeWarn(UsageSnapshot snapshot, SavedAccount account, AlertState alerts, UsageForecast sessionForecast)
-    {
-        var accountKey = account.Key;
-        string AlertText(string text) => MultipleAccounts ? $"{account.DisplayName ?? Strings.AccountUnnamed}: {text}" : text;
-
-        var now = DateTimeOffset.Now;
-        if (alerts.Warnings.ShouldWarn(UsageSections.SessionKey, snapshot.SessionPercent, snapshot.SessionResetsAt, now))
-        {
-            _notifier.ShowUsageAlert(UsageAlert.Session,
-                AlertText(Strings.NotificationSessionWarning(snapshot.SessionPercent, snapshot.SessionResetsAt)), snapshot.SessionResetsAt,
-                accountKey: accountKey);
-        }
-
-        if (alerts.Warnings.ShouldWarn(UsageSections.WeekKey, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt, now))
-        {
-            _notifier.ShowUsageAlert(UsageAlert.Weekly,
-                AlertText(Strings.NotificationWeeklyWarning(snapshot.WeeklyPercent, snapshot.WeeklyResetsAt)), snapshot.WeeklyResetsAt,
-                accountKey: accountKey);
-        }
-
-        var limits = snapshot.AdditionalLimits ?? [];
-        alerts.Warnings.KeepOnly([UsageSections.SessionKey, UsageSections.WeekKey, .. limits.Select(UsageSections.LimitKey)]);
-        foreach (var limit in limits)
-        {
-            if (alerts.Warnings.ShouldWarn(UsageSections.LimitKey(limit), limit.RoundedPercent, limit.ResetsAt, now))
-                _notifier.ShowUsageAlert(UsageAlert.AdditionalLimit, AlertText(Strings.NotificationLimitWarning(limit)), limit.ResetsAt, limit.Key, accountKey);
-        }
-
-        if (sessionForecast.LimitIn is { } limitIn && limitIn <= ForecastWarnWithin)
-        {
-            if (!alerts.SessionForecastWarningShown)
-            {
-                _notifier.ShowUsageAlert(UsageAlert.SessionForecast,
-                    AlertText(Strings.NotificationSessionForecast(limitIn)), snapshot.SessionResetsAt,
-                    accountKey: accountKey);
-                alerts.SessionForecastWarningShown = true;
-            }
-        }
-        else if (sessionForecast.LimitIn is not { } later || later > ForecastRearmAbove)
-        {
-            // No forecast any more (idle, reset first, new session) or comfortably far away.
-            alerts.SessionForecastWarningShown = false;
-        }
-
-        if (snapshot.LimitResets is { } resets)
-            MaybeNotifyLimitResets(resets, accountKey, alerts, AlertText);
-    }
-
-    /// <summary>Limit resets (#21): one notification when grants with resets appear (listing
-    /// all available resets), and one per grant when its unused resets end within <see
-    /// cref="LimitResetExpiryWarnWithin"/>. Each is shown once per grant, also across
-    /// restarts. A grant that first shows up already close to its end only gets the first
-    /// one - it says when the resets end.</summary>
-    private void MaybeNotifyLimitResets(LimitResetStatus resets, string accountKey, AlertState alerts, Func<string, string> alertText)
+    /// <summary>Shows the notifications an account's just fetched usage calls for - the active
+    /// one's or one's monitored in the background (#18), with its name if there are several.</summary>
+    private void Notify(UsageSnapshot snapshot, SavedAccount account, UsageForecast sessionForecast)
     {
         var now = DateTimeOffset.Now;
-        var notified = alerts.NotifiedLimitResets ??= AccountStore.LoadNotifiedLimitResets(accountKey);
-        var changed = false;
-
-        // Forget grants the response no longer lists, so the stored set doesn't grow forever.
-        var known = resets.Grants.Select(g => g.Id).ToHashSet();
-        changed |= notified.RemoveWhere(entry => !known.Contains(entry[(entry.IndexOf(':') + 1)..])) > 0;
-
-        var available = resets.AvailableGrants(now).ToList();
-        var fresh = available.Where(g => !notified.Contains("available:" + g.Id)).ToList();
-        if (fresh.Count > 0)
+        foreach (var alert in AlertsFor(account).Evaluate(snapshot, sessionForecast, now))
         {
-            var offers = resets.Offers(now);
-            _notifier.ShowUsageAlert(UsageAlert.LimitResetAvailable, alertText(Strings.NotificationLimitResetAvailable(offers, now)),
-                offers.Where(o => o.FirstEndsAt is not null).Min(o => o.FirstEndsAt), accountKey: accountKey);
-            foreach (var grant in fresh)
-            {
-                notified.Add("available:" + grant.Id);
-                if (grant.EndsAt is { } end && end - now <= LimitResetExpiryWarnWithin)
-                    notified.Add("expiring:" + grant.Id);
-            }
-            changed = true;
+            var text = Strings.NotificationText(alert, now);
+            _notifier.ShowUsageAlert(alert, MultipleAccounts ? $"{account.DisplayName ?? Strings.AccountUnnamed}: {text}" : text, account.Key);
         }
-
-        foreach (var grant in available)
-        {
-            if (grant.EndsAt is { } end && end - now <= LimitResetExpiryWarnWithin && notified.Add("expiring:" + grant.Id))
-            {
-                _notifier.ShowUsageAlert(UsageAlert.LimitResetExpiring, alertText(Strings.NotificationLimitResetExpiring(grant, now)), end,
-                    accountKey: accountKey);
-                changed = true;
-            }
-        }
-
-        if (changed)
-            AccountStore.SaveNotifiedLimitResets(accountKey, notified);
     }
 
     private static string Truncate(string value, int maxLength) =>

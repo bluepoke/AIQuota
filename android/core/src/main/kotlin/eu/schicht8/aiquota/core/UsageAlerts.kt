@@ -47,7 +47,7 @@ data class AlertEvaluation(val alerts: List<UsageAlert>, val state: AlertState)
 
 /**
  * Which usage notifications a fetch calls for - the rules of the Windows app's
- * UsageTrayContext.MaybeWarn (#10, #21): a threshold once until usage drops below it again,
+ * UsageAlerts (#10, #21): a threshold once until usage drops below it again,
  * a session forecast once until it's comfortably far away again, and each limit reset grant
  * once when it appears and once when its unused resets are about to end.
  */

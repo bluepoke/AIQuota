@@ -109,20 +109,19 @@ public static class AccountStore
         key.SetSwitch("MonitorInBackground", account.MonitorInBackground);
     }
 
-    /// <summary>The limit reset notifications (#21) already shown for an account, e.g.
-    /// "available:&lt;grant id&gt;" - kept across restarts so an offer isn't announced again
-    /// on every start.</summary>
-    public static HashSet<string> LoadNotifiedLimitResets(string accountKey)
+    /// <summary>The limit reset notifications (#21) already shown for an account - kept across
+    /// restarts so an offer isn't announced again on every start.</summary>
+    internal static IEnumerable<LimitResetNotice> LoadNotifiedLimitResets(string accountKey)
     {
         using var key = Registry.CurrentUser.OpenSubKey($@"{KeyPath}\{accountKey}", writable: false);
-        return key?.GetValue("NotifiedLimitResets") is string[] values ? [.. values] : [];
+        return key?.GetValue("NotifiedLimitResets") is string[] values ? values.Select(LimitResetNotice.Parse).OfType<LimitResetNotice>() : [];
     }
 
-    public static void SaveNotifiedLimitResets(string accountKey, IEnumerable<string> notified)
+    internal static void SaveNotifiedLimitResets(string accountKey, IEnumerable<LimitResetNotice> notified)
     {
         // Only for an account that's still saved: CreateSubKey would bring a removed one back.
         using var key = Registry.CurrentUser.OpenSubKey($@"{KeyPath}\{accountKey}", writable: true);
-        key?.SetValue("NotifiedLimitResets", notified.Order(StringComparer.Ordinal).ToArray(), RegistryValueKind.MultiString);
+        key?.SetValue("NotifiedLimitResets", notified.Select(n => n.ToString()).Order(StringComparer.Ordinal).ToArray(), RegistryValueKind.MultiString);
     }
 
     /// <summary>Removes the account and its token. Its usage history stays on disk.</summary>
