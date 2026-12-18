@@ -49,7 +49,9 @@ public static class SelfUpdater
 
         var logPath = Path.Combine(stagingDir, "update.log");
         var scriptPath = Path.Combine(stagingDir, "apply-update.ps1");
-        File.WriteAllText(scriptPath, BuildApplyScript(Environment.ProcessId, newExePath, currentExePath, stagingDir, logPath));
+        UpdateScript.Write(scriptPath, new UpdateScriptParameters(
+            Environment.ProcessId, newExePath, currentExePath, stagingDir, logPath,
+            Program.PostUpdateRelaunchArgument, $"{AppInfo.RepositoryUrl}/releases/latest"));
 
         Process helper;
         try
@@ -137,76 +139,6 @@ public static class SelfUpdater
         return string.IsNullOrEmpty(coreLibPath)
             || coreLibPath.StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase);
     }
-
-    /// <summary>Passing the running process's own PID lets the script wait for the exact
-    /// process to exit (rather than a fixed delay) before it's safe to overwrite the exe.</summary>
-    private static string BuildApplyScript(int processId, string sourceExe, string targetExe, string stagingDir, string logPath)
-    {
-        sourceExe = EscapeForSingleQuotedPowerShell(sourceExe);
-        targetExe = EscapeForSingleQuotedPowerShell(targetExe);
-        stagingDir = EscapeForSingleQuotedPowerShell(stagingDir);
-        var escapedLogPath = EscapeForSingleQuotedPowerShell(logPath);
-
-        return $$"""
-            try { Start-Transcript -Path '{{escapedLogPath}}' -Append | Out-Null } catch {}
-            $Host.UI.RawUI.WindowTitle = 'AIQuota update'
-
-            # A background tray app has no foreground window to hand off to, so Windows
-            # often opens this new console behind everything else instead of on top.
-            # Force it forward so it's actually visible.
-            try {
-                Add-Type -Name Win32ForceForeground -Namespace AIQuota -MemberDefinition '
-                    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-                    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-                    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-                '
-                $consoleWindow = [AIQuota.Win32ForceForeground]::GetConsoleWindow()
-                [AIQuota.Win32ForceForeground]::ShowWindow($consoleWindow, 9) | Out-Null # SW_RESTORE
-                [AIQuota.Win32ForceForeground]::SetForegroundWindow($consoleWindow) | Out-Null
-            } catch {}
-
-            Write-Host 'AIQuota update'
-            Write-Host '-------------'
-            Write-Host 'Waiting for AIQuota to close...'
-            Wait-Process -Id {{processId}} -Timeout 30 -ErrorAction SilentlyContinue
-
-            Write-Host 'Installing the new version...'
-            $copied = $false
-            for ($i = 0; $i -lt 20; $i++) {
-                try {
-                    Copy-Item -LiteralPath '{{sourceExe}}' -Destination '{{targetExe}}' -Force -ErrorAction Stop
-                    $copied = $true
-                    break
-                } catch {
-                    Start-Sleep -Milliseconds 500
-                }
-            }
-
-            if ($copied) {
-                Write-Host 'Update installed. Starting AIQuota...'
-                Start-Process -FilePath '{{targetExe}}' -ArgumentList '{{Program.PostUpdateRelaunchArgument}}'
-                Write-Host 'Update complete.'
-            } else {
-                Write-Host 'Update failed: could not replace AIQuota.exe (it may still be in use).' -ForegroundColor Red
-                Write-Host 'You can retry the update from the AIQuota tray menu, or update manually from:'
-                Write-Host '{{AppInfo.RepositoryUrl}}/releases/latest'
-            }
-
-            Write-Host ''
-            for ($secondsLeft = 20; $secondsLeft -ge 1; $secondsLeft--) {
-                Write-Host -NoNewline ("`rThis window will close automatically in {0,2} second(s)... " -f $secondsLeft)
-                Start-Sleep -Seconds 1
-            }
-            Write-Host ''
-
-            Set-Location $env:TEMP
-            Remove-Item -LiteralPath '{{stagingDir}}' -Recurse -Force -ErrorAction SilentlyContinue
-            """;
-    }
-
-    /// <summary>Doubles embedded single quotes, the escaping PowerShell expects inside a
-    /// '...' literal (e.g. a Windows username with an apostrophe in the file path).</summary>
-    private static string EscapeForSingleQuotedPowerShell(string value) => value.Replace("'", "''");
 
     private static class NativeMethods
     {
