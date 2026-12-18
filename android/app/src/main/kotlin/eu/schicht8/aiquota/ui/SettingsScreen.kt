@@ -196,7 +196,7 @@ private fun AppUpdateSection(app: AppContext) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (activity == UpdateActivity.Checking) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(strings.checkingForUpdates, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.text)
+                Text(strings.checkingForUpdates, style = AiQuotaText.bodyCompact, color = t.text)
                 LinearProgressIndicator(
                     Modifier.fillMaxWidth().height(4.dp),
                     color = t.accent, trackColor = t.track, strokeCap = StrokeCap.Round, gapSize = 0.dp,
@@ -228,7 +228,7 @@ private fun AppUpdateSection(app: AppContext) {
                 }
                 when (activity) {
                     is UpdateActivity.Downloading -> {
-                        Text(strings.downloading(activity.done, activity.total), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.text)
+                        Text(strings.downloading(activity.done, activity.total), style = AiQuotaText.bodyCompact, color = t.text)
                         LinearProgressIndicator(
                             progress = { if (activity.total > 0) activity.done.toFloat() / activity.total else 0f },
                             modifier = Modifier.fillMaxWidth().height(4.dp),
@@ -278,7 +278,7 @@ private fun AppUpdateSection(app: AppContext) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = t.textTertiary, modifier = Modifier.size(16.dp))
-                    Text(strings.upToDate, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.textSecondary)
+                    Text(strings.upToDate, style = AiQuotaText.bodyCompact, color = t.textSecondary)
                 }
                 is UpdateNote.CheckFailed -> UpdateWarning(strings.updateCheckFailed(note.error))
                 is UpdateNote.Failed -> UpdateWarning(strings.updateFailed(note.reason))
@@ -298,7 +298,7 @@ private fun UpdateWarning(text: String) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = warning.content)
+        Text(text, style = AiQuotaText.bodyCompact, color = warning.content)
     }
 }
 
@@ -367,7 +367,7 @@ private fun <T> SegmentedChoice(options: List<Pair<T, String>>, current: T, desc
                 ) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                        style = AiQuotaText.bodyCompact.copy(fontWeight = FontWeight.SemiBold),
                         color = if (selected) t.onAccent else t.textTertiary,
                     )
                 }
@@ -404,7 +404,7 @@ private fun PillRow(title: String, value: String, onClick: () -> Unit) {
         Text(
             value,
             Modifier.clip(AiQuotaShapes.chip).background(t.surfaceTile).padding(horizontal = 10.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            style = AiQuotaText.bodyCompact,
             color = t.textTertiary,
         )
     }

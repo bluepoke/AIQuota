@@ -46,7 +46,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import eu.schicht8.aiquota.R
 import eu.schicht8.aiquota.core.AccountState
 import eu.schicht8.aiquota.core.ForecastKind
@@ -297,10 +296,10 @@ private fun FetchFailedRow(text: String, strings: Strings, onRetry: () -> Unit) 
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
         Text(
             text, Modifier.weight(1f).padding(vertical = 6.dp),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = warning.content,
+            style = AiQuotaText.bodyCompact, color = warning.content,
         )
         TextButton(onClick = onRetry, colors = ButtonDefaults.textButtonColors(contentColor = warning.action)) {
-            Text(strings.retry, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp))
+            Text(strings.retry, style = AiQuotaText.actionCompact)
         }
     }
 }
@@ -363,7 +362,7 @@ fun WarningRow(text: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painterResource(R.drawable.ic_trend_up), contentDescription = null, tint = warning.icon, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = warning.content)
+        Text(text, style = AiQuotaText.bodyCompact, color = warning.content)
     }
 }
 

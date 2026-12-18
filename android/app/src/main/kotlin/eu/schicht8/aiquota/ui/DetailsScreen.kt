@@ -282,8 +282,8 @@ private fun FurtherLimitsCard(sections: List<UsageSection>, strings: Strings, mo
         sections.forEach { section ->
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(section.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.text)
-                    Text(strings.percent(section.percent), style = AiQuotaText.number.copy(fontSize = 13.sp), color = t.text)
+                    Text(section.label, Modifier.weight(1f), style = AiQuotaText.bodyCompact, color = t.text)
+                    Text(strings.percent(section.percent), style = AiQuotaText.numberCompact, color = t.text)
                 }
                 Spacer(Modifier.height(6.dp - UsageBarPainter.MARKER_MARGIN_DP.dp))
                 UsageBar(section, barHeightDp = UsageBarPainter.COMPACT_BAR_HEIGHT_DP)
@@ -341,7 +341,7 @@ private fun HeatmapPreviewCard(days: List<DailyUsageRecord>?, app: AppContext, m
     DetailsCard(modifier, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(strings.heatmapPreviewTitle, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = t.text)
-            Text(strings.open, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.accent)
+            Text(strings.open, style = AiQuotaText.bodyCompact, color = t.accent)
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = t.accent, modifier = Modifier.size(16.dp))
         }
         BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
@@ -370,7 +370,7 @@ private fun HeatmapPreviewCard(days: List<DailyUsageRecord>?, app: AppContext, m
             }
         }
         Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp)
+            val small = AiQuotaText.finePrint
             Text(strings.heatmapLess, Modifier.padding(end = 4.dp), style = small, color = t.textSecondary)
             for (level in 0..4) {
                 Canvas(Modifier.size(9.dp)) { drawRoundRect(colors.heatmapLevel(level), cornerRadius = CornerRadius(2.dp.toPx())) }

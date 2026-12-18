@@ -89,8 +89,23 @@ object AiQuotaText {
         fontSize = 18.sp,
     )
 
-    /** Smaller numbers: countdowns, percentages in lists and widgets. */
+    /** Smaller numbers; the size at the call site. */
     val number = TextStyle(fontFamily = NumberFontFamily, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR)
+
+    /** Numbers next to [bodyCompact]: a ring's countdown, percentages in lists, progress. */
+    val numberCompact = number.copy(fontSize = 13.sp)
+
+    /** Text in tight places: warnings, further limits, hints and status in a card. */
+    val bodyCompact = AiQuotaTypography.bodyMedium.copy(fontSize = 13.sp)
+
+    /** A text button next to [bodyCompact]. */
+    val actionCompact = AiQuotaTypography.titleSmall.copy(fontSize = 13.sp)
+
+    /** Below the [appTitle]. */
+    val subtitle = AiQuotaTypography.bodySmall.copy(fontSize = 13.sp)
+
+    /** The smallest text: legends, axis labels, captions of small tiles. */
+    val finePrint = AiQuotaTypography.bodySmall.copy(fontSize = 11.sp)
 
     /** A settings group's label - uppercase it at the call site, in `accent`. */
     val groupLabel = TextStyle(

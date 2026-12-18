@@ -175,7 +175,7 @@ fun WeekChart(
                 Text(
                     label(bar),
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    style = AiQuotaText.finePrint,
                     color = if (bar.isToday) t.text else t.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -301,8 +301,8 @@ private fun CollectingData(points: List<UsageHistoryRecord>, now: Instant, strin
     val label = if (pointsDone) strings.collectingSpan(span, MIN_CHART_DATA) else strings.collectingProgress(points.size, MIN_CHART_POINTS)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            Text(strings.collectingTitle, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = t.text)
-            Text(label, style = AiQuotaText.number.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = t.textSecondary)
+            Text(strings.collectingTitle, Modifier.weight(1f), style = AiQuotaText.bodyCompact.copy(fontWeight = FontWeight.Medium), color = t.text)
+            Text(label, style = AiQuotaText.numberCompact, color = t.textSecondary)
         }
         LinearProgressIndicator(
             progress = { progress },

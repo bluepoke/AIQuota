@@ -214,12 +214,12 @@ private fun OverviewHeader(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(strings.appTitle, style = AiQuotaText.appTitle, color = t.text, modifier = Modifier.semantics { heading() })
             if (accounts.isEmpty() && adding) {
-                Text(strings.addingAccount, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = t.textSecondary)
+                Text(strings.addingAccount, style = AiQuotaText.subtitle, color = t.textSecondary)
             }
             if (accounts.isNotEmpty()) {
                 val updated = accounts.mapNotNull { it.snapshot?.fetchedAt }.maxOrNull()
                 val fetching = accounts.any { it.isFetching }
-                Text(strings.overviewSubtitle(accounts.size, updated, fetching), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = t.textSecondary)
+                Text(strings.overviewSubtitle(accounts.size, updated, fetching), style = AiQuotaText.subtitle, color = t.textSecondary)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HatchSwatch(t.textSecondary)
                     Text(strings.forecastLegend, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
@@ -341,7 +341,7 @@ private fun OverviewSnackbar(data: SnackbarData) {
                 }
                 Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = check, modifier = Modifier.size(20.dp))
             }
-            Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
+            Text(data.visuals.message, style = AiQuotaText.bodyCompact)
         }
     }
 }

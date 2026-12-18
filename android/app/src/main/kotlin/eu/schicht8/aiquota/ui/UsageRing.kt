@@ -21,7 +21,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import eu.schicht8.aiquota.core.UsageSection
 import eu.schicht8.aiquota.render.UsageRingPainter
 
@@ -65,7 +64,7 @@ fun UsageRing(
                 style = AiQuotaText.ringValue,
                 color = t.text,
             )
-            countdown?.let { Text(it, style = AiQuotaText.number.copy(fontSize = 13.sp), color = t.textTertiary) }
+            countdown?.let { Text(it, style = AiQuotaText.numberCompact, color = t.textTertiary) }
         }
     }
 }

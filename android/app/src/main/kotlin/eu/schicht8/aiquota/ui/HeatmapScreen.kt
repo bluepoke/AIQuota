@@ -112,7 +112,7 @@ fun HeatmapScreen(app: AppContext, accountKey: String) {
                         style = MaterialTheme.typography.titleSmall,
                         color = t.text,
                     )
-                    Text(strings.heatmapWeeksStartMonday, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = t.textSecondary)
+                    Text(strings.heatmapWeeksStartMonday, style = AiQuotaText.finePrint, color = t.textSecondary)
                 }
                 // Loaded and no usage yet: outlines, today marked, and that it fills from today.
                 val empty = days != null && year.activeDays == 0
@@ -155,7 +155,7 @@ private fun Figures(year: HeatmapYear, strings: Strings, modifier: Modifier) {
 @Composable
 private fun FigureTile(label: String, value: String, caption: String?, modifier: Modifier) {
     val t = LocalAiQuotaColors.current.tokens
-    val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp)
+    val small = AiQuotaText.finePrint.copy(lineHeight = 14.sp)
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).background(t.surface).border(BorderStroke(1.dp, t.surfaceBorder), RoundedCornerShape(18.dp))
             .padding(12.dp)
@@ -207,7 +207,7 @@ private fun MonthBlock(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             strings.monthName(month.month),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+            style = AiQuotaText.finePrint.copy(fontWeight = FontWeight.SemiBold),
             color = if (current) t.text else t.textSecondary,
         )
         Canvas(
@@ -289,7 +289,7 @@ private fun SelectedDay(year: HeatmapYear, date: LocalDate, today: LocalDate, st
                 DayValue(strings.heatmapHours(record.activeHours), strings.heatmapActiveHours, tile)
             }
         } else {
-            Text(strings.heatmapNoDataDay, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.textSecondary)
+            Text(strings.heatmapNoDataDay, style = AiQuotaText.bodyCompact, color = t.textSecondary)
         }
         Text(strings.heatmapTapHint, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
     }
@@ -304,7 +304,7 @@ private fun DayValue(value: String, label: String, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(value, style = AiQuotaText.number.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold), color = t.text)
-        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = t.textSecondary)
+        Text(label, style = AiQuotaText.finePrint, color = t.textSecondary)
     }
 }
 
@@ -314,7 +314,7 @@ private fun DayValue(value: String, label: String, modifier: Modifier) {
 private fun Legend(strings: Strings, modifier: Modifier) {
     val colors = LocalAiQuotaColors.current
     val t = colors.tokens
-    val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp)
+    val small = AiQuotaText.finePrint
     FlowRow(
         modifier.padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
