@@ -59,15 +59,6 @@ class HeatmapTest {
     }
 
     @Test
-    fun `month names above the column with the month's first day`() {
-        val labels = Heatmap.build(emptyList(), today, english).monthLabels
-
-        assertEquals(1 to "Dec", labels.first().column to labels.first().text)
-        assertEquals(48 to "Nov", labels.last().column to labels.last().text)
-        assertEquals(12, labels.size)
-    }
-
-    @Test
     fun `level colours - the app's green on the card, or greys in accessibility mode`() {
         val card = CardPalette.of(light = true)
         val standard = UsagePalette.of(greyscale = false, light = true)

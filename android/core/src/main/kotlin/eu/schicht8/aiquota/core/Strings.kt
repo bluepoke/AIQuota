@@ -134,7 +134,6 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     // ------------------------------------------------------------------ status
 
     val refreshing get() = t("Wird aktualisiert…", "Refreshing…")
-    val pleaseReauth get() = t("Bitte erneut anmelden", "Please log in again")
     fun statusUpdated(time: Instant) = t("Stand: ${time.local().format(HMS)}", "Updated: ${time.local().format(HMS)}")
     fun fetchFailed(error: FetchError) = t("Fehler beim Abrufen (${fetchError(error)})", "Error fetching data (${fetchError(error)})")
 
@@ -364,7 +363,6 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val back get() = t("Zurück", "Back")
     val moveUp get() = t("Nach oben", "Move up")
     val moveDown get() = t("Nach unten", "Move down")
-    val openHeatmap get() = t("Jahresübersicht anzeigen", "Show yearly heatmap")
     val openUsagePage get() = t("Nutzungsseite öffnen", "Open usage page")
 
     val settingsTitle get() = t("Einstellungen", "Settings")

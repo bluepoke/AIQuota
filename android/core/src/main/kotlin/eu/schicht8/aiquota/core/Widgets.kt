@@ -10,16 +10,16 @@ import kotlinx.serialization.json.putJsonArray
 import java.time.Duration
 import java.time.Instant
 
-/** The home screen widgets (#20). [Icon]: the tray icon, enlarged. [Bars]: session and week
- * with percentages and reset times. [Details]: like the flyout. [AllAccounts]: one row per
- * account. */
+/** The home screen widgets (#20). [Icon]: session and week as two concentric rings, with the
+ * session's countdown in the middle. [Bars]: session and week with percentages and reset times.
+ * [Details]: like the flyout. [AllAccounts]: one row per account. */
 enum class WidgetKind {
     Icon, Bars, Details, AllAccounts;
 
     /** Whether it shows one chosen account (all but [AllAccounts]). */
     val hasAccount: Boolean get() = this != AllAccounts
 
-    /** Whether its bars can be chosen ([Icon] draws the tray icon's, always). */
+    /** Whether its bars can be chosen ([Icon] always draws session and week). */
     val hasBarChoice: Boolean get() = this != Icon
 
     /** The bars it shows until others are chosen; null: every reported bar. */

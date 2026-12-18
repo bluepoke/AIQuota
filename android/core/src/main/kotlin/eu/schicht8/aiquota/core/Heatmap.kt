@@ -10,15 +10,12 @@ data class HeatmapCell(val date: LocalDate, val column: Int, val row: Int, val d
     val level: Int? get() = day?.let { Heatmap.level(it.weekPoints) }
 }
 
-data class MonthLabel(val column: Int, val text: String)
-
 /** What the yearly heatmap shows - laid out, with its texts. */
 data class HeatmapModel(
     val days: List<DailyUsageRecord>,
     val today: LocalDate,
     val firstMonday: LocalDate,
     val cells: List<HeatmapCell>,
-    val monthLabels: List<MonthLabel>,
     val summary: String,
     private val strings: Strings,
 ) {
@@ -64,31 +61,7 @@ object Heatmap {
                 HeatmapCell(date, offset / 7, offset % 7, byDate[date])
             }
             .toList()
-        return HeatmapModel(days, today, firstMonday, cells, monthLabels(firstMonday, today, strings), summary(cells, firstMonday, strings), strings)
-    }
-
-    /** Month names above the column holding the month's first day, left out when they'd
-     * crowd the previous one; the first column gets its month if the next label is far
-     * enough away. */
-    private fun monthLabels(firstMonday: LocalDate, today: LocalDate, strings: Strings): List<MonthLabel> {
-        val endOfWeek = today.plusDays((7 - today.dayOfWeek.value).toLong())
-        val labels = mutableListOf<Pair<Int, Int>>()
-        for (column in 0 until WEEKS) {
-            for (i in 0 until 7) {
-                val date = firstMonday.plusDays(column * 7L + i)
-                if (date.dayOfMonth == 1 && date <= endOfWeek) labels += column to date.monthValue
-            }
-        }
-        if (labels.isEmpty() || labels[0].first >= 3) labels.add(0, 0 to firstMonday.monthValue)
-
-        val shown = mutableListOf<MonthLabel>()
-        var lastColumn = -WEEKS
-        for ((column, month) in labels) {
-            if (column - lastColumn < 3) continue
-            shown += MonthLabel(column, strings.monthShort(month))
-            lastColumn = column
-        }
-        return shown
+        return HeatmapModel(days, today, firstMonday, cells, summary(cells, firstMonday, strings), strings)
     }
 
     /** "128 active days in the last year · busiest week: 98% (3–9 Mar)". */
