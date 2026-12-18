@@ -12,9 +12,6 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Duration
 import java.time.Instant
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 
 /** A currently valid access token for a saved account, refreshed first if needed; null if
  * the account has no token (any more). Implemented by [OAuthClient]. */
@@ -47,11 +44,7 @@ class UsageApiClient(
             )
             when {
                 response.status == 401 -> UsageFetchResult(UsageFetchStatus.AuthExpired)
-                response.status == 429 -> UsageFetchResult(
-                    UsageFetchStatus.NetworkError, error = FetchError.Http(429),
-                    rateLimited = true, retryAfter = retryAfter(response.headers["retry-after"]),
-                )
-                !response.isSuccess -> UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.Http(response.status))
+                !response.isSuccess -> failed(response.status, response.retryAfter(clock()))
                 else -> when (val root = Json.parseToJsonElement(response.body)) {
                     is JsonNull -> UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.EmptyResponse)
                     is JsonObject -> UsageFetchResult(UsageFetchStatus.Ok, snapshotOf(root))
@@ -61,8 +54,19 @@ class UsageApiClient(
         }
     } catch (e: SerializationException) {
         UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.UnexpectedFormat(e.message ?: ""))
+    } catch (e: HttpStatusException) {
+        // From the token refresh: handled as if the usage endpoint had answered it.
+        failed(e.status, e.retryAfter)
     } catch (e: IOException) {
         UsageFetchResult(UsageFetchStatus.NetworkError, error = networkError(e))
+    }
+
+    private fun failed(status: Int, retryAfter: Duration?): UsageFetchResult {
+        val rateLimited = status == 429
+        return UsageFetchResult(
+            UsageFetchStatus.NetworkError, error = FetchError.Http(status),
+            rateLimited = rateLimited, retryAfter = retryAfter.takeIf { rateLimited },
+        )
     }
 
     /** The account's profile (see [fetchAccountWithToken]); null on any failure - the label is
@@ -121,18 +125,6 @@ class UsageApiClient(
             additionalLimits = UsageLimitParser.parseAdditional(root["limits"], root["weekly_scoped_shares"]),
             limitResets = LimitResetParser.parse(root["cedar_ember"]),
         )
-    }
-
-    /** `Retry-After` as seconds or as an HTTP date; null if missing, unreadable or not in the future. */
-    private fun retryAfter(header: String?): Duration? {
-        val text = header?.trim() ?: return null
-        val delay = text.toLongOrNull()?.let(Duration::ofSeconds)
-            ?: try {
-                Duration.between(clock(), ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant())
-            } catch (_: DateTimeParseException) {
-                null
-            }
-        return delay?.takeIf { !it.isNegative && !it.isZero }
     }
 
     private class Money(val value: BigDecimal, val currency: String)

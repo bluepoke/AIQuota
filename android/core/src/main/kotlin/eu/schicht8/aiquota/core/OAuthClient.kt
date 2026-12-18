@@ -99,13 +99,16 @@ class OAuthClient(
                     put("scope", OAuthConfig.SCOPE)
                 },
             )
-            if (response.status in 400..499) {
-                // Refresh token no longer valid - drop it, so the account shows "login
-                // required" instead of looping. Other accounts aren't affected.
+            if (response.status == 400 || response.status == 401) {
+                // Refresh token no longer valid ("invalid_grant" is a 400, RFC 6749 section
+                // 5.2) - drop it, so the account shows "login required" instead of looping.
+                // Other accounts aren't affected.
                 tokenStore.clear(accountKey)
                 return@withLock null
             }
-            if (!response.isSuccess) throw IOException("HTTP ${response.status}")
+            // Anything else (rate limited, timeout, server error) says nothing about the
+            // sign-in, which is kept.
+            if (!response.isSuccess) throw HttpStatusException(response.status, response.retryAfter(clock()))
 
             val refreshed = toTokenSet(response.body, current.refreshToken)
                 ?: throw IOException("Empty response during token refresh")
