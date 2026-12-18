@@ -82,6 +82,9 @@ In the chart:
 - **Hover**: shows the time and value of the nearest data point.
 - **Not enough history yet**: the chart says it's still collecting data.
 
+If it's too tall for the screen (e.g. with many limits or accounts), everything below the
+header scrolls with the mouse wheel or the arrow, Page Up/Down, Home and End keys.
+
 Click the icon again, press `Esc`, or click anywhere else to close it. The flyout uses
 the data from the last refresh, so it opens instantly; while open, it updates after
 every refresh and keeps its countdowns current. It follows the Windows light/dark theme
