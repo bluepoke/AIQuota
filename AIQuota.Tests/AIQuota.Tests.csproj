@@ -16,6 +16,7 @@
     <Compile Include="..\AIQuota\OverviewLayout.cs" Link="Linked\OverviewLayout.cs" />
     <Compile Include="..\AIQuota\UpdateScript.cs" Link="Linked\UpdateScript.cs" />
     <Compile Include="..\AIQuota\Auth\TokenRefreshFailure.cs" Link="Linked\TokenRefreshFailure.cs" />
+    <Compile Include="..\AIQuota\AtomicFile.cs" Link="Linked\AtomicFile.cs" />
     <Compile Include="..\AIQuota\UsageSnapshot.cs" Link="Linked\UsageSnapshot.cs" />
     <Compile Include="..\AIQuota\UsageLimits.cs" Link="Linked\UsageLimits.cs" />
     <Compile Include="..\AIQuota\LimitResets.cs" Link="Linked\LimitResets.cs" />

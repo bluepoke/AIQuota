@@ -30,7 +30,7 @@ public static class TokenStore
         Directory.CreateDirectory(AccountsDirectory);
         var plain = JsonSerializer.SerializeToUtf8Bytes(tokens);
         var encrypted = ProtectedData.Protect(plain, optionalEntropy: null, DataProtectionScope.CurrentUser);
-        File.WriteAllBytes(PathFor(accountKey), encrypted);
+        AtomicFile.Write(PathFor(accountKey), stream => stream.Write(encrypted));
     }
 
     public static void Clear(string accountKey)
