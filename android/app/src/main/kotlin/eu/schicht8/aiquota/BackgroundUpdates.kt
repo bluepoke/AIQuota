@@ -35,13 +35,12 @@ object BackgroundUpdates {
     }
 }
 
-/** Fetches every account that is due: in a fresh process all of them (except one still
- * backing off after rate limiting, which the monitor remembers across restarts); in a warm one
- * not those the app has just fetched. Then redraws the widgets (#20) - before the process may
+/** Fetches every account (except one still backing off after rate limiting, which the monitor
+ * remembers across restarts) - in a warm process not those the app has just fetched. Then redraws the widgets (#20) - before the process may
  * be frozen. */
 class UsageUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        (applicationContext as AiQuotaApplication).graph.monitor.fetchDue()
+        (applicationContext as AiQuotaApplication).graph.monitor.fetchInBackground()
         Widgets.update(applicationContext)
         return Result.success()
     }

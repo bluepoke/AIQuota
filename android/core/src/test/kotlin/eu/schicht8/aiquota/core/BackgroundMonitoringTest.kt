@@ -9,8 +9,8 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The background fetch runs [AccountMonitor.fetchDue] in what is often a fresh process: what
- * must not be forgotten between runs is kept on disk. */
+/** The background job runs [AccountMonitor.fetchInBackground] in what is often a fresh process:
+ * what must not be forgotten between runs is kept on disk. */
 class BackgroundMonitoringTest {
     private var now = Instant.parse("2026-11-24T10:00:00Z")
     private val dir: File = Files.createTempDirectory("aiquota-background").toFile()
@@ -50,13 +50,13 @@ class BackgroundMonitoringTest {
         now = start.plus(Duration.ofMinutes(15))
         usage.fetched.clear()
         val restarted = monitor()
-        restarted.fetchDue()
+        restarted.fetchInBackground()
         assertEquals(emptyList(), usage.fetched)
         assertEquals(1, restarted.states.value.single().rateLimitStrikes)
 
         now = start.plus(Duration.ofHours(2))
         usage.results["work"] = ok(20)
-        restarted.fetchDue()
+        restarted.fetchInBackground()
         assertEquals(listOf("work"), usage.fetched)
 
         assertEquals(now, monitor().states.value.single().nextFetchAt, "without a backoff an account is fetched as soon as the app starts")
@@ -101,7 +101,7 @@ class BackgroundMonitoringTest {
                 UsageFetchStatus.Ok,
                 UsageSnapshot(session, 10, start.plus(Duration.ofHours(3)), start.plus(Duration.ofDays(3)), now, sessionUtilization = session.toDouble(), weeklyUtilization = 10.0),
             )
-            monitor().fetchDue()
+            monitor().fetchInBackground()
         }
     }
 
@@ -123,6 +123,49 @@ class BackgroundMonitoringTest {
 
         backgroundInterval = Duration.ofMinutes(60)
         assertEquals(ForecastKind.None, monitor().states.value.single().sessionForecast.kind)
+    }
+
+    @Test
+    fun `every background run fetches, also when the poll interval is as long and the run a little early`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 10)
+        usage.results["work"] = ok(20)
+        for (interval in listOf(15L, 30L)) {
+            pollInterval = Duration.ofMinutes(interval)
+            backgroundInterval = Duration.ofMinutes(interval)
+            val monitor = monitor()
+            usage.fetched.clear()
+
+            for (run in 1..3) {
+                monitor.fetchInBackground()
+                now = now.plus(Duration.ofMinutes(interval - 1))
+            }
+
+            assertEquals(3, usage.fetched.size, "every $interval minutes")
+        }
+    }
+
+    @Test
+    fun `a background run leaves out what was fetched just now, or is rate-limited`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        savedAccount("home", "Home", minutesAgo = 10)
+        usage.results["work"] = ok(20)
+        usage.results["home"] = UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.Http(429), rateLimited = true, retryAfter = Duration.ofHours(1))
+        pollInterval = Duration.ofMinutes(15)
+        val monitor = monitor()
+        monitor.fetchDue()
+        usage.fetched.clear()
+
+        now = now.plus(Duration.ofMinutes(4))
+        monitor.fetchInBackground()
+        assertEquals(emptyList(), usage.fetched)
+
+        now = now.plus(Duration.ofMinutes(6))
+        monitor.fetchInBackground()
+        assertEquals(listOf("work"), usage.fetched)
+
+        now = now.plus(Duration.ofMinutes(50))
+        monitor.fetchInBackground()
+        assertEquals(listOf("work", "work", "home"), usage.fetched, "the backoff is over")
     }
 
     @Test

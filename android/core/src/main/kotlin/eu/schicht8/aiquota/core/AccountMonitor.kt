@@ -25,6 +25,8 @@ data class AccountState(
     val sessionForecast: UsageForecast = UsageForecast.NONE,
     val weeklyForecast: UsageForecast = UsageForecast.NONE,
     val nextFetchAt: Instant,
+    /** The last fetch since the process started, successful or not. */
+    val lastFetchAt: Instant? = null,
     /** Consecutive rate-limited fetches; each doubles the wait. */
     val rateLimitStrikes: Int = 0,
 )
@@ -47,9 +49,9 @@ sealed interface LoginMessage {
  * in its own history, and has its own values, errors and "login required" state - a failing
  * account never affects the others. Rate limiting (429) backs off per account, as on Windows
  * (#18). The app calls [fetchDue] periodically while it's in the foreground, and the
- * background job once per run - often in a fresh process, so each account's backoff and
- * which notifications it has had are kept in [stateStore]. A fetch's notifications (see
- * [UsageAlerts]) go to [alerts].
+ * background job [fetchInBackground] once per run - often in a fresh process, so each
+ * account's backoff and which notifications it has had are kept in [stateStore]. A fetch's
+ * notifications (see [UsageAlerts]) go to [alerts].
  */
 class AccountMonitor(
     private val accounts: AccountStore,
@@ -87,6 +89,18 @@ class AccountMonitor(
     suspend fun fetchDue() {
         val now = clock()
         fetchAll { now >= it.nextFetchAt }
+    }
+
+    /** The background job's run, which Android already spaces by its interval: fetches every
+     * account with a token now - except one that's backing off after rate limiting, or that the
+     * app has fetched within the last [FETCHED_JUST_NOW]. The poll interval doesn't count: a
+     * run skipped because it's a little early would leave a gap of two intervals. */
+    suspend fun fetchInBackground() {
+        val now = clock()
+        fetchAll {
+            now >= it.nextFetchAt ||
+                it.rateLimitStrikes == 0 && (it.lastFetchAt == null || now >= it.lastFetchAt.plus(FETCHED_JUST_NOW))
+        }
     }
 
     /** Pull to refresh: fetches every account with a token now - except one that's backing off
@@ -285,6 +299,7 @@ class AccountMonitor(
             error = result.error,
             rateLimitStrikes = strikes,
             nextFetchAt = nextFetchAt,
+            lastFetchAt = now,
         )
         var shown = emptyList<UsageAlert>()
         if (result.status == UsageFetchStatus.Ok) {
@@ -342,6 +357,9 @@ class AccountMonitor(
     companion object {
         /** As on Windows: every 5 minutes while the app is in front. */
         val DEFAULT_POLL_INTERVAL: Duration = Duration.ofMinutes(5)
+
+        /** A background run leaves out accounts fetched this recently. */
+        val FETCHED_JUST_NOW: Duration = Duration.ofMinutes(5)
 
         /** The longest wait after repeated rate limiting. */
         val MAX_BACKOFF: Duration = Duration.ofHours(1)
