@@ -1,4 +1,5 @@
 using System.Globalization;
+using AIQuota.History;
 
 namespace AIQuota.Localization;
 
@@ -234,17 +235,6 @@ public static class Strings
         return T($"Prognose: {window} {moment} erreicht", $"Forecast: {window} reached {moment}");
     }
 
-    /// <summary>For screen readers: "Session 37 percent, forecast 62 percent, pace 43 percent".</summary>
-    public static string OverviewRingDescription(string label, int percent, double? projectedPercent, double? paceFraction)
-    {
-        var text = T($"{label} {percent} Prozent", $"{label} {percent} percent");
-        if (projectedPercent is { } p)
-            text += T($", Prognose {Math.Round(Math.Clamp(p, 0, 100)):0} Prozent", $", forecast {Math.Round(Math.Clamp(p, 0, 100)):0} percent");
-        if (paceFraction is { } f)
-            text += T($", Pace {Math.Round(f * 100):0} Prozent", $", pace {Math.Round(f * 100):0} percent");
-        return text;
-    }
-
     /// <summary>The limit reset banner's title: "1 full reset available".</summary>
     public static string OverviewLimitResetTitle(LimitResetOffer offer) =>
         T($"{offer.Count} {LimitResetName(offer.Kind, offer.Count)} verfügbar", $"{offer.Count} {LimitResetName(offer.Kind, offer.Count)} available");
@@ -335,12 +325,13 @@ public static class Strings
     public static string FlyoutHistoryTitle => T("Letzte 7 Tage", "Last 7 days");
     public static string FlyoutLegendUsage => T("Woche", "Week");
     public static string FlyoutLegendPace => T("Pace", "Even pace");
-    /// <summary>Shown instead of the flyout's 7-day chart until there's enough history: at
-    /// least <paramref name="minPoints"/> data points, the first and last at least <paramref
-    /// name="minSpan"/> apart - with an estimate of how long that takes while the app keeps
+    /// <summary>Shown instead of the flyout's 7-day chart until there's enough history (see
+    /// <see cref="ChartHistory"/>) - with an estimate of how long that takes while the app keeps
     /// running (<paramref name="remaining"/>; zero or less means the next refresh will do).</summary>
-    public static string FlyoutCollectingData(int minPoints, TimeSpan minSpan, TimeSpan remaining)
+    public static string FlyoutCollectingData(TimeSpan remaining)
     {
+        const int minPoints = ChartHistory.MinPoints;
+        var minSpan = ChartHistory.MinSpan;
         var eta = remaining > TimeSpan.Zero
             ? T($"Noch ca. {FormatDuration(remaining)}, solange die App läuft.", $"About {FormatDuration(remaining)} to go while the app keeps running.")
             : T("Mit dem nächsten Update.", "With the next refresh.");

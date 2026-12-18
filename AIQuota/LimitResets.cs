@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace AIQuota;
@@ -111,26 +110,26 @@ internal static class LimitResetParser
     {
         if (entry.ValueKind != JsonValueKind.Object)
             return null;
-        if (GetString(entry, "id") is not { Length: > 0 } id || GetInt(entry, "resets_left") is not { } left)
+        if (entry.GetNonEmptyString("id") is not { } id || entry.GetInt("resets_left") is not ({ } left and >= 0))
             return null;
 
         return new LimitResetGrant(
             id,
             KindOf(entry),
             left,
-            GetInt(entry, "resets_total") ?? left,
-            GetDate(entry, "starts_at"),
-            GetDate(entry, "ends_at"),
-            GetBool(entry, "paused") ?? false,
-            GetBool(entry, "use_requires_limit") ?? true);
+            entry.GetInt("resets_total") is { } total and >= 0 ? total : left,
+            entry.GetDate("starts_at"),
+            entry.GetDate("ends_at"),
+            entry.GetBool("paused") ?? false,
+            entry.GetBool("use_requires_limit") ?? true);
     }
 
     private static LimitResetKind KindOf(JsonElement entry)
     {
-        if (GetBool(entry, "gives_back_weekly") == true)
+        if (entry.GetBool("gives_back_weekly") == true)
             return LimitResetKind.Model;
 
-        switch (GetString(entry, "type")?.ToLowerInvariant())
+        switch (entry.GetString("type")?.ToLowerInvariant())
         {
             case "session":
                 return LimitResetKind.Session;
@@ -149,24 +148,4 @@ internal static class LimitResetParser
             : other && !session ? LimitResetKind.Weekly
             : LimitResetKind.Full;
     }
-
-    private static string? GetString(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static int? GetInt(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
-            && value.TryGetInt32(out var number) && number >= 0
-            ? number
-            : null;
-
-    private static bool? GetBool(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean()
-            : null;
-
-    private static DateTimeOffset? GetDate(JsonElement element, string name) =>
-        GetString(element, name) is { } text
-        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)
-            ? date
-            : null;
 }

@@ -68,12 +68,6 @@ internal sealed class UsageFlyout : Form
     /// <summary>History samples further apart than this are drawn as a gap (PC off, app not
     /// running) - a few missed 5-minute polls still count as one line.</summary>
     private static readonly TimeSpan ChartGap = TimeSpan.FromMinutes(20);
-    private static readonly TimeSpan ChartRange = TimeSpan.FromDays(7);
-    /// <summary>The chart is drawn once there are at least <see cref="MinChartPoints"/> samples
-    /// in the past 7 days, the first and last at least <see cref="MinChartData"/> apart.</summary>
-    private const int MinChartPoints = 2;
-    private static readonly TimeSpan MinChartData = TimeSpan.FromHours(1);
-    private static readonly TimeSpan SameWindowTolerance = TimeSpan.FromMinutes(10);
 
     private readonly Func<FlyoutState> _getState;
     private readonly Func<Task> _refresh;
@@ -903,8 +897,8 @@ internal sealed class UsageFlyout : Form
         if (g is null)
             return;
 
-        var rangeStart = now - ChartRange;
-        float X(DateTimeOffset t) => plot.Left + (float)((t - rangeStart) / ChartRange) * plot.Width;
+        var rangeStart = now - ChartHistory.Range;
+        float X(DateTimeOffset t) => plot.Left + (float)((t - rangeStart) / ChartHistory.Range) * plot.Width;
         float Y(double percent) => plot.Bottom - (float)(Math.Clamp(percent, 0, 100) / 100.0) * plot.Height;
 
         // Grid: 0 / 50 / 100% lines with labels, day boundaries with weekday labels.
@@ -936,21 +930,17 @@ internal sealed class UsageFlyout : Form
             }
         }
 
-        var points = _state.History.Where(r => r.Time >= rangeStart && r.Time <= now).ToList();
+        var points = ChartHistory.Points(_state.History, now);
         _chartPoints = points.Select(r => (new PointF(X(r.Time), Y(r.Week)), r)).ToList();
 
-        if (points.Count < MinChartPoints || points[^1].Time - points[0].Time < MinChartData)
+        if (!ChartHistory.HasEnough(points))
         {
             _chartPoints = [];
             var hint = RectangleF.Inflate(plot, -S(8f), -S(10f));
             using (var path = RoundedRect(hint, S(4f)))
             using (var fill = new SolidBrush(_palette.Background))
                 g.FillPath(fill, path);
-            // The span is measured from the oldest sample in range, and new ones keep coming
-            // every few minutes while the app runs - so it's reached at oldest + MinChartData.
-            // With no sample yet, the first refresh starts the clock.
-            var remaining = points.Count > 0 ? points[0].Time + MinChartData - now : MinChartData;
-            DrawText(g, Strings.FlyoutCollectingData(MinChartPoints, MinChartData, remaining), _smallFont, _palette.Secondary, hint,
+            DrawText(g, Strings.FlyoutCollectingData(ChartHistory.TimeUntilEnough(points, now)), _smallFont, _palette.Secondary, hint,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
             return;
         }
@@ -983,7 +973,7 @@ internal sealed class UsageFlyout : Form
         {
             var a = points[i - 1];
             var b = points[i];
-            if (b.Time - a.Time > ChartGap || !SameWindow(a.WeekResetsAt, b.WeekResetsAt))
+            if (b.Time - a.Time > ChartGap || !UsageWindows.SameWindow(a.WeekResetsAt, b.WeekResetsAt))
                 continue;
             using var pen = new Pen(_usage.ForPercent(b.Week), S(2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawLine(pen, _chartPoints[i - 1].Point, _chartPoints[i].Point);
@@ -992,8 +982,8 @@ internal sealed class UsageFlyout : Form
         // Isolated samples (no neighbour within the gap) as small dots, so they don't vanish.
         for (var i = 0; i < points.Count; i++)
         {
-            var connectedBefore = i > 0 && points[i].Time - points[i - 1].Time <= ChartGap && SameWindow(points[i - 1].WeekResetsAt, points[i].WeekResetsAt);
-            var connectedAfter = i < points.Count - 1 && points[i + 1].Time - points[i].Time <= ChartGap && SameWindow(points[i].WeekResetsAt, points[i + 1].WeekResetsAt);
+            var connectedBefore = i > 0 && points[i].Time - points[i - 1].Time <= ChartGap && UsageWindows.SameWindow(points[i - 1].WeekResetsAt, points[i].WeekResetsAt);
+            var connectedAfter = i < points.Count - 1 && points[i + 1].Time - points[i].Time <= ChartGap && UsageWindows.SameWindow(points[i].WeekResetsAt, points[i + 1].WeekResetsAt);
             if (!connectedBefore && !connectedAfter)
                 FillDot(g, _chartPoints[i].Point, S(1.5f), _usage.ForPercent(points[i].Week));
         }
@@ -1087,9 +1077,6 @@ internal sealed class UsageFlyout : Form
             Invalidate();
         }
     }
-
-    private static bool SameWindow(DateTimeOffset? a, DateTimeOffset? b) =>
-        a is { } x && b is { } y ? (x - y).Duration() <= SameWindowTolerance : a is null && b is null;
 
     private static void FillDot(Graphics g, PointF center, float radius, Color color)
     {

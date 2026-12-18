@@ -7,7 +7,7 @@ using AIQuota.Localization;
 namespace AIQuota;
 
 /// <summary>What the yearly heatmap shows: the current account's daily values (see <see
-/// cref="IUsageHistory.DailyUsage"/>) and how to draw them.</summary>
+/// cref="JsonlUsageHistory.DailyUsage"/>) and how to draw them.</summary>
 internal sealed record HeatmapState(
     IReadOnlyList<DailyUsageRecord> Days,
     bool LoggedIn,

@@ -188,30 +188,12 @@ public sealed class UsageApiClient(OAuthClient oauth)
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
 
-            if (!document.RootElement.TryGetProperty("account", out var account))
+            if (!document.RootElement.TryGetProperty("account", out var account) || account.ValueKind != JsonValueKind.Object)
                 return null;
 
-            string? name = null;
-            foreach (var property in new[] { "display_name", "full_name" })
-            {
-                if (account.TryGetProperty(property, out var value) &&
-                    value.GetString() is { Length: > 0 } text)
-                {
-                    name = text;
-                    break;
-                }
-            }
-
-            string? email = account.TryGetProperty("email", out var emailValue) &&
-                emailValue.GetString() is { Length: > 0 } emailText
-                    ? emailText
-                    : null;
-
-            string? uuid = account.TryGetProperty("uuid", out var uuidValue) &&
-                uuidValue.ValueKind == System.Text.Json.JsonValueKind.String &&
-                uuidValue.GetString() is { Length: > 0 } uuidText
-                    ? uuidText
-                    : null;
+            var name = account.GetNonEmptyString("display_name") ?? account.GetNonEmptyString("full_name");
+            var email = account.GetNonEmptyString("email");
+            var uuid = account.GetNonEmptyString("uuid");
 
             var label = (name, email) switch
             {

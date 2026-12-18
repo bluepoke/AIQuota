@@ -47,7 +47,7 @@ public sealed partial class UsageTrayContext
     private NotifyIcon ActiveNotifyIcon =>
         _active is not null && _accountIcons.TryGetValue(_active.Key, out var icon) ? icon : _notifyIcon;
 
-    private IUsageHistory HistoryFor(string? accountId)
+    private JsonlUsageHistory HistoryFor(string? accountId)
     {
         if (accountId is null)
             return _noHistory;

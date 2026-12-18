@@ -73,7 +73,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     /// <summary>The active account's history - one of <see cref="_histories"/>, shared with
     /// background monitoring so an account's file is only ever written by one instance.</summary>
-    private IUsageHistory _history;
+    private JsonlUsageHistory _history;
     private readonly SynchronizationContext _uiContext;
     private StreamDockBridge? _streamDockBridge;
     private UsageFlyout? _flyout;

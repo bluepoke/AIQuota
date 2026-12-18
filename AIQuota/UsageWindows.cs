@@ -7,6 +7,15 @@ internal static class UsageWindows
     public static readonly TimeSpan Session = TimeSpan.FromHours(5);
     public static readonly TimeSpan Week = TimeSpan.FromDays(7);
 
+    /// <summary>Two reset times this close belong to the same window: the API reports a window's
+    /// reset time with slight differences between calls.</summary>
+    public static readonly TimeSpan SameWindowTolerance = TimeSpan.FromMinutes(10);
+
+    /// <summary>Whether two reset times belong to the same window (see <see
+    /// cref="SameWindowTolerance"/>). No reset time is a window of its own.</summary>
+    public static bool SameWindow(DateTimeOffset? a, DateTimeOffset? b) =>
+        a is { } x && b is { } y ? (x - y).Duration() <= SameWindowTolerance : a is null && b is null;
+
     /// <summary>Whole hours in a session (5) - e.g. the flyout's session bar has one scale
     /// section per hour.</summary>
     public static int SessionHours => Math.Max(1, (int)Math.Round(Session.TotalHours));

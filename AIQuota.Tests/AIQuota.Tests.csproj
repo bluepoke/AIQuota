@@ -24,13 +24,14 @@
     <Compile Include="..\AIQuota\ThresholdWarnings.cs" Link="Linked\ThresholdWarnings.cs" />
     <Compile Include="..\AIQuota\WindowPositions.cs" Link="Linked\WindowPositions.cs" />
     <Compile Include="..\AIQuota\UsageSnapshot.cs" Link="Linked\UsageSnapshot.cs" />
+    <Compile Include="..\AIQuota\JsonReading.cs" Link="Linked\JsonReading.cs" />
     <Compile Include="..\AIQuota\UsageLimits.cs" Link="Linked\UsageLimits.cs" />
     <Compile Include="..\AIQuota\LimitResets.cs" Link="Linked\LimitResets.cs" />
     <Compile Include="..\AIQuota\UsagePalette.cs" Link="Linked\UsagePalette.cs" />
     <Compile Include="..\AIQuota\UsageWindows.cs" Link="Linked\UsageWindows.cs" />
     <Compile Include="..\AIQuota\WeekBars.cs" Link="Linked\WeekBars.cs" />
     <Compile Include="..\AIQuota\History\BurnRateForecaster.cs" Link="Linked\BurnRateForecaster.cs" />
-    <Compile Include="..\AIQuota\History\IUsageHistory.cs" Link="Linked\IUsageHistory.cs" />
+    <Compile Include="..\AIQuota\History\ChartHistory.cs" Link="Linked\ChartHistory.cs" />
     <Compile Include="..\AIQuota\History\JsonlUsageHistory.cs" Link="Linked\JsonlUsageHistory.cs" />
     <Compile Include="..\AIQuota\History\UsageHistoryRecord.cs" Link="Linked\UsageHistoryRecord.cs" />
     <Compile Include="..\AIQuota\History\DailyUsageAggregator.cs" Link="Linked\DailyUsageAggregator.cs" />

@@ -13,16 +13,12 @@ namespace AIQuota.History;
 /// <item>A weekly reset between two samples is never counted as negative usage: the new
 /// window started at 0, so its whole current value is that day's usage.</item>
 /// <item>A reset time that moves while the old window hasn't ended yet (API jitter beyond
-/// <see cref="SameWindowTolerance"/>) is treated as the same window, so it can't inflate a
+/// <see cref="UsageWindows.SameWindowTolerance"/>) is treated as the same window, so it can't inflate a
 /// day with the whole week's value.</item>
 /// </list>
 /// </summary>
 public static class DailyUsageAggregator
 {
-    /// <summary>Two reset times closer than this belong to the same window - as in <see
-    /// cref="BurnRateForecaster"/> and the flyout's chart.</summary>
-    public static readonly TimeSpan SameWindowTolerance = TimeSpan.FromMinutes(10);
-
     /// <summary>The local calendar day of <paramref name="time"/> in <paramref name="zone"/>.</summary>
     public static DateOnly DayOf(DateTimeOffset time, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time, zone).DateTime);
@@ -35,13 +31,13 @@ public static class DailyUsageAggregator
             return 0;
 
         var increase = current.Week - previous.Week;
-        if (!SameWindow(previous.WeekResetsAt, current.WeekResetsAt))
+        if (!UsageWindows.SameWindow(previous.WeekResetsAt, current.WeekResetsAt))
         {
             // The previous window has ended (or there was none): a new one started at 0 since
             // then, so everything it shows now was used in between. Anything else is a reset
             // time that moved within a running window - compare the values as usual.
             var previousEnded = previous.WeekResetsAt is not { } previousReset ||
-                                previousReset <= current.Time + SameWindowTolerance;
+                                previousReset <= current.Time + UsageWindows.SameWindowTolerance;
             if (previousEnded)
                 increase = current.Week;
         }
@@ -95,7 +91,4 @@ public static class DailyUsageAggregator
         HourMask = a.HourMask | b.HourMask,
         WeekResetsAt = a.WeekResetsAt ?? b.WeekResetsAt,
     };
-
-    private static bool SameWindow(DateTimeOffset? a, DateTimeOffset? b) =>
-        a is { } x && b is { } y ? (x - y).Duration() <= SameWindowTolerance : a is null && b is null;
 }

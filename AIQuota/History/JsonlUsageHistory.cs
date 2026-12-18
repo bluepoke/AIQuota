@@ -7,7 +7,9 @@ using System.Text.Json.Serialization;
 namespace AIQuota.History;
 
 /// <summary>
-/// <see cref="IUsageHistory"/> stored as JSON Lines - one <see cref="UsageHistoryRecord"/>
+/// Local, per-account history of usage fetches - the data source for the burn-rate forecast
+/// (<see cref="BurnRateForecaster"/>), the charts and the CSV export. Nothing in it ever leaves
+/// the machine. Stored as JSON Lines - one <see cref="UsageHistoryRecord"/>
 /// per line - in <c>%LOCALAPPDATA%\AIQuota\history\</c>, one file per account. The file name
 /// is a hash of the account ID, so switching accounts never mixes data and the account's
 /// email doesn't show up in a file name. A record is appended per fetch (a few hundred bytes
@@ -24,7 +26,7 @@ namespace AIQuota.History;
 /// Storage problems (disk full, no permission, a corrupt line) must never break the tray
 /// app: write failures are traced and otherwise ignored, unreadable lines are skipped.
 /// </summary>
-public sealed class JsonlUsageHistory : IUsageHistory
+public sealed class JsonlUsageHistory
 {
     /// <summary>Records older than this are dropped: covers the previous weekly window plus
     /// some margin.</summary>
@@ -76,12 +78,19 @@ public sealed class JsonlUsageHistory : IUsageHistory
     public static string DefaultDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIQuota", "history");
 
+    /// <summary>The account whose history is currently loaded; null while signed out, in
+    /// which case <see cref="Append"/> does nothing and <see cref="Records"/> is empty.</summary>
     public string? AccountId { get; private set; }
 
+    /// <summary>All records of the current account, oldest first.</summary>
     public IReadOnlyList<UsageHistoryRecord> Records => _records;
 
+    /// <summary>Per-day values of the current account for the yearly heatmap, oldest first -
+    /// kept much longer than <see cref="Records"/>, and updated with every <see
+    /// cref="Append"/>.</summary>
     public IReadOnlyList<DailyUsageRecord> DailyUsage => _daily;
 
+    /// <summary>Switches to (and loads) the history of the given account.</summary>
     public void SetAccount(string? accountId)
     {
         if (accountId == AccountId)
@@ -97,9 +106,6 @@ public sealed class JsonlUsageHistory : IUsageHistory
         LoadDaily();
         CatchUpDaily();
     }
-
-    public IReadOnlyList<UsageHistoryRecord> Query(DateTimeOffset from, DateTimeOffset to) =>
-        _records.Where(r => r.Time >= from && r.Time <= to).ToList();
 
     public void Append(UsageHistoryRecord record)
     {
@@ -124,6 +130,8 @@ public sealed class JsonlUsageHistory : IUsageHistory
             Trim(rewriteAnyway: false);
     }
 
+    /// <summary>Deletes the stored history of every account, not just the current one -
+    /// the raw samples and the daily values.</summary>
     public void Clear()
     {
         _records = [];

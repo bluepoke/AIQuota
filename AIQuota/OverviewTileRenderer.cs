@@ -142,12 +142,6 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
     private const float PreviewGap = 3f;
     private const int PreviewMaxWeeks = 26;
 
-    /// <summary>The 7-day chart is drawn once there are this many samples in range, spanning
-    /// <see cref="MinChartData"/> - as in the flyout and on Android.</summary>
-    private const int MinChartPoints = 2;
-    private static readonly TimeSpan MinChartData = TimeSpan.FromHours(1);
-    private static readonly TimeSpan ChartRange = TimeSpan.FromDays(7);
-
     private float S(float logical) => logical * fonts.Scale;
 
     /// <summary>Heatmap previews from the last draw - a click opens that account's heatmap.</summary>
@@ -364,7 +358,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
             var weekProjected = week.ProjectedPercent is { } wp ? (int?)(int)Math.Round(wp) : null;
             if (!reachesLimit && (sessionProjected is not null || weekProjected is not null))
                 chips.Add((Strings.OverviewForecastChip(sessionProjected, weekProjected), true));
-            else if (!reachesLimit && !HasChartData(account.History, now))
+            else if (!reachesLimit && !ChartHistory.HasEnough(ChartHistory.Points(account.History, now)))
                 chips.Add((Strings.OverviewForecastPending, false)); // a new account: no forecast without history
             if (chips.Count > 0)
                 y = DrawChips(g, chips, innerLeft, y + S(12f), innerWidth);
@@ -572,20 +566,6 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
 
     // ---------------------------------------------------------------- 7-day chart
 
-    /// <summary>Whether the 7-day chart has enough history to draw - otherwise it's still
-    /// collecting data.</summary>
-    public static bool HasChartData(IReadOnlyList<UsageHistoryRecord> history, DateTimeOffset now)
-    {
-        var points = ChartPoints(history, now);
-        return points.Count >= MinChartPoints && points[^1].Time - points[0].Time >= MinChartData;
-    }
-
-    private static List<UsageHistoryRecord> ChartPoints(IReadOnlyList<UsageHistoryRecord> history, DateTimeOffset now)
-    {
-        var rangeStart = now - ChartRange;
-        return history.Where(r => r.Time >= rangeStart && r.Time <= now).ToList();
-    }
-
     /// <summary>"Last 7 days": one bar per day with the week's cumulative usage at its end -
     /// past days dimmed, today in its level's colour - and, when the week's forecast rises above
     /// today's value, one more bar at the reset, hatched up to the projected value. A dashed
@@ -596,8 +576,9 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
         {
             var innerLeft = left + S(CardPadH);
             var innerWidth = width - 2 * S(CardPadH);
-            var enoughData = HasChartData(account.History, now);
-            var bars = WeekBars.Build(ChartPoints(account.History, now), snapshot, account.State.WeeklyForecast.ProjectedPercent, now);
+            var points = ChartHistory.Points(account.History, now);
+            var enoughData = ChartHistory.HasEnough(points);
+            var bars = WeekBars.Build(points, snapshot, account.State.WeeklyForecast.ProjectedPercent, now);
 
             var subtitle = Strings.OverviewWeekSubtitle;
             if (HoverBar is { } hover && hover.Key == account.Key && hover.Index < bars.Count && bars[hover.Index] is { Time: { } time } hovered)
@@ -785,11 +766,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
         }
         var y = top + plotHeight + S(12f);
 
-        var points = ChartPoints(history, now);
-        // The span is measured from the oldest sample in range, and new ones keep coming - so
-        // it's reached at oldest + MinChartData.
-        var remaining = points.Count > 0 ? points[0].Time + MinChartData - now : MinChartData;
-        var text = Strings.FlyoutCollectingData(MinChartPoints, MinChartData, remaining);
+        var text = Strings.FlyoutCollectingData(ChartHistory.TimeUntilEnough(ChartHistory.Points(history, now), now));
         var height = MeasureWrapped(text, fonts.Small, width);
         DrawText(g, text, fonts.Small, palette.Card.Secondary, new RectangleF(left, y, width, height), TextFormatFlags.WordBreak);
         return y + height;

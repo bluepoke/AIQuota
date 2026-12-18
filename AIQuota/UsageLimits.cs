@@ -58,18 +58,18 @@ internal static class UsageLimitParser
             if (entry.ValueKind != JsonValueKind.Object)
                 continue;
 
-            var kind = GetString(entry, "kind");
-            if (string.IsNullOrWhiteSpace(kind) || GetNumber(entry, "percent") is not { } percent)
+            var kind = entry.GetString("kind");
+            if (string.IsNullOrWhiteSpace(kind) || entry.GetNumber("percent") is not { } percent)
                 continue;
 
             var scopeName = ScopeName(entry);
             if (scopeName is null && PrimaryKinds.Contains(kind))
                 continue;
 
-            var group = GetString(entry, "group") is { Length: > 0 } g ? g : kind;
+            var group = entry.GetString("group") is { Length: > 0 } g ? g : kind;
             var name = scopeName ?? NameFromKind(kind, group);
             var key = $"{kind}:{scopeName ?? ""}".ToLowerInvariant();
-            result.Add(new UsageLimitInfo(key, group, name, percent, GetDate(entry, "resets_at"),
+            result.Add(new UsageLimitInfo(key, group, name, percent, entry.GetDate("resets_at"),
                 shares.TryGetValue(entryIndex, out var share) ? share : null));
         }
         return result;
@@ -88,7 +88,7 @@ internal static class UsageLimitParser
                 continue;
             if (value.ValueKind == JsonValueKind.Object)
             {
-                var name = GetString(value, "display_name") ?? GetString(value, "name") ?? GetString(value, "id");
+                var name = value.GetString("display_name") ?? value.GetString("name") ?? value.GetString("id");
                 if (!string.IsNullOrWhiteSpace(name))
                     return name.Trim();
             }
@@ -119,8 +119,8 @@ internal static class UsageLimitParser
         foreach (var entry in list.EnumerateArray())
         {
             if (entry.ValueKind == JsonValueKind.Object
-                && GetNumber(entry, "limit_index") is { } index
-                && GetNumber(entry, "allowance_percent_of_weekly") is { } allowance and > 0)
+                && entry.GetNumber("limit_index") is { } index
+                && entry.GetNumber("allowance_percent_of_weekly") is { } allowance and > 0)
             {
                 result[(int)index] = allowance;
             }
@@ -130,18 +130,4 @@ internal static class UsageLimitParser
 
     public static string TitleCase(string text) =>
         CultureInfo.InvariantCulture.TextInfo.ToTitleCase(text.Replace('_', ' ').Replace('-', ' ').Trim().ToLowerInvariant());
-
-    private static string? GetString(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static double? GetNumber(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)
-            ? number
-            : null;
-
-    private static DateTimeOffset? GetDate(JsonElement element, string name) =>
-        GetString(element, name) is { } text
-        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)
-            ? date
-            : null;
 }

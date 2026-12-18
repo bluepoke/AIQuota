@@ -61,9 +61,9 @@ public static partial class WindowsReleaseSelector
         foreach (var release in releases.EnumerateArray())
         {
             if (release.ValueKind != JsonValueKind.Object ||
-                IsTrue(release, "draft") ||
-                IsTrue(release, "prerelease") ||
-                GetString(release, "tag_name") is not { } tag)
+                release.GetBool("draft") == true ||
+                release.GetBool("prerelease") == true ||
+                release.GetNonEmptyString("tag_name") is not { } tag)
                 continue;
 
             var match = WindowsTagPattern().Match(tag);
@@ -83,7 +83,7 @@ public static partial class WindowsReleaseSelector
 
         return new WindowsRelease(
             newestVersionText,
-            GetString(selected, "html_url"),
+            selected.GetNonEmptyString("html_url"),
             FindAssetUrl(selected, SelfContainedZipName(newestVersionText, runtimeIdentifier)),
             FindAssetUrl(selected, FrameworkDependentZipName(newestVersionText, runtimeIdentifier)));
     }
@@ -96,23 +96,13 @@ public static partial class WindowsReleaseSelector
         foreach (var asset in assets.EnumerateArray())
         {
             if (asset.ValueKind == JsonValueKind.Object &&
-                string.Equals(GetString(asset, "name"), assetName, StringComparison.OrdinalIgnoreCase) &&
-                GetString(asset, "browser_download_url") is { } url)
+                string.Equals(asset.GetNonEmptyString("name"), assetName, StringComparison.OrdinalIgnoreCase) &&
+                asset.GetNonEmptyString("browser_download_url") is { } url)
                 return url;
         }
 
         return null;
     }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var property) &&
-        property.ValueKind == JsonValueKind.String &&
-        property.GetString() is { Length: > 0 } value
-            ? value
-            : null;
-
-    private static bool IsTrue(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.True;
 
     /// <summary>"v" followed by exactly three numeric parts. release.yml runs for every tag
     /// matching 'v*.*.*' and names the zips after the tag without its "v".</summary>

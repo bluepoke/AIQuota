@@ -61,10 +61,6 @@ public static class BurnRateForecaster
         MaxGap: TimeSpan.FromHours(24),
         MinSpan: TimeSpan.FromHours(6));
 
-    /// <summary>Two reset times closer than this belong to the same window; guards against the
-    /// API reporting a window's reset time with slight jitter between calls.</summary>
-    private static readonly TimeSpan SameWindowTolerance = TimeSpan.FromMinutes(10);
-
     /// <param name="points">Samples of one window type, any order, possibly spanning several
     /// windows; only those of the current window (<paramref name="currentResetsAt"/>) count.</param>
     /// <param name="currentResetsAt">Reset time of the current window; null (e.g. session not
@@ -75,7 +71,7 @@ public static class BurnRateForecaster
             return UsageForecast.None;
 
         var window = points
-            .Where(p => p.ResetsAt is { } r && (r - resetsAt).Duration() <= SameWindowTolerance)
+            .Where(p => UsageWindows.SameWindow(p.ResetsAt, resetsAt))
             .OrderBy(p => p.Time)
             .ToList();
         if (window.Count == 0)

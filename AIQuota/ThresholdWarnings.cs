@@ -1,5 +1,3 @@
-using AIQuota.History;
-
 namespace AIQuota;
 
 /// <summary>Which of an account's usage windows have already been warned about, so each is
@@ -21,7 +19,7 @@ internal sealed class ThresholdWarnings(int thresholdPercent)
 
         // A new window only once the one warned about has ended: until then, a different reset
         // time is the same window's, reported slightly differently.
-        var tolerance = DailyUsageAggregator.SameWindowTolerance;
+        var tolerance = UsageWindows.SameWindowTolerance;
         var sameWindow = _shown.TryGetValue(window, out var shown)
             && !(shown <= now + tolerance && resetsAt > shown + tolerance);
         _shown[window] = resetsAt ?? shown;
