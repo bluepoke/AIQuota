@@ -261,6 +261,7 @@ internal sealed class MiniDashboard : Form
             return;
         ApplyTheme();
         ApplyLayout();
+        FollowMonitorLayout();
         EnsureOnScreen();
         Invalidate();
     }
@@ -290,25 +291,35 @@ internal sealed class MiniDashboard : Form
     }
 
     /// <summary>Moves the window to its place in the current arrangement of monitors if that
-    /// has changed, and fully into the nearest working area unless it already lies fully within
-    /// one - e.g. after a monitor was unplugged, or the content grew taller. Only where the user
-    /// puts the window is saved, not this: it's back in its place once there's room again.</summary>
+    /// has changed since it was last placed.</summary>
+    private void FollowMonitorLayout()
+    {
+        var layout = CurrentMonitorLayout();
+        if (layout == _monitorLayout || _moveAnchor is not null)
+            return;
+        _monitorLayout = layout;
+        if (_settings.Positions.For(layout) is { } position)
+        {
+            Location = position;
+            // Once more: on a monitor with another scaling, the first move resized the window.
+            Location = position;
+        }
+    }
+
+    /// <summary>Moves the window fully into the nearest working area unless it already lies
+    /// fully within one - e.g. after a monitor was unplugged, or the content grew taller. That
+    /// never replaces the place the user chose: it's back there once there's room again.</summary>
     private void EnsureOnScreen()
     {
-        if (CurrentMonitorLayout() is var layout && layout != _monitorLayout && _moveAnchor is null)
-        {
-            _monitorLayout = layout;
-            if (_settings.Positions.For(layout) is { } position)
-            {
-                Location = position;
-                // Once more: on a monitor with another scaling, the first move resized the window.
-                Location = position;
-            }
-        }
-
         var bounds = Bounds;
         if (Screen.AllScreens.Any(s => s.WorkingArea.Contains(bounds)))
+        {
+            // Remembered although it wasn't moved in this arrangement, so it's back here after
+            // it was moved in another one.
+            if (_moveAnchor is null && CurrentMonitorLayout() == _monitorLayout && _settings.Positions.Keep(_monitorLayout, Location))
+                SaveSettings();
             return;
+        }
 
         var work = Screen.FromRectangle(bounds).WorkingArea;
         var x = Math.Clamp(bounds.X, work.Left, Math.Max(work.Left, work.Right - bounds.Width));

@@ -19,6 +19,12 @@ internal sealed class WindowPositions(Point? lastUsed = null, IEnumerable<KeyVal
         .OrderBy(m => m.X).ThenBy(m => m.Y)
         .Select(m => $"{m.X},{m.Y},{m.Width}x{m.Height}"));
 
+    /// <summary>The window is at <paramref name="position"/> without having been put there by
+    /// the user in this arrangement: remembers it if there's nothing better. Returns whether it
+    /// did.</summary>
+    public bool Keep(string layout, Point position) => _byLayout.TryAdd(layout, position);
+
+    /// <summary>The user put the window there.</summary>
     public void Set(string layout, Point position)
     {
         _byLayout[layout] = position;

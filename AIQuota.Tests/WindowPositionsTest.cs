@@ -29,6 +29,29 @@ public class WindowPositionsTest
         Assert.Equal(new Point(50, 60), _positions.For(Undocked));
     }
 
+    /// <summary>E.g. it was placed before positions were kept per arrangement.</summary>
+    [Fact]
+    public void IsBackInItsPlaceEvenIfItWasNeverMovedThere()
+    {
+        var positions = new WindowPositions(lastUsed: new Point(4000, 100));
+        positions.Keep(Docked, new Point(4000, 100));
+        positions.Set(Undocked, new Point(50, 60));
+
+        Assert.Equal(new Point(4000, 100), positions.For(Docked));
+    }
+
+    [Fact]
+    public void KeepingAPositionNeverReplacesTheOneTheUserChose()
+    {
+        _positions.Set(Docked, new Point(4000, 100));
+
+        Assert.False(_positions.Keep(Docked, new Point(1, 2)));
+        Assert.True(_positions.Keep(Undocked, new Point(1, 2)));
+
+        Assert.Equal(new Point(4000, 100), _positions.For(Docked));
+        Assert.Equal(new Point(4000, 100), _positions.LastUsed);
+    }
+
     [Fact]
     public void StartsFromTheLastPositionInANewArrangement()
     {
