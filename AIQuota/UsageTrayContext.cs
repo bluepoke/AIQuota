@@ -659,7 +659,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// <summary>Successfully fetched within the poll interval, and the last fetch didn't
     /// fail since.</summary>
     private bool FetchedRecently(SavedAccount account) =>
-        _lastSnapshots.TryGetValue(account.Key, out var snapshot)
+        !IsWaiting(account)
+        && _lastSnapshots.TryGetValue(account.Key, out var snapshot)
         && DateTimeOffset.Now - snapshot.FetchedAt < PollInterval
         && (!_backgroundAccounts.TryGetValue(account.Key, out var background) || background.Status == UsageFetchStatus.Ok);
 
