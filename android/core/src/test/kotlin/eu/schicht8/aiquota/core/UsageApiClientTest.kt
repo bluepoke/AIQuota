@@ -1,13 +1,16 @@
 package eu.schicht8.aiquota.core
 
 import kotlinx.coroutines.test.runTest
+import java.io.EOFException
 import java.io.IOException
 import java.math.BigDecimal
 import java.net.ConnectException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Duration
 import java.time.Instant
+import javax.net.ssl.SSLHandshakeException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -183,9 +186,13 @@ class UsageApiClientTest {
         assertEquals(FetchError.NoInternet, errorOf(FakeTransport(failure = UnknownHostException("api.anthropic.com"))))
         assertEquals(FetchError.NoInternet, errorOf(FakeTransport(failure = ConnectException("refused"))))
         assertEquals(FetchError.Timeout, errorOf(FakeTransport(failure = SocketTimeoutException("read timed out"))))
-        assertEquals(FetchError.Other("TLS failed"), errorOf(FakeTransport(failure = IOException("TLS failed"))))
+        assertEquals(FetchError.NoSecureConnection, errorOf(FakeTransport(failure = SSLHandshakeException("Trust anchor not found"))))
+        assertEquals(FetchError.ConnectionLost, errorOf(FakeTransport(failure = SocketException("Connection reset"))))
+        assertEquals(FetchError.ConnectionLost, errorOf(FakeTransport(failure = EOFException())))
+        assertEquals(FetchError.Other("IOException"), errorOf(FakeTransport(failure = IOException("something else"))))
         assertEquals(FetchError.EmptyResponse, errorOf(FakeTransport(ok("null"))))
-        assert(errorOf(FakeTransport(ok("<html>"))) is FetchError.UnexpectedFormat)
+        assertEquals(FetchError.UnexpectedFormat, errorOf(FakeTransport(ok("<html>"))))
+        assertEquals(FetchError.UnexpectedFormat, errorOf(FakeTransport(ok("[]"))))
     }
 
     @Test

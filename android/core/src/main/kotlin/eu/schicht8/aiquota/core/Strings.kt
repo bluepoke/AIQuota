@@ -1,7 +1,6 @@
 package eu.schicht8.aiquota.core
 
 import kotlinx.coroutines.TimeoutCancellationException
-import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -120,8 +119,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
             is LoginError.TokenExchangeFailed -> tokenExchangeFailed(error.status, error.text)
             LoginError.NoPort -> loopbackNoPort
             is TimeoutCancellationException -> loginTimedOut
-            is IOException -> fetchError(networkError(error))
-            else -> error.message ?: error.javaClass.simpleName
+            else -> unexpectedError(error)
         },
     )
 
@@ -143,11 +141,17 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     fun fetchError(error: FetchError): String = when (error) {
         FetchError.NoInternet -> t("Keine Internetverbindung", "No internet connection")
         FetchError.Timeout -> t("Zeitüberschreitung", "Timed out")
+        FetchError.ConnectionLost -> t("Verbindung unterbrochen", "Connection lost")
+        FetchError.NoSecureConnection -> t("Keine sichere Verbindung möglich", "No secure connection possible")
         FetchError.EmptyResponse -> t("Leere Antwort", "Empty response")
+        FetchError.EmptyTokenResponse -> t("Leere Antwort beim Erneuern der Anmeldung", "Empty response while renewing the sign-in")
         is FetchError.Http -> "HTTP ${error.status}"
-        is FetchError.UnexpectedFormat -> t("Unerwartetes Antwortformat: ${error.message}", "Unexpected response format: ${error.message}")
-        is FetchError.Other -> error.message
+        FetchError.UnexpectedFormat -> t("Unerwartetes Antwortformat", "Unexpected response format")
+        is FetchError.Other -> t("Unerwarteter Fehler (${error.type})", "Unexpected error (${error.type})")
     }
+
+    /** An exception no one expected, e.g. from the Keystore or the storage. */
+    fun unexpectedError(error: Throwable): String = fetchError(fetchErrorOf(error))
 
     // ------------------------------------------------------------------ usage sections
 
@@ -441,6 +445,12 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     )
     fun updateFailed(reason: UpdateFailure): String = when (reason) {
         is UpdateFailure.Network -> t("Download fehlgeschlagen (${fetchError(reason.error)})", "Download failed (${fetchError(reason.error)})")
+        UpdateFailure.InvalidRedirect -> t("Download fehlgeschlagen (ungültige Weiterleitung)", "Download failed (invalid redirect)")
+        UpdateFailure.TooManyRedirects -> t("Download fehlgeschlagen (zu viele Weiterleitungen)", "Download failed (too many redirects)")
+        UpdateFailure.NotSaved -> t(
+            "Der Download konnte nicht gespeichert werden. Ist noch genug Speicherplatz frei?",
+            "The download couldn't be saved. Is there enough free storage?",
+        )
         UpdateFailure.ChecksumUnreadable -> t(
             "Die Prüfsummen-Datei des Release ist nicht lesbar. Das Update wurde verworfen.",
             "The release's checksum file can't be read. The update was discarded.",

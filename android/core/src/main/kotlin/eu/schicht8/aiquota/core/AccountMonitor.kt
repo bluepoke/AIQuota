@@ -284,7 +284,7 @@ class AccountMonitor(
             // E.g. the Keystore or the storage failing: shown like a network error, and tried
             // again on the next interval.
             val account = state(key)?.account ?: return
-            record(account, UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.Other(e.message ?: e.javaClass.simpleName)))
+            record(account, UsageFetchResult(UsageFetchStatus.NetworkError, error = fetchErrorOf(e)))
         } finally {
             updateState(key) { it.copy(isFetching = false) }
         }

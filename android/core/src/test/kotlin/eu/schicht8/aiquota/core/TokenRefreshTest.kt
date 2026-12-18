@@ -42,6 +42,16 @@ class TokenRefreshTest {
     }
 
     @Test
+    fun `an answer without a token keeps the sign-in and says so`() = runTest {
+        for (body in listOf("", "{}")) {
+            val result = fetch(HttpResponse(200, emptyMap(), body))
+
+            assertEquals(UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.EmptyTokenResponse), result)
+            assertEquals(expired, tokens.load("work"))
+        }
+    }
+
+    @Test
     fun `a rate-limited refresh keeps the sign-in and waits as long as the server asks`() = runTest {
         val result = fetch(answer(429, mapOf("retry-after" to "120")))
 

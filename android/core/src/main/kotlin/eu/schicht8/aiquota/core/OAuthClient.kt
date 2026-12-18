@@ -27,6 +27,9 @@ sealed class LoginError : Exception() {
     }
 }
 
+/** A token refresh was answered without a token. An [IOException], like [HttpStatusException]. */
+internal class EmptyTokenResponseException : IOException()
+
 /** A started login: open [authorizeUrl], then pass the redirect to [OAuthClient.completeLogin]. */
 data class LoginRequest(val authorizeUrl: String, val verifier: String, val state: String, val redirectUri: String)
 
@@ -111,7 +114,7 @@ class OAuthClient(
             if (!response.isSuccess) throw HttpStatusException(response.status, response.retryAfter(clock()))
 
             val refreshed = toTokenSet(response.body, current.refreshToken)
-                ?: throw IOException("Empty response during token refresh")
+                ?: throw EmptyTokenResponseException()
             // The account may have been removed while the request ran - don't bring it back.
             if (!tokenStore.exists(accountKey)) return@withLock null
             tokenStore.save(accountKey, refreshed)

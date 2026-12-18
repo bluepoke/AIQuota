@@ -46,14 +46,21 @@ data class AccountInfo(val id: String?, val displayLabel: String?)
 enum class UsageFetchStatus { Ok, NotLoggedIn, AuthExpired, NetworkError }
 
 /** Why a fetch failed - formatted for display by [Strings.fetchError], so the text follows the
- * language at the time it's shown. */
+ * language at the time it's shown. Never the message of an exception: those are in English. */
 sealed interface FetchError {
     data object NoInternet : FetchError
     data object Timeout : FetchError
+    /** The connection broke off before the answer was complete. */
+    data object ConnectionLost : FetchError
+    /** TLS failed, e.g. because of the server's certificate. */
+    data object NoSecureConnection : FetchError
     data object EmptyResponse : FetchError
+    /** The token refresh succeeded, but its answer has no token. */
+    data object EmptyTokenResponse : FetchError
     data class Http(val status: Int) : FetchError
-    data class UnexpectedFormat(val message: String) : FetchError
-    data class Other(val message: String) : FetchError
+    data object UnexpectedFormat : FetchError
+    /** Anything else, e.g. the Keystore or the storage failing. [type]: the exception's name. */
+    data class Other(val type: String) : FetchError
 }
 
 /** [rateLimited]: the API answered 429 - the caller waits longer than usual before asking

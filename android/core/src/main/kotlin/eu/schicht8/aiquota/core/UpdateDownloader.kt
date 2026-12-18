@@ -17,6 +17,11 @@ data class ApkInfo(val packageName: String, val versionCode: Long, val signers: 
 /** Why an update couldn't be downloaded, or was rejected after the download. */
 sealed interface UpdateFailure {
     data class Network(val error: FetchError) : UpdateFailure
+    /** A redirect without a target, or away from HTTPS. */
+    data object InvalidRedirect : UpdateFailure
+    data object TooManyRedirects : UpdateFailure
+    /** Writing the file failed, e.g. because the storage is full. */
+    data object NotSaved : UpdateFailure
     data object ChecksumUnreadable : UpdateFailure
     data object ChecksumMismatch : UpdateFailure
     data object UnreadableApk : UpdateFailure
@@ -65,12 +70,14 @@ class UpdateDownloader(
                     is Checked.Value -> apk.sha256
                 }
                 if (actual != expected) return@withContext DownloadResult.Failed(UpdateFailure.ChecksumMismatch)
-                if (!partial.renameTo(target)) throw IOException("Could not rename ${partial.name}")
+                if (!partial.renameTo(target)) return@withContext DownloadResult.Failed(UpdateFailure.NotSaved)
                 rejection(inspect(target))?.let { return@withContext DownloadResult.Failed(it) }
                 kept = true
                 DownloadResult.Ok(DownloadedApk(release.version, target.name, actual))
+            } catch (_: NotSavedException) {
+                DownloadResult.Failed(UpdateFailure.NotSaved)
             } catch (e: IOException) {
-                DownloadResult.Failed(UpdateFailure.Network(networkError(e)))
+                DownloadResult.Failed(UpdateFailure.Network(fetchErrorOf(e)))
             } finally {
                 if (!kept) directory.listFiles()?.forEach(File::deleteRecursively)
             }
@@ -116,13 +123,13 @@ class UpdateDownloader(
             var done = 0L
             onProgress(0, total)
             connection.inputStream.use { input ->
-                file.outputStream().use { output ->
+                saving { file.outputStream() }.use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
-                        output.write(buffer, 0, read)
+                        saving { output.write(buffer, 0, read) }
                         digest.update(buffer, 0, read)
                         done += read
                         onProgress(done, maxOf(total, done))
@@ -132,8 +139,17 @@ class UpdateDownloader(
             Checked.Value(digest.digest().toHex())
         }
 
+    /** Runs [write], telling its errors apart from those of the connection. */
+    private inline fun <T> saving(write: () -> T): T = try {
+        write()
+    } catch (e: IOException) {
+        throw NotSavedException(e)
+    }
+
+    private class NotSavedException(cause: IOException) : IOException(cause)
+
     /** GETs [url], following up to [MAX_REDIRECTS] redirects, and hands a successful response
-     * to [read]; an HTTP error is a [Checked.Failed]. */
+     * to [read]; an HTTP error or a redirect that can't be followed is a [Checked.Failed]. */
     private suspend fun open(url: String, read: suspend (HttpURLConnection) -> Checked): Checked {
         var current = URI(url)
         repeat(MAX_REDIRECTS + 1) {
@@ -146,9 +162,9 @@ class UpdateDownloader(
                 val status = connection.responseCode
                 when {
                     status in 300..399 -> {
-                        val location = connection.getHeaderField("Location") ?: throw IOException("Redirect without a location")
+                        val location = connection.getHeaderField("Location") ?: return Checked.Failed(UpdateFailure.InvalidRedirect)
                         val next = current.resolve(location)
-                        if (current.scheme == "https" && next.scheme != "https") throw IOException("Redirect away from HTTPS")
+                        if (current.scheme == "https" && next.scheme != "https") return Checked.Failed(UpdateFailure.InvalidRedirect)
                         current = next
                     }
                     status !in 200..299 -> return Checked.Failed(UpdateFailure.Network(FetchError.Http(status)))
@@ -158,7 +174,7 @@ class UpdateDownloader(
                 connection.disconnect()
             }
         }
-        throw IOException("Too many redirects")
+        return Checked.Failed(UpdateFailure.TooManyRedirects)
     }
 
     private companion object {

@@ -1,5 +1,6 @@
 package eu.schicht8.aiquota.core
 
+import java.net.SocketException
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -90,6 +91,17 @@ class StringsTest {
         assertEquals("Prognose: Sitzung 52% · Woche 64%", german.forecastChip(52, 64))
         assertEquals("Forecast: week 64%", english.forecastChip(null, 64))
         assertEquals("Pace Sitzung 14%", german.paceChip(session = true, pacePercent = 14, onTrack = null))
+    }
+
+    @Test
+    fun `errors are in the app's language, without the system's English messages`() {
+        assertEquals("Fehler beim Abrufen (Verbindung unterbrochen)", german.fetchFailed(FetchError.ConnectionLost))
+        assertEquals("Fehler beim Abrufen (Unerwartetes Antwortformat)", german.fetchFailed(FetchError.UnexpectedFormat))
+        assertEquals("Unerwarteter Fehler (KeyStoreException)", german.fetchError(FetchError.Other("KeyStoreException")))
+        assertEquals("Download fehlgeschlagen (zu viele Weiterleitungen)", german.updateFailed(UpdateFailure.TooManyRedirects))
+        assertEquals("Download failed (too many redirects)", english.updateFailed(UpdateFailure.TooManyRedirects))
+        assertEquals("Anmeldung fehlgeschlagen: Verbindung unterbrochen", german.loginError(SocketException("Connection reset")))
+        assertEquals("Anmeldung fehlgeschlagen: Unerwarteter Fehler (IllegalStateException)", german.loginError(IllegalStateException("locked")))
     }
 
     @Test

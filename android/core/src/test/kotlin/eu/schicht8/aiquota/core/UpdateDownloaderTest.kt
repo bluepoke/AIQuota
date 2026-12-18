@@ -118,6 +118,27 @@ class UpdateDownloaderTest {
     }
 
     @Test
+    fun `gives up on a redirect that leads nowhere, or in circles`() = runTest {
+        serveRelease()
+        val checksum = "/download/AIQuota-Android-1.1.0.apk.sha256"
+
+        redirect(checksum, "$base$checksum")
+        assertEquals(DownloadResult.Failed(UpdateFailure.TooManyRedirects), downloader().download(release, directory) { _, _ -> })
+
+        routes[checksum] = Triple(302, ByteArray(0), null)
+        assertEquals(DownloadResult.Failed(UpdateFailure.InvalidRedirect), downloader().download(release, directory) { _, _ -> })
+    }
+
+    @Test
+    fun `says when the download can't be saved`() = runTest {
+        serveRelease()
+        // A file where the folder should be: nothing can be written into it.
+        val blocked = File(directory, "updates").apply { writeText("not a folder") }
+
+        assertEquals(DownloadResult.Failed(UpdateFailure.NotSaved), downloader().download(release, blocked) { _, _ -> })
+    }
+
+    @Test
     fun `keeps only the current download in its folder`() = runTest {
         serveRelease()
         File(directory, "AIQuota-Android-1.0.5.apk").writeText("old")

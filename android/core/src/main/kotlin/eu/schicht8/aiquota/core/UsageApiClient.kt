@@ -4,14 +4,17 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import java.io.EOFException
 import java.io.IOException
 import java.math.BigDecimal
 import java.net.ConnectException
 import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Duration
 import java.time.Instant
+import javax.net.ssl.SSLException
 
 /** A currently valid access token for a saved account, refreshed first if needed; null if
  * the account has no token (any more). Implemented by [OAuthClient]. */
@@ -48,17 +51,17 @@ class UsageApiClient(
                 else -> when (val root = Json.parseToJsonElement(response.body)) {
                     is JsonNull -> UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.EmptyResponse)
                     is JsonObject -> UsageFetchResult(UsageFetchStatus.Ok, snapshotOf(root))
-                    else -> UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.UnexpectedFormat("not an object"))
+                    else -> UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.UnexpectedFormat)
                 }
             }
         }
-    } catch (e: SerializationException) {
-        UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.UnexpectedFormat(e.message ?: ""))
+    } catch (_: SerializationException) {
+        UsageFetchResult(UsageFetchStatus.NetworkError, error = FetchError.UnexpectedFormat)
     } catch (e: HttpStatusException) {
         // From the token refresh: handled as if the usage endpoint had answered it.
         failed(e.status, e.retryAfter)
     } catch (e: IOException) {
-        UsageFetchResult(UsageFetchStatus.NetworkError, error = networkError(e))
+        UsageFetchResult(UsageFetchStatus.NetworkError, error = fetchErrorOf(e))
     }
 
     private fun failed(status: Int, retryAfter: Duration?): UsageFetchResult {
@@ -138,9 +141,13 @@ class UsageApiClient(
     }
 }
 
-/** The [FetchError] for a request that got no response. */
-internal fun networkError(e: IOException): FetchError = when (e) {
+/** The [FetchError] for an exception: a request that got no (complete) response, or anything
+ * unexpected. */
+internal fun fetchErrorOf(e: Throwable): FetchError = when (e) {
     is UnknownHostException, is ConnectException, is NoRouteToHostException -> FetchError.NoInternet
     is SocketTimeoutException -> FetchError.Timeout
-    else -> FetchError.Other(e.message ?: e.javaClass.simpleName)
+    is SocketException, is EOFException -> FetchError.ConnectionLost
+    is SSLException -> FetchError.NoSecureConnection
+    is EmptyTokenResponseException -> FetchError.EmptyTokenResponse
+    else -> FetchError.Other(e.javaClass.simpleName)
 }

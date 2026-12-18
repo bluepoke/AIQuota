@@ -121,16 +121,16 @@ class UpdateChecker(private val transport: HttpTransport, private val installed:
         val releases = if (response.isSuccess) Json.parseToJsonElement(response.body) else null
         when {
             !response.isSuccess -> UpdateCheckResult.Failed(FetchError.Http(response.status))
-            releases !is JsonArray -> UpdateCheckResult.Failed(FetchError.UnexpectedFormat("not a list of releases"))
+            releases !is JsonArray -> UpdateCheckResult.Failed(FetchError.UnexpectedFormat)
             else -> AndroidReleases.selectNewest(releases)
                 ?.takeIf { it.version > installed }
                 ?.let(UpdateCheckResult::Available)
                 ?: UpdateCheckResult.UpToDate
         }
-    } catch (e: SerializationException) {
-        UpdateCheckResult.Failed(FetchError.UnexpectedFormat(e.message ?: ""))
+    } catch (_: SerializationException) {
+        UpdateCheckResult.Failed(FetchError.UnexpectedFormat)
     } catch (e: IOException) {
-        UpdateCheckResult.Failed(networkError(e))
+        UpdateCheckResult.Failed(fetchErrorOf(e))
     }
 }
 

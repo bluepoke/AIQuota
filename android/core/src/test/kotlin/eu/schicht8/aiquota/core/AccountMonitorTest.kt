@@ -63,7 +63,7 @@ class AccountMonitorTest {
 
         val (work, home) = monitor.states.value
         assertEquals(false, work.isFetching)
-        assertEquals(FetchError.Other("keystore unavailable"), work.error)
+        assertEquals(FetchError.Other("IllegalStateException"), work.error)
         assertEquals(now.plus(Duration.ofMinutes(5)), work.nextFetchAt)
         assertEquals(40, home.snapshot?.sessionPercent)
     }

@@ -48,6 +48,7 @@ class UpdateCheckerTest {
         assertEquals(UpdateCheckResult.Failed(FetchError.Http(403)), check(FakeTransport(HttpResponse(403, emptyMap(), "rate limit"))))
         assertEquals(UpdateCheckResult.Failed(FetchError.Http(429)), check(FakeTransport(HttpResponse(429, emptyMap(), ""))))
         assertEquals(UpdateCheckResult.Failed(FetchError.NoInternet), check(FakeTransport(failure = UnknownHostException("api.github.com"))))
-        assertIs<FetchError.UnexpectedFormat>(assertIs<UpdateCheckResult.Failed>(check(FakeTransport(HttpResponse(200, emptyMap(), "<html>")))).error)
+        assertEquals(UpdateCheckResult.Failed(FetchError.UnexpectedFormat), check(FakeTransport(HttpResponse(200, emptyMap(), "<html>"))))
+        assertEquals(UpdateCheckResult.Failed(FetchError.UnexpectedFormat), check(FakeTransport(HttpResponse(200, emptyMap(), "{}"))))
     }
 }
