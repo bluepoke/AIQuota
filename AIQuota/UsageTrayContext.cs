@@ -148,6 +148,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private DateTimeOffset? _lastSessionResetsAt;
     private DateTimeOffset? _lastWeeklyResetsAt;
     private UsageSnapshot? _lastUsageSnapshot;
+    /// <summary>The active account's last result, if that fetch failed.</summary>
+    private UsageFetchResult? _lastFailure;
     private NewVersionInfo? _availableUpdate;
     private IconKind _currentIconKind = IconKind.Unavailable;
     private readonly INotifier _notifier;
@@ -332,10 +334,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _newVersionCheckTimer.Tick += async (_, _) => await CheckForNewVersionAsync();
         _newVersionCheckTimer.Start();
 
-        Strings.LanguageChanged += async () =>
+        Strings.LanguageChanged += () =>
         {
             ApplyStaticMenuTexts();
-            await RefreshAsync();
+            ShowCurrentStateAgain();
         };
 
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
@@ -565,6 +567,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _alerts = _active is null ? new AlertState() : AlertStateFor(_active);
         _accountId = _active?.AccountId;
         _history = HistoryFor(_accountId);
+        _lastFailure = null;
         ShowLastKnownUsage();
         UpdateAccountMenu();
         UpdateLoginMenuState();
@@ -599,6 +602,18 @@ public sealed partial class UsageTrayContext : ApplicationContext
         SetIcon(TrayIconFactory.CreateUnavailableIcon(TrayPalette, HasUpdate));
         _statusItem.Text = Strings.FlyoutRefreshing;
         SetNotifyIconText(Strings.TooltipLoadingAccount(ActiveName));
+    }
+
+    /// <summary>After <see cref="ApplyStaticMenuTexts"/> has emptied the usage texts: fills
+    /// them again, in the language that's now set, with what's already known - including that
+    /// the last fetch failed. Doesn't fetch.</summary>
+    private void ShowCurrentStateAgain()
+    {
+        ShowLastKnownUsage();
+        if (_lastFailure is { } failure)
+            ApplyResult(failure);
+        RedrawBackgroundIcons();
+        UpdateFlyout();
     }
 
     /// <summary>Makes the account the active one. It's only fetched right away if its values
@@ -1267,6 +1282,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     private void ApplyResult(UsageFetchResult result)
     {
+        _lastFailure = result.Status == UsageFetchStatus.NetworkError ? result : null;
         switch (result.Status)
         {
             case UsageFetchStatus.NotLoggedIn:
