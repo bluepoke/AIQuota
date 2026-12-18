@@ -20,7 +20,8 @@ public sealed class OAuthClient
     /// </summary>
     public async Task<TokenSet> LoginAsync(Action<string>? openAuthorizeUrl, CancellationToken cancellationToken)
     {
-        using var listener = LoopbackListener.BindFirstAvailable(OAuthConfig.LoopbackPorts);
+        using var listener = LoopbackListener.BindFirstAvailable(OAuthConfig.LoopbackPorts)
+            ?? throw new InvalidOperationException(Strings.LoopbackNoPort);
         var pkce = Pkce.Create();
         var state = Pkce.CreateState();
         var redirectUri = OAuthConfig.RedirectUri(listener.Port);
@@ -31,7 +32,13 @@ public sealed class OAuthClient
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(TimeSpan.FromMinutes(5));
 
-        var result = await listener.WaitForRedirectAsync(timeoutCts.Token);
+        var result = await listener.WaitForRedirectAsync(
+            redirect => redirect switch
+            {
+                { Error: { } error } => (Strings.LoopbackFailureTitle, error),
+                { Code: null } => (Strings.LoopbackFailureTitle, Strings.LoginInvalidResponse),
+                _ => (Strings.LoopbackSuccessTitle, Strings.LoopbackSuccessBody),
+            }, timeoutCts.Token);
 
         if (result.Error is not null)
             throw new InvalidOperationException(Strings.LoginRejected(result.Error));
