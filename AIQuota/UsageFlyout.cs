@@ -50,6 +50,10 @@ internal sealed record FlyoutState(
 /// keyboard (Tab) and screen-reader users reach it. It's created once and only hidden
 /// between uses, so opening is instant; it closes on Esc, on a click anywhere else
 /// (deactivation) and on another click on the tray icon.
+///
+/// If its content is taller than the screen's working area (small screen, high scaling, many
+/// limits or accounts), everything below the header scrolls, with the mouse wheel or the
+/// arrow, Page Up/Down, Home and End keys.
 /// </summary>
 internal sealed class UsageFlyout : Form
 {
@@ -57,6 +61,9 @@ internal sealed class UsageFlyout : Form
     private const float Pad = 16f;
     private const float ChartHeight = 84f;
     private const float ChartLeftInset = 36f;
+    /// <summary>Distance from the edges of the working area.</summary>
+    private const float ScreenMargin = 12f;
+    private const float ScrollStep = 48f;
 
     /// <summary>History samples further apart than this are drawn as a gap (PC off, app not
     /// running) - a few missed 5-minute polls still count as one line.</summary>
@@ -86,6 +93,13 @@ internal sealed class UsageFlyout : Form
     private float _scale = 1f;
     private float _fontScale;
     private Point _anchor;
+    /// <summary>The tallest the window may get, in pixels - the working area it opens on.</summary>
+    private int _maxHeight = int.MaxValue;
+    /// <summary>How far the content below the header is scrolled up, and can be, in pixels.</summary>
+    private float _scroll;
+    private float _maxScroll;
+    /// <summary>Where the header ends and the (scrolling) content begins.</summary>
+    private float _headerBottom;
     private long _shownAt;
     private long _hiddenAt;
 
@@ -263,6 +277,7 @@ internal sealed class UsageFlyout : Form
         if (!Visible)
             return;
         ApplyTheme();
+        _maxHeight = MaxHeightAt(_anchor);
         ApplyLayout();
         Location = ComputeLocation(_anchor, Size);
         Invalidate();
@@ -275,6 +290,8 @@ internal sealed class UsageFlyout : Form
         ApplyTheme();
         _scale = DpiAt(anchor) / 96f;
         _hoverIndex = null;
+        _maxHeight = MaxHeightAt(anchor);
+        _scroll = 0;
         ApplyLayout();
         Location = ComputeLocation(anchor, Size);
 
@@ -334,7 +351,44 @@ internal sealed class UsageFlyout : Form
             HideFlyout();
             return true;
         }
-        return base.ProcessCmdKey(ref msg, keyData);
+
+        // Only when there's something to scroll; otherwise the arrows move between the buttons.
+        var page = ClientSize.Height - _headerBottom;
+        float? scroll = _maxScroll <= 0 ? null : keyData switch
+        {
+            Keys.Up => _scroll - S(ScrollStep),
+            Keys.Down => _scroll + S(ScrollStep),
+            Keys.PageUp => _scroll - page,
+            Keys.PageDown => _scroll + page,
+            Keys.Home => 0,
+            Keys.End => _maxScroll,
+            _ => null,
+        };
+        if (scroll is not { } target)
+            return base.ProcessCmdKey(ref msg, keyData);
+        ScrollTo(target);
+        return true;
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        ScrollTo(_scroll - e.Delta / (float)SystemInformation.MouseWheelScrollDelta * S(ScrollStep));
+    }
+
+    private void ScrollTo(float position)
+    {
+        var scroll = Math.Clamp(position, 0, _maxScroll);
+        if (scroll == _scroll)
+            return;
+        _scroll = scroll;
+        // What was under the cursor has moved away.
+        _hoverIndex = null;
+        _hoverAccountRow = null;
+        _hoverUsagePageLink = false;
+        Cursor = Cursors.Default;
+        ApplyLayout();
+        Invalidate();
     }
 
     /// <summary>Closes on any click outside the flyout - except the second click of a
@@ -378,6 +432,7 @@ internal sealed class UsageFlyout : Form
         e.Cancel = true;
         base.OnDpiChanged(e);
         _scale = e.DeviceDpiNew / 96f;
+        _maxHeight = MaxHeightAt(_anchor);
         ApplyLayout();
         Location = ComputeLocation(_anchor, Size);
         Invalidate();
@@ -405,7 +460,16 @@ internal sealed class UsageFlyout : Form
     {
         UpdateFonts();
 
-        var height = (int)Math.Ceiling(DrawContent(null, DateTimeOffset.Now));
+        var now = DateTimeOffset.Now;
+        var contentHeight = (int)Math.Ceiling(DrawContent(null, now));
+        var height = Math.Min(contentHeight, _maxHeight);
+        _maxScroll = contentHeight - height;
+        if (_scroll > _maxScroll)
+        {
+            // The content got shorter: measure again, for where everything is now.
+            _scroll = _maxScroll;
+            DrawContent(null, now);
+        }
         ClientSize = new Size((int)Math.Ceiling(S(LogicalWidth)), height);
 
         var buttonSize = (int)Math.Round(S(32f));
@@ -431,10 +495,11 @@ internal sealed class UsageFlyout : Form
         // Right after the chart's title text, centred on its line.
         var smallButton = (int)Math.Round(S(24f));
         var titleWidth = _historyTitle.IsEmpty ? 0 : TextRenderer.MeasureText(Strings.FlyoutHistoryTitle, _titleFont).Width;
-        _heatmapButton.Visible = !_historyTitle.IsEmpty;
         _heatmapButton.Size = new Size(smallButton, smallButton);
         _heatmapButton.Location = new Point((int)Math.Round(_historyTitle.X + titleWidth + S(2f)),
             (int)Math.Round(_historyTitle.Y + (_historyTitle.Height - smallButton) / 2f));
+        // Not over the header when the title is scrolled under it.
+        _heatmapButton.Visible = !_historyTitle.IsEmpty && _heatmapButton.Top >= _headerBottom;
         _heatmapButton.BackColor = _palette.Background;
         _heatmapButton.ForeColor = _palette.Text;
         _heatmapButton.FlatAppearance.MouseOverBackColor = _palette.Hover;
@@ -502,7 +567,7 @@ internal sealed class UsageFlyout : Form
         var screen = Screen.FromPoint(anchor);
         var work = screen.WorkingArea;
         var bounds = screen.Bounds;
-        var margin = (int)Math.Round(S(12f));
+        var margin = (int)Math.Round(S(ScreenMargin));
 
         int x, y;
         if (work.Top > bounds.Top)
@@ -530,6 +595,9 @@ internal sealed class UsageFlyout : Form
         y = Math.Clamp(y, work.Top + margin, Math.Max(work.Top + margin, work.Bottom - size.Height - margin));
         return new Point(x, y);
     }
+
+    private int MaxHeightAt(Point anchor) =>
+        Screen.FromPoint(anchor).WorkingArea.Height - 2 * (int)Math.Round(S(ScreenMargin));
 
     private int DpiAt(Point point)
     {
@@ -567,17 +635,50 @@ internal sealed class UsageFlyout : Form
         }
     }
 
-    /// <summary>Draws the whole flyout top to bottom and returns the height it needs. With
+    /// <summary>Draws the whole flyout and returns the height it needs unscrolled. With
     /// <paramref name="g"/> null it only measures, which is how <see cref="ApplyLayout"/>
     /// sizes the window - so layout and painting can't drift apart.</summary>
     private float DrawContent(Graphics? g, DateTimeOffset now)
+    {
+        _headerBottom = DrawHeader(null);
+        var bottom = DrawBody(g, _headerBottom + S(12f) - _scroll, now) + _scroll;
+        if (g is null)
+            return bottom;
+
+        // On top of whatever has scrolled under it.
+        if (_scroll > 0)
+        {
+            using var background = new SolidBrush(_palette.Background);
+            // From above the top edge: anti-aliasing would leave the first row half covered.
+            g.FillRectangle(background, -1, -1, S(LogicalWidth) + 2, _headerBottom + 1);
+        }
+        DrawHeader(g);
+        if (_maxScroll > 0)
+            DrawScrollPosition(g);
+        return bottom;
+    }
+
+    /// <summary>A thin bar at the right edge: which part of the content is visible.</summary>
+    private void DrawScrollPosition(Graphics g)
+    {
+        var track = new RectangleF(ClientSize.Width - S(6f), _headerBottom + S(4f), S(3f), ClientSize.Height - _headerBottom - S(8f));
+        var visible = ClientSize.Height - _headerBottom;
+        var thumbHeight = Math.Max(S(24f), track.Height * visible / (visible + _maxScroll));
+        var thumb = track with { Y = track.Y + (track.Height - thumbHeight) * _scroll / _maxScroll, Height = thumbHeight };
+        using var path = RoundedRect(thumb, S(1.5f));
+        using var brush = new SolidBrush(_palette.Secondary);
+        g.FillPath(brush, path);
+    }
+
+    /// <summary>Account and last update or status, with the buttons' space on the right, down
+    /// to the separator. Returns the y below it.</summary>
+    private float DrawHeader(Graphics? g)
     {
         var left = S(Pad);
         var width = S(LogicalWidth - 2 * Pad);
         var y = S(Pad);
         var headerTextWidth = width - S(68f);
 
-        // Header: account and last update / status, refresh button on the right.
         // The account's name - also while it needs a new login (the body says "Not logged in").
         var title = _state.AccountLabel ?? Strings.AppTitle;
         _accountTitle = RectangleF.Empty;
@@ -602,7 +703,15 @@ internal sealed class UsageFlyout : Form
             using var separator = new Pen(_palette.Border, Math.Max(1f, S(1f)));
             g.DrawLine(separator, 0, y, S(LogicalWidth), y);
         }
-        y += S(1f) + S(12f);
+        return y + S(1f);
+    }
+
+    /// <summary>Everything below the header, from <paramref name="y"/> on; returns the y below
+    /// it, padding included.</summary>
+    private float DrawBody(Graphics? g, float y, DateTimeOffset now)
+    {
+        var left = S(Pad);
+        var width = S(LogicalWidth - 2 * Pad);
 
         _historyTitle = RectangleF.Empty;
         _usagePageLinks = [];
@@ -732,10 +841,15 @@ internal sealed class UsageFlyout : Form
         }
     }
 
-    private bool UsagePageLinkAt(Point location) => _usagePageLinks.Any(r => r.Contains(location));
+    /// <summary>Not for content that's scrolled under the header.</summary>
+    private bool InBody(Point location) => location.Y >= _headerBottom;
+
+    private bool UsagePageLinkAt(Point location) => InBody(location) && _usagePageLinks.Any(r => r.Contains(location));
 
     private int? AccountRowAt(Point location)
     {
+        if (!InBody(location))
+            return null;
         for (var i = 0; i < _otherAccountRows.Count; i++)
         {
             if (_otherAccountRows[i].Bounds.Contains(location))
@@ -926,7 +1040,7 @@ internal sealed class UsageFlyout : Form
     {
         base.OnMouseMove(e);
         int? hover = null;
-        if (_chartPoints.Count > 0 && RectangleF.Inflate(_plot, S(4f), S(4f)).Contains(e.Location))
+        if (_chartPoints.Count > 0 && InBody(e.Location) && RectangleF.Inflate(_plot, S(4f), S(4f)).Contains(e.Location))
         {
             var best = double.MaxValue;
             for (var i = 0; i < _chartPoints.Count; i++)
