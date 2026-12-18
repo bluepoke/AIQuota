@@ -102,16 +102,7 @@ public sealed class UsageApiClient(OAuthClient oauth)
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 return new UsageFetchResult(UsageFetchStatus.AuthExpired, null);
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-            {
-                var retryAfter = response.Headers.RetryAfter switch
-                {
-                    { Delta: { } delta } => delta,
-                    { Date: { } date } => date - DateTimeOffset.UtcNow,
-                    _ => (TimeSpan?)null,
-                };
-                return new UsageFetchResult(UsageFetchStatus.NetworkError, null, "HTTP 429",
-                    RateLimited: true, RetryAfter: retryAfter > TimeSpan.Zero ? retryAfter : null);
-            }
+                throw new RateLimitedException(TokenRefreshFailure.RetryAfterOf(response));
             if (!response.IsSuccessStatusCode)
                 return new UsageFetchResult(UsageFetchStatus.NetworkError, null, $"HTTP {(int)response.StatusCode}");
 
@@ -136,6 +127,11 @@ public sealed class UsageApiClient(OAuthClient oauth)
                 LimitResetParser.Parse(data.LimitResets));
 
             return new UsageFetchResult(UsageFetchStatus.Ok, snapshot);
+        }
+        catch (RateLimitedException ex)
+        {
+            // By the usage endpoint, or already when refreshing the token for it.
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, ex.Message, RateLimited: true, RetryAfter: ex.RetryAfter);
         }
         catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
         {

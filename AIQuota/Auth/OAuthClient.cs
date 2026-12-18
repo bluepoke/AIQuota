@@ -46,7 +46,8 @@ public sealed class OAuthClient
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
 
     /// <summary>Returns a currently-valid access token for the account, refreshing it first
-    /// if needed; null if the account has no token (any more).</summary>
+    /// if needed; null if the account has no token (any more). Throws <see
+    /// cref="RateLimitedException"/> if the refresh is rate limited.</summary>
     public async Task<string?> GetValidAccessTokenAsync(string accountKey, CancellationToken cancellationToken)
     {
         var tokens = TokenStore.Load(accountKey);
@@ -84,15 +85,21 @@ public sealed class OAuthClient
             };
 
             using var response = await _http.PostAsJsonAsync(OAuthConfig.TokenUrl, body, cancellationToken);
-            if ((int)response.StatusCode is >= 400 and < 500)
-            {
-                // Refresh token no longer valid - drop this account's token, so it shows as
-                // "login required" instead of looping. Other accounts aren't affected.
-                TokenStore.Clear(accountKey);
-                return null;
-            }
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"HTTP {(int)response.StatusCode}");
+            {
+                switch (TokenRefreshFailure.From(response))
+                {
+                    case { Kind: TokenRefreshFailureKind.Rejected }:
+                        // Drop this account's token, so it shows as "login required" instead
+                        // of looping. Other accounts aren't affected.
+                        TokenStore.Clear(accountKey);
+                        return null;
+                    case { Kind: TokenRefreshFailureKind.RateLimited, RetryAfter: var retryAfter }:
+                        throw new RateLimitedException(retryAfter);
+                    default:
+                        throw new HttpRequestException($"HTTP {(int)response.StatusCode}");
+                }
+            }
 
             var tokenResponse = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken: cancellationToken)
                 ?? throw new InvalidOperationException(Strings.TokenRefreshEmptyResponse);

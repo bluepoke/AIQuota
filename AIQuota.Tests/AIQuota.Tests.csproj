@@ -15,6 +15,7 @@
     <Compile Include="..\AIQuota\WindowsReleaseSelector.cs" Link="Linked\WindowsReleaseSelector.cs" />
     <Compile Include="..\AIQuota\OverviewLayout.cs" Link="Linked\OverviewLayout.cs" />
     <Compile Include="..\AIQuota\UpdateScript.cs" Link="Linked\UpdateScript.cs" />
+    <Compile Include="..\AIQuota\Auth\TokenRefreshFailure.cs" Link="Linked\TokenRefreshFailure.cs" />
   </ItemGroup>
 
   <ItemGroup>
