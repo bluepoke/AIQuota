@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using AIQuota.History;
 using AIQuota.Localization;
 
@@ -73,10 +72,10 @@ internal sealed class UsageFlyout : Form
     private readonly Func<Task> _refresh;
     private readonly Action _openMiniDashboard;
     private readonly Action _openHeatmap;
-    private readonly Button _refreshButton;
-    private readonly Button _miniDashboardButton;
-    private readonly Button _heatmapButton;
-    private readonly Button _accountButton;
+    private readonly IconButton _refreshButton;
+    private readonly IconButton _miniDashboardButton;
+    private readonly IconButton _heatmapButton;
+    private readonly IconButton _accountButton;
     private readonly ToolTip _toolTip = new();
     private readonly System.Windows.Forms.Timer _clockTimer = new() { Interval = 30_000 };
     private readonly System.Windows.Forms.Timer _reactivateCheck = new() { Interval = 150 };
@@ -160,25 +159,11 @@ internal sealed class UsageFlyout : Form
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-        _refreshButton = new Button
-        {
-            Text = "", // Segoe MDL2 Assets "Refresh"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-        };
-        _refreshButton.FlatAppearance.BorderSize = 0;
+        _refreshButton = new IconButton(IconButton.RefreshGlyph);
         _refreshButton.Click += async (_, _) => await _refresh();
         Controls.Add(_refreshButton);
 
-        _miniDashboardButton = new Button
-        {
-            Text = "", // Segoe MDL2 Assets "OpenInNewWindow"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-        };
-        _miniDashboardButton.FlatAppearance.BorderSize = 0;
+        _miniDashboardButton = new IconButton(IconButton.OpenInNewWindowGlyph);
         _miniDashboardButton.Click += (_, _) =>
         {
             HideFlyout();
@@ -186,14 +171,7 @@ internal sealed class UsageFlyout : Form
         };
         Controls.Add(_miniDashboardButton);
 
-        _heatmapButton = new Button
-        {
-            Text = "", // Segoe MDL2 Assets "Calendar"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-        };
-        _heatmapButton.FlatAppearance.BorderSize = 0;
+        _heatmapButton = new IconButton(IconButton.CalendarGlyph);
         _heatmapButton.Click += (_, _) =>
         {
             HideFlyout();
@@ -201,15 +179,7 @@ internal sealed class UsageFlyout : Form
         };
         Controls.Add(_heatmapButton);
 
-        _accountButton = new Button
-        {
-            Text = "▾", // "▾" in Segoe UI Symbol (see UpdateFonts)
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-            Visible = false,
-        };
-        _accountButton.FlatAppearance.BorderSize = 0;
+        _accountButton = new IconButton("▾") { Visible = false }; // in Segoe UI Symbol (see UpdateFonts)
         _accountButton.Click += (_, _) => ShowAccountMenu();
         Controls.Add(_accountButton);
 
@@ -282,7 +252,7 @@ internal sealed class UsageFlyout : Form
         _anchor = anchor;
         _state = _getState();
         ApplyTheme();
-        _scale = DpiAt(anchor) / 96f;
+        _scale = WindowHelpers.DpiAt(anchor, DeviceDpi) / 96f;
         _hoverIndex = null;
         _maxHeight = MaxHeightAt(anchor);
         _scroll = 0;
@@ -331,11 +301,7 @@ internal sealed class UsageFlyout : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        // Windows 11: round the corners like the system flyouts (Windows 10 ignores this and
-        // gets a plain 1px border from OnPaint instead).
-        const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        var round = 2; // DWMWCP_ROUND
-        _ = NativeMethods.DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+        WindowHelpers.RoundCorners(Handle);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -470,21 +436,11 @@ internal sealed class UsageFlyout : Form
         _refreshButton.Size = new Size(buttonSize, buttonSize);
         _refreshButton.Location = new Point(ClientSize.Width - (int)Math.Round(S(Pad - 4f)) - buttonSize, (int)Math.Round(S(Pad - 6f)));
         _refreshButton.Enabled = _state is { LoggedIn: true, IsRefreshing: false };
-        _refreshButton.BackColor = _palette.Background;
-        _refreshButton.ForeColor = _palette.Text;
-        _refreshButton.FlatAppearance.MouseOverBackColor = _palette.Hover;
-        _refreshButton.FlatAppearance.MouseDownBackColor = _palette.Track;
-        _refreshButton.AccessibleName = Strings.MenuRefresh;
-        _toolTip.SetToolTip(_refreshButton, Strings.MenuRefresh);
+        _refreshButton.Describe(Strings.MenuRefresh, _toolTip);
 
         _miniDashboardButton.Size = _refreshButton.Size;
         _miniDashboardButton.Location = new Point(_refreshButton.Left - buttonSize, _refreshButton.Top);
-        _miniDashboardButton.BackColor = _palette.Background;
-        _miniDashboardButton.ForeColor = _palette.Text;
-        _miniDashboardButton.FlatAppearance.MouseOverBackColor = _palette.Hover;
-        _miniDashboardButton.FlatAppearance.MouseDownBackColor = _palette.Track;
-        _miniDashboardButton.AccessibleName = Strings.FlyoutOpenMiniDashboard;
-        _toolTip.SetToolTip(_miniDashboardButton, Strings.FlyoutOpenMiniDashboard);
+        _miniDashboardButton.Describe(Strings.FlyoutOpenMiniDashboard, _toolTip);
 
         // Right after the chart's title text, centred on its line.
         var smallButton = (int)Math.Round(S(24f));
@@ -494,24 +450,17 @@ internal sealed class UsageFlyout : Form
             (int)Math.Round(_historyTitle.Y + (_historyTitle.Height - smallButton) / 2f));
         // Not over the header when the title is scrolled under it.
         _heatmapButton.Visible = !_historyTitle.IsEmpty && _heatmapButton.Top >= _headerBottom;
-        _heatmapButton.BackColor = _palette.Background;
-        _heatmapButton.ForeColor = _palette.Text;
-        _heatmapButton.FlatAppearance.MouseOverBackColor = _palette.Hover;
-        _heatmapButton.FlatAppearance.MouseDownBackColor = _palette.Track;
-        _heatmapButton.AccessibleName = Strings.FlyoutOpenHeatmap;
-        _toolTip.SetToolTip(_heatmapButton, Strings.FlyoutOpenHeatmap);
+        _heatmapButton.Describe(Strings.FlyoutOpenHeatmap, _toolTip);
 
         // Right after the account name, centred on its line.
         _accountButton.Visible = !_accountTitle.IsEmpty;
         _accountButton.Size = new Size(smallButton, smallButton);
         _accountButton.Location = new Point((int)Math.Round(_accountTitle.Right + S(2f)),
             (int)Math.Round(_accountTitle.Y + (_accountTitle.Height - smallButton) / 2f));
-        _accountButton.BackColor = _palette.Background;
-        _accountButton.ForeColor = _palette.Text;
-        _accountButton.FlatAppearance.MouseOverBackColor = _palette.Hover;
-        _accountButton.FlatAppearance.MouseDownBackColor = _palette.Track;
-        _accountButton.AccessibleName = Strings.FlyoutSwitchAccount;
-        _toolTip.SetToolTip(_accountButton, Strings.FlyoutSwitchAccount);
+        _accountButton.Describe(Strings.FlyoutSwitchAccount, _toolTip);
+
+        foreach (var button in new[] { _refreshButton, _miniDashboardButton, _heatmapButton, _accountButton })
+            button.ApplyColors(_palette, _palette.Background);
         BackColor = _palette.Background;
     }
 
@@ -592,21 +541,6 @@ internal sealed class UsageFlyout : Form
 
     private int MaxHeightAt(Point anchor) =>
         Screen.FromPoint(anchor).WorkingArea.Height - 2 * (int)Math.Round(S(ScreenMargin));
-
-    private int DpiAt(Point point)
-    {
-        try
-        {
-            var monitor = NativeMethods.MonitorFromPoint(new NativeMethods.POINT(point.X, point.Y), 2 /* MONITOR_DEFAULTTONEAREST */);
-            if (NativeMethods.GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out _) == 0 && dpiX > 0)
-                return (int)dpiX;
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // Fall through to the DPI the window currently has.
-        }
-        return DeviceDpi;
-    }
 
     // ---------------------------------------------------------------- painting
 
@@ -1088,23 +1022,4 @@ internal sealed class UsageFlyout : Form
         UsageBarRenderer.DrawText(g, text, font, color, rect, extra);
 
     private static GraphicsPath RoundedRect(RectangleF rect, float radius) => UsageBarRenderer.RoundedRect(rect, radius);
-
-    private static class NativeMethods
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        public readonly struct POINT(int x, int y)
-        {
-            public readonly int X = x;
-            public readonly int Y = y;
-        }
-
-        [DllImport("user32.dll")]
-        public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-
-        [DllImport("shcore.dll")]
-        public static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
-
-        [DllImport("dwmapi.dll")]
-        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    }
 }

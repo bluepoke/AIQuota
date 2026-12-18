@@ -49,9 +49,9 @@ internal sealed class MiniDashboard : Form
     private readonly Action _close;
     private readonly MiniDashboardSettings _settings;
     private readonly Action<MiniDashboardSettings> _save;
-    private readonly Button _refreshButton;
-    private readonly Button _closeButton;
-    private readonly Button _fullScreenButton;
+    private readonly IconButton _refreshButton;
+    private readonly IconButton _closeButton;
+    private readonly IconButton _fullScreenButton;
     private readonly ToolTip _toolTip = new();
     private readonly ContextMenuStrip _menu = new();
     private readonly System.Windows.Forms.Timer _clockTimer = new() { Interval = 30_000 };
@@ -133,38 +133,16 @@ internal sealed class MiniDashboard : Form
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
-        _refreshButton = new IconButton
-        {
-            Text = "", // Segoe MDL2 Assets "Refresh"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-        };
-        _refreshButton.FlatAppearance.BorderSize = 0;
+        _refreshButton = new IconButton(IconButton.RefreshGlyph);
         _refreshButton.Click += async (_, _) => await _refresh();
         Controls.Add(_refreshButton);
 
-        _closeButton = new IconButton
-        {
-            Text = "", // Segoe MDL2 Assets "ChromeClose"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-            Visible = false, // only while the cursor is over the window (UpdateCloseButton)
-        };
-        _closeButton.FlatAppearance.BorderSize = 0;
+        // These two are only visible while the cursor is over the window (UpdateCloseButton).
+        _closeButton = new IconButton(IconButton.CloseGlyph) { Visible = false };
         _closeButton.Click += (_, _) => _close();
         Controls.Add(_closeButton);
 
-        _fullScreenButton = new IconButton
-        {
-            Text = "\uE740", // Segoe MDL2 Assets "FullScreen"
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-            Visible = false, // only while the cursor is over the window, like the close button
-        };
-        _fullScreenButton.FlatAppearance.BorderSize = 0;
+        _fullScreenButton = new IconButton(IconButton.FullScreenGlyph) { Visible = false };
         _fullScreenButton.Click += (_, _) => OpenFullScreen?.Invoke();
         Controls.Add(_fullScreenButton);
 
@@ -198,10 +176,7 @@ internal sealed class MiniDashboard : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        // Windows 11: rounded corners like the flyout (Windows 10 gets a 1px border instead).
-        const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        var round = 2; // DWMWCP_ROUND
-        _ = NativeMethods.DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+        WindowHelpers.RoundCorners(Handle);
     }
 
     // ---------------------------------------------------------------- showing & state
@@ -216,7 +191,7 @@ internal sealed class MiniDashboard : Form
 
         _monitorLayout = CurrentMonitorLayout();
         var location = _settings.Positions.For(_monitorLayout) ?? DefaultLocation();
-        _scale = NativeMethods.DpiAt(location, DeviceDpi) / 96f;
+        _scale = WindowHelpers.DpiAt(location, DeviceDpi) / 96f;
         ApplyLayout();
         // Again, since the default depends on the window's size.
         Location = _settings.Positions.For(_monitorLayout) ?? DefaultLocation();
@@ -373,21 +348,11 @@ internal sealed class MiniDashboard : Form
             _fullScreenButton.Font = _settings.Expanded ? _iconFont : _closeFont;
             _refreshButton.Visible = _settings.Expanded;
             _refreshButton.Enabled = _state is { LoggedIn: true, IsRefreshing: false };
-            _refreshButton.AccessibleName = Strings.MenuRefresh;
-            _toolTip.SetToolTip(_refreshButton, Strings.MenuRefresh);
-            _closeButton.AccessibleName = Strings.MiniDashboardClose;
-            _toolTip.SetToolTip(_closeButton, Strings.MiniDashboardClose);
-            _fullScreenButton.AccessibleName = Strings.OverviewOpen;
-            _toolTip.SetToolTip(_fullScreenButton, Strings.OverviewOpen);
+            _refreshButton.Describe(Strings.MenuRefresh, _toolTip);
+            _closeButton.Describe(Strings.MiniDashboardClose, _toolTip);
+            _fullScreenButton.Describe(Strings.OverviewOpen, _toolTip);
             foreach (var button in new[] { _refreshButton, _closeButton, _fullScreenButton })
-            {
-                button.BackColor = _palette.Background;
-                button.ForeColor = _palette.Text;
-                button.FlatAppearance.MouseOverBackColor = _palette.Hover;
-                button.FlatAppearance.MouseDownBackColor = _palette.Track;
-                // Any border WinForms still draws (BorderSize 0 doesn't cover every state) blends in.
-                button.FlatAppearance.BorderColor = _palette.Background;
-            }
+                button.ApplyColors(_palette, _palette.Background);
             BackColor = _palette.Background;
             AccessibleDescription = DescribeForScreenReaders();
         }
@@ -959,14 +924,6 @@ internal sealed class MiniDashboard : Form
         base.Dispose(disposing);
     }
 
-    /// <summary>Flat icon button that never becomes the window's default button: a flat button
-    /// that is the default draws a rectangle in its text colour despite BorderSize 0, which
-    /// showed up around the close button once the window lost focus.</summary>
-    private sealed class IconButton : Button
-    {
-        public override void NotifyDefault(bool value) => base.NotifyDefault(false);
-    }
-
     private static class NativeMethods
     {
         public const int WM_NCHITTEST = 0x0084;
@@ -990,13 +947,6 @@ internal sealed class MiniDashboard : Form
             public int Left, Top, Right, Bottom;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private readonly struct POINT(int x, int y)
-        {
-            public readonly int X = x;
-            public readonly int Y = y;
-        }
-
         public static readonly IntPtr HWND_TOPMOST = new(-1);
         public static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
@@ -1008,30 +958,5 @@ internal sealed class MiniDashboard : Form
 
         [DllImport("user32.dll")]
         public static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, IntPtr lParam);
-
-        [DllImport("dwmapi.dll")]
-        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-
-        [DllImport("shcore.dll")]
-        private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
-
-        /// <summary>Effective DPI of the monitor at <paramref name="point"/>, else <paramref name="fallback"/>.</summary>
-        public static int DpiAt(Point point, int fallback)
-        {
-            try
-            {
-                var monitor = MonitorFromPoint(new POINT(point.X, point.Y), 2 /* MONITOR_DEFAULTTONEAREST */);
-                if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out _) == 0 && dpiX > 0)
-                    return (int)dpiX;
-            }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-            {
-                // Fall through.
-            }
-            return fallback;
-        }
     }
 }

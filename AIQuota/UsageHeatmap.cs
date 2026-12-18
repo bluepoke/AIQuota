@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using AIQuota.History;
 using AIQuota.Localization;
 
@@ -86,7 +85,7 @@ internal sealed class UsageHeatmap : Form
         }
 
         var work = Screen.FromPoint(Cursor.Position).WorkingArea;
-        _scale = NativeMethods.DpiAt(Cursor.Position, DeviceDpi) / 96f;
+        _scale = WindowHelpers.DpiAt(Cursor.Position, DeviceDpi) / 96f;
         UpdateState();
         Location = new Point(work.Left + Math.Max(0, (work.Width - Width) / 2), work.Top + Math.Max(0, (work.Height - Height) / 2));
         Show();
@@ -116,13 +115,7 @@ internal sealed class UsageHeatmap : Form
             ApplyTitleBarTheme();
     }
 
-    /// <summary>Dark title bar in the dark theme (Windows 10 2004+ / 11).</summary>
-    private void ApplyTitleBarTheme()
-    {
-        const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-        var dark = _usage.IsLight ? 0 : 1;
-        _ = NativeMethods.DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-    }
+    private void ApplyTitleBarTheme() => WindowHelpers.SetDarkTitleBar(Handle, dark: !_usage.IsLight);
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -244,40 +237,5 @@ internal sealed class UsageHeatmap : Form
     {
         AccessibleDescription = HeatmapRenderer.Describe(_state, _selected);
         AccessibilityNotifyClients(AccessibleEvents.DescriptionChange, -1);
-    }
-
-    private static class NativeMethods
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        private readonly struct POINT(int x, int y)
-        {
-            public readonly int X = x;
-            public readonly int Y = y;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-
-        [DllImport("shcore.dll")]
-        private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
-
-        [DllImport("dwmapi.dll")]
-        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-        /// <summary>Effective DPI of the monitor at <paramref name="point"/>, else <paramref name="fallback"/>.</summary>
-        public static int DpiAt(Point point, int fallback)
-        {
-            try
-            {
-                var monitor = MonitorFromPoint(new POINT(point.X, point.Y), 2 /* MONITOR_DEFAULTTONEAREST */);
-                if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out _) == 0 && dpiX > 0)
-                    return (int)dpiX;
-            }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-            {
-                // Fall through.
-            }
-            return fallback;
-        }
     }
 }

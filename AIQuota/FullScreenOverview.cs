@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using AIQuota.Localization;
 
 namespace AIQuota;
@@ -48,9 +47,9 @@ internal sealed class FullScreenOverview : Form
     private readonly Action _openUsagePage;
     private readonly OverviewSettings _settings;
     private readonly Action<OverviewSettings> _save;
-    private readonly Button _backButton;
-    private readonly Button _refreshButton;
-    private readonly Button _closeButton;
+    private readonly IconButton _backButton;
+    private readonly IconButton _refreshButton;
+    private readonly IconButton _closeButton;
     private readonly ToolTip _toolTip = new();
     private readonly ContextMenuStrip _menu = new();
     private readonly System.Windows.Forms.Timer _clockTimer = new() { Interval = 1000 };
@@ -124,11 +123,11 @@ internal sealed class FullScreenOverview : Form
             // Keep the default icon.
         }
 
-        _backButton = CreateButton(""); // Segoe MDL2 Assets "Back"
+        _backButton = CreateButton(IconButton.BackGlyph);
         _backButton.Click += (_, _) => ShowOverview();
-        _refreshButton = CreateButton(""); // "Refresh"
+        _refreshButton = CreateButton(IconButton.RefreshGlyph);
         _refreshButton.Click += async (_, _) => await _refresh();
-        _closeButton = CreateButton(""); // "ChromeClose"
+        _closeButton = CreateButton(IconButton.CloseGlyph);
         _closeButton.Click += (_, _) => Close();
 
         ContextMenuStrip = _menu;
@@ -139,14 +138,7 @@ internal sealed class FullScreenOverview : Form
 
     private IconButton CreateButton(string glyph)
     {
-        var button = new IconButton
-        {
-            Text = glyph,
-            FlatStyle = FlatStyle.Flat,
-            TabStop = true,
-            UseVisualStyleBackColor = false,
-        };
-        button.FlatAppearance.BorderSize = 0;
+        var button = new IconButton(glyph);
         Controls.Add(button);
         return button;
     }
@@ -157,7 +149,7 @@ internal sealed class FullScreenOverview : Form
     public void ShowOn(Screen screen)
     {
         _screenName = screen.DeviceName;
-        _dpiScale = NativeMethods.DpiAt(new Point(screen.Bounds.Left + screen.Bounds.Width / 2, screen.Bounds.Top + screen.Bounds.Height / 2), DeviceDpi) / 96f;
+        _dpiScale = WindowHelpers.DpiAt(new Point(screen.Bounds.Left + screen.Bounds.Width / 2, screen.Bounds.Top + screen.Bounds.Height / 2), DeviceDpi) / 96f;
         Bounds = screen.Bounds;
         UpdateState();
         Show();
@@ -261,15 +253,10 @@ internal sealed class FullScreenOverview : Form
         AccessibleDescription = DescribeForScreenReaders();
     }
 
-    private void SetButton(Button button, string text)
+    private void SetButton(IconButton button, string text)
     {
-        button.AccessibleName = text;
-        _toolTip.SetToolTip(button, text);
-        button.BackColor = _palette.Screen;
-        button.ForeColor = _palette.Card.Text;
-        button.FlatAppearance.MouseOverBackColor = _palette.Card.Hover;
-        button.FlatAppearance.MouseDownBackColor = _palette.Card.Track;
-        button.FlatAppearance.BorderColor = _palette.Screen;
+        button.Describe(text, _toolTip);
+        button.ApplyColors(_palette.Card, _palette.Screen);
     }
 
     private void UpdateBarFonts()
@@ -687,44 +674,5 @@ internal sealed class FullScreenOverview : Form
             _icon?.Dispose();
         }
         base.Dispose(disposing);
-    }
-
-    /// <summary>Flat icon button that never becomes the window's default button (see
-    /// <see cref="MiniDashboard"/>).</summary>
-    private sealed class IconButton : Button
-    {
-        public override void NotifyDefault(bool value) => base.NotifyDefault(false);
-    }
-
-    private static class NativeMethods
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        private readonly struct POINT(int x, int y)
-        {
-            public readonly int X = x;
-            public readonly int Y = y;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-
-        [DllImport("shcore.dll")]
-        private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
-
-        /// <summary>Effective DPI of the monitor at <paramref name="point"/>, else <paramref name="fallback"/>.</summary>
-        public static int DpiAt(Point point, int fallback)
-        {
-            try
-            {
-                var monitor = MonitorFromPoint(new POINT(point.X, point.Y), 2 /* MONITOR_DEFAULTTONEAREST */);
-                if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out _) == 0 && dpiX > 0)
-                    return (int)dpiX;
-            }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-            {
-                // Fall through.
-            }
-            return fallback;
-        }
     }
 }
