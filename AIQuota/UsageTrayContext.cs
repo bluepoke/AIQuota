@@ -7,28 +7,21 @@ using AIQuota.StreamDock;
 namespace AIQuota;
 
 /// <summary>
-/// The tray app: icon, menu, polling and notifications for the active account. Monitoring
-/// further accounts in the background (#18) is in <c>UsageTrayContext.Background.cs</c>.
+/// The tray app: its menu, windows and settings. The accounts and fetching their usage are in
+/// <c>UsageTrayContext.Accounts.cs</c>, the tray icons in <c>UsageTrayContext.Icons.cs</c>.
 /// </summary>
 public sealed partial class UsageTrayContext : ApplicationContext
 {
-    private enum IconKind { Unavailable, Warning, Usage, Refreshing }
-
     /// <summary>Where "Open usage page" on a usage notification and a click on an available
     /// limit reset (#21) lead.</summary>
     private const string UsagePageUrl = "https://claude.ai/settings/usage";
 
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan NewVersionCheckInterval = TimeSpan.FromHours(6);
-
-    /// <summary>Windows caps <see cref="NotifyIcon.Text"/> at 127 characters.</summary>
-    private const int MaxTooltipLength = 127;
 
     private readonly OAuthClient _oauth = new();
     private readonly UsageApiClient _usageApi;
 
     private readonly NotifyIcon _notifyIcon;
-    private readonly System.Windows.Forms.Timer _timer;
     private readonly System.Windows.Forms.Timer _newVersionCheckTimer;
     /// <summary>"Logged in as …" with the account list, add, rename and remove (#13).</summary>
     private readonly ToolStripMenuItem _accountMenu;
@@ -63,9 +56,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private readonly ToolStripMenuItem _historyExportDailyItem;
     private readonly ToolStripMenuItem _historyClearItem;
 
-    /// <summary>The active account's history - one of <see cref="_histories"/>, shared with
-    /// background monitoring so an account's file is only ever written by one instance.</summary>
-    private JsonlUsageHistory _history;
     private readonly SynchronizationContext _uiContext;
     private StreamDockBridge? _streamDockBridge;
     private UsageFlyout? _flyout;
@@ -73,77 +63,19 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private UsageHeatmap? _heatmap;
     private readonly MiniDashboardSettings _miniDashboardSettings = MiniDashboardSettings.Load();
 
-    /// <summary>The saved accounts (#13), oldest first, and the one that's shown in the menu,
-    /// tooltip, flyout and heatmap. Other accounts are only fetched if they're monitored in
-    /// the background (#18).</summary>
-    private readonly List<SavedAccount> _accounts;
-    private SavedAccount? _active;
-
-    /// <summary>Incremented on every account switch: a fetch that started for the previous
-    /// account is discarded when it completes (see <see cref="RefreshAsync"/>).</summary>
-    private int _generation;
-
-    /// <summary>Which usage notifications have been shown, per account: a threshold already
-    /// notified isn't notified again, and doesn't carry over to another account.</summary>
-    private readonly Dictionary<string, UsageAlerts> _alerts = [];
-
-    /// <summary>The last fetched usage per account (this run), shown at once on switching
-    /// back to it until the refresh completes.</summary>
-    private readonly Dictionary<string, UsageSnapshot> _lastSnapshots = [];
-
-    /// <summary>Accounts whose profile (label, ID) has been fetched this run.</summary>
-    private readonly HashSet<string> _resolvedAccounts = [];
-
     /// <summary>Context menu lines of the additional limits, rebuilt on every refresh.</summary>
     private readonly List<ToolStripMenuItem> _limitItems = [];
-    private bool _refreshInProgress;
-    private bool _loginInProgress;
-
-    /// <summary>Accounts waiting after a 429, the active one as well as those monitored in
-    /// the background.</summary>
-    private readonly RateLimitBackoffs _backoffs = new(PollInterval);
-
-    /// <summary>The poll timer ticks a moment before the poll interval is over for a fetch
-    /// it started, so a wait that ends this soon counts as over.</summary>
-    private static readonly TimeSpan BackoffSlack = TimeSpan.FromSeconds(30);
     private bool _newVersionCheckInProgress;
     private bool _updateInProgress;
 
-    /// <summary>Stable ID of the active account (see <see cref="AccountInfo.Id"/>), keying
-    /// the usage history; null until its profile has been fetched successfully.</summary>
-    private string? _accountId;
-
-    private UsageForecast _sessionForecast = UsageForecast.None;
-    private UsageForecast _weeklyForecast = UsageForecast.None;
-    private bool _hasUsageSnapshot;
-    private int _lastSessionPercent;
-    private int _lastWeeklyPercent;
-    private int? _lastCreditPercent;
-    private DateTimeOffset? _lastSessionResetsAt;
-    private DateTimeOffset? _lastWeeklyResetsAt;
-    private UsageSnapshot? _lastUsageSnapshot;
-    /// <summary>The active account's last result, if that fetch failed.</summary>
-    private UsageFetchResult? _lastFailure;
     private NewVersionInfo? _availableUpdate;
-    private IconKind _currentIconKind = IconKind.Unavailable;
     private readonly INotifier _notifier;
-    private string[] _tooltipCandidates = [""];
 
     /// <summary>The saved accessibility-mode choice; the mode is also on while Windows High
     /// Contrast is (see <see cref="GreyscaleActive"/>).</summary>
     private bool _accessibilityModeEnabled = Preferences.AccessibilityMode.IsEnabled;
 
     private bool HasUpdate => _availableUpdate is not null;
-
-    /// <summary>The active account has a token, i.e. usage can be fetched.</summary>
-    private bool IsLoggedIn => _active is { HasToken: true };
-
-    /// <summary>With more than one account, the account's name is shown in the tooltip,
-    /// notifications and the mini dashboard, and the flyout offers switching.</summary>
-    private bool MultipleAccounts => _accounts.Count > 1;
-
-    /// <summary>The active account's short name or label.</summary>
-    private string ActiveName => _active?.DisplayName ?? Strings.AccountUnnamed;
 
     /// <summary>Windows High Contrast is on, which turns the accessibility mode on regardless
     /// of the saved choice.</summary>
@@ -156,10 +88,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// current taskbar theme.</summary>
     private UsagePalette TrayPalette => UsagePalette.For(GreyscaleActive, SystemTheme.IsLightTaskbar());
 
-    /// <summary>The API omits the session reset time whenever no 5-hour session is currently
-    /// running (no message sent since the last one expired).</summary>
-    private bool SessionNotStarted => _hasUsageSnapshot && _lastSessionResetsAt is null;
-
     public UsageTrayContext()
     {
         // WinForms only installs its context when the first control is created, which hasn't
@@ -169,16 +97,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
             SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         _uiContext = SynchronizationContext.Current!;
         _usageApi = new UsageApiClient(_oauth);
-        _history = HistoryFor(null);
 
         AccountStore.MigrateLegacyToken();
-        _accounts = AccountStore.LoadAll();
-        var activeKey = AccountStore.LoadActiveKey();
-        _active = _accounts.FirstOrDefault(a => a.Key == activeKey)
-            ?? _accounts.FirstOrDefault(a => a.HasToken)
-            ?? _accounts.FirstOrDefault();
-        if (_active?.Key != activeKey)
-            AccountStore.SaveActiveKey(_active?.Key);
+        _accounts = [.. AccountStore.LoadAll().Select(a => new AccountState(a))];
 
         _accountMenu = new ToolStripMenuItem { Visible = false };
         // Rebuilt whenever it opens rather than on every change: a change can come from one of
@@ -201,6 +122,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _showWeeklyPaceItem.Click += OnToggleWeeklyPace;
         _accessibilityModeItem = new ToolStripMenuItem { CheckOnClick = false };
         _accessibilityModeItem.Click += OnToggleAccessibilityMode;
+        _iconPerAccountItem = new ToolStripMenuItem { CheckOnClick = false, Checked = _iconPerAccount };
+        _iconPerAccountItem.Click += OnToggleIconPerAccount;
         _streamDockItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.StreamDockBridge.IsEnabled };
         _streamDockItem.Click += OnToggleStreamDock;
         _checkForNewVersionItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.CheckForNewVersion.IsEnabled };
@@ -302,14 +225,12 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _notifier = ToastNotifier.Create(_notifyIcon, OnNotificationAction, _uiContext);
 
         _timer = new System.Windows.Forms.Timer { Interval = (int)PollInterval.TotalMilliseconds };
-        _timer.Tick += async (_, _) =>
-        {
-            _nextPollAt = DateTimeOffset.Now + PollInterval;
-            if (!IsWaiting(_active))
-                await RefreshAsync();
-        };
+        _timer.Tick += OnPollTimerTick;
         _timer.Start();
         _nextPollAt = DateTimeOffset.Now + PollInterval;
+        _backgroundTimer = new System.Windows.Forms.Timer { Interval = (int)BackgroundTick.TotalMilliseconds };
+        _backgroundTimer.Tick += OnBackgroundTimerTick;
+        _backgroundTimer.Start();
 
         _newVersionCheckTimer = new System.Windows.Forms.Timer { Interval = (int)NewVersionCheckInterval.TotalMilliseconds };
         _newVersionCheckTimer.Tick += async (_, _) => await CheckForNewVersionAsync();
@@ -318,14 +239,16 @@ public sealed partial class UsageTrayContext : ApplicationContext
         Strings.LanguageChanged += () =>
         {
             ApplyStaticMenuTexts();
-            ShowCurrentStateAgain();
+            ShowEverything();
         };
 
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
 
         ApplyStaticMenuTexts();
-        LoadActiveAccount();
-        StartBackgroundMonitoring();
+        var activeKey = AccountStore.LoadActiveKey();
+        ActivateAccount(FindAccount(activeKey)
+            ?? _accounts.FirstOrDefault(a => a.Account.HasToken)
+            ?? _accounts.FirstOrDefault());
         if (_streamDockItem.Checked)
             StartStreamDockBridge();
         if (_miniDashboardSettings.IsOpen)
@@ -336,12 +259,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     private void ApplyStaticMenuTexts()
     {
-        UpdateAccountMenu();
         _iconPerAccountItem.Text = Strings.MenuIconPerAccount;
-        _sessionItem.Text = Strings.MenuSessionEmpty;
-        _weeklyItem.Text = Strings.MenuWeeklyEmpty;
-        _statusItem.Text = Strings.MenuNotLoggedIn;
-        UpdateLoginMenuState();
         _startupItem.Text = Strings.MenuStartup;
         _showSessionRingItem.Text = Strings.MenuShowSessionRing;
         _showWeeklyPaceItem.Text = Strings.MenuShowWeeklyPace;
@@ -366,338 +284,18 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _historyExportItem.Text = Strings.MenuHistoryExport;
         _historyExportDailyItem.Text = Strings.MenuHistoryExportDaily;
         _historyClearItem.Text = Strings.MenuHistoryClear;
-        ApplyForecastMenuTexts();
-        SetNotifyIconText(Strings.TooltipNotLoggedIn);
     }
 
-    // ---------------------------------------------------------------- accounts (#13)
-
-    private enum LoginLaunch { Browser, CopyLink, Cancel }
-
-    /// <summary>
-    /// Signs in through the browser and stores the token with the matching saved account:
-    /// the one with the same account ID if it's already in the list (then just its token is
-    /// renewed), else <paramref name="target"/> (a new login for an account whose sign-in
-    /// expired), else a new account. That account then becomes the active one.
-    /// </summary>
-    /// <param name="target">The account to log in again; null for the first login or
-    /// "Add account…".</param>
-    private async Task LoginAsync(SavedAccount? target)
-    {
-        if (_loginInProgress)
-            return;
-
-        // With another account saved, the browser may still be signed in to claude.ai with
-        // that one - and its session decides which account signs in - so say how to pick.
-        var otherAccounts = _accounts.Count(a => a != target);
-        var launch = otherAccounts == 0 ? LoginLaunch.Browser
-            : AskHowToOpenLogin(target is null ? Strings.AddAccountHeading : Strings.LoginAgainHeading(target.DisplayName ?? Strings.AccountUnnamed));
-        if (launch == LoginLaunch.Cancel)
-            return;
-
-        _loginInProgress = true;
-        UpdateLoginMenuState();
-        var previousTooltip = _tooltipCandidates;
-        SetNotifyIconText(launch == LoginLaunch.CopyLink ? Strings.TooltipWaitingForLoginLink : Strings.TooltipLoggingIn);
-        var succeeded = false;
-        try
-        {
-            Action<string>? open = launch == LoginLaunch.CopyLink ? url => Clipboard.SetText(url) : null;
-            var tokens = await _oauth.LoginAsync(open, CancellationToken.None);
-            var info = await _usageApi.FetchAccountWithTokenAsync(tokens.AccessToken, CancellationToken.None);
-
-            var account = PickAccountForLogin(target, info, out var message);
-            TokenStore.Save(account.Key, tokens);
-            if (info is not null)
-            {
-                _resolvedAccounts.Add(account.Key);
-                account = ApplyAccountInfo(account, info);
-            }
-
-            if (account != _active)
-                ActivateAccount(account);
-            else
-                LoadActiveAccount();
-            UpdateViews();
-            succeeded = true;
-
-            if (message is not null)
-                MessageBox.Show(message, Strings.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            SetNotifyIconText(previousTooltip);
-            MessageBox.Show(Strings.LoginFailed(ex.Message), Strings.AppTitle,
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-        finally
-        {
-            _loginInProgress = false;
-            UpdateLoginMenuState();
-        }
-
-        if (succeeded)
-            await RefreshAsync();
-    }
-
-    /// <summary>Asks how to open the sign-in page while another account is saved: in the
-    /// browser (signs in whichever account is signed in on claude.ai there), or copy the link
-    /// for a private window.</summary>
-    private static LoginLaunch AskHowToOpenLogin(string heading)
-    {
-        var openButton = new TaskDialogButton(Strings.AddAccountOpenBrowser);
-        var copyButton = new TaskDialogButton(Strings.AddAccountCopyLink);
-        var page = new TaskDialogPage
-        {
-            Caption = Strings.AppTitle,
-            Heading = heading,
-            Text = Strings.AddAccountText,
-            Icon = TaskDialogIcon.Information,
-            Buttons = { openButton, copyButton, TaskDialogButton.Cancel },
-            DefaultButton = openButton,
-        };
-        var result = TaskDialog.ShowDialog(page, TaskDialogStartupLocation.CenterScreen);
-        return result == openButton ? LoginLaunch.Browser
-            : result == copyButton ? LoginLaunch.CopyLink
-            : LoginLaunch.Cancel;
-    }
-
-    /// <summary>Which saved account a fresh login belongs to (see <see cref="LoginAsync"/>),
-    /// creating a new one if needed; <paramref name="message"/> tells the user when it isn't
-    /// the one they presumably meant.</summary>
-    private SavedAccount PickAccountForLogin(SavedAccount? target, AccountInfo? info, out string? message)
-    {
-        message = null;
-        var signedInName = info?.DisplayLabel ?? Strings.AccountUnnamed;
-        if (info?.Id is { } id && _accounts.FirstOrDefault(a => a.AccountId == id) is { } existing)
-        {
-            if (target is null)
-                message = Strings.LoginAccountAlreadyAdded(existing.DisplayName ?? signedInName);
-            else if (existing != target)
-                message = Strings.LoginDifferentExistingAccount(existing.DisplayName ?? signedInName, target.DisplayName ?? Strings.AccountUnnamed);
-            return existing;
-        }
-
-        // A new login for an expired account - unless it's provably a different account.
-        if (target is not null && (target.AccountId is null || info?.Id is null))
-            return target;
-
-        if (target is not null)
-            message = Strings.LoginDifferentAccount(signedInName, target.DisplayName ?? Strings.AccountUnnamed);
-        var created = AccountStore.Create();
-        _accounts.Add(created);
-        return created;
-    }
-
-    /// <summary>Stores a fetched profile with the account. If another saved account turns out
-    /// to be the same Claude account (e.g. the migrated token, added again), the two are
-    /// merged: the other one keeps this one's newer token. Returns the account that remains.</summary>
-    private SavedAccount ApplyAccountInfo(SavedAccount account, AccountInfo info)
-    {
-        if (info.Id is { } id && _accounts.FirstOrDefault(a => a != account && a.AccountId == id) is { } twin)
-        {
-            if (TokenStore.Load(account.Key) is { } tokens)
-                TokenStore.Save(twin.Key, tokens);
-            twin.ShortName ??= account.ShortName;
-            var wasActive = account == _active;
-            RemoveAccountEntry(account);
-            _resolvedAccounts.Add(twin.Key);
-            if (wasActive)
-            {
-                // Still the same Claude account, so no generation change: a running fetch
-                // for it may complete.
-                _active = twin;
-                AccountStore.SaveActiveKey(twin.Key);
-            }
-            account = twin;
-        }
-
-        account.AccountId = info.Id ?? account.AccountId;
-        account.Label = info.DisplayLabel ?? account.Label;
-        AccountStore.Save(account);
-
-        if (account == _active)
-        {
-            _accountId = account.AccountId;
-            _history = HistoryFor(_accountId);
-        }
-        UpdateAccountMenu();
-        SyncBackgroundAccounts();
-        return account;
-    }
-
-    /// <summary>Makes <paramref name="account"/> the active one; a fetch still running for
-    /// the previous one is discarded.</summary>
-    private void ActivateAccount(SavedAccount? account)
-    {
-        _active = account;
-        AccountStore.SaveActiveKey(account?.Key);
-        _generation++;
-        LoadActiveAccount();
-        // The previous account continues in the background if it's monitored; the new one
-        // isn't fetched in the background any more.
-        SyncBackgroundAccounts();
-    }
-
-    /// <summary>Shows the active account: its history, forecasts and notification state, and
-    /// its last known usage until the next refresh - nothing of the previous account stays
-    /// visible.</summary>
-    private void LoadActiveAccount()
-    {
-        _accountId = _active?.AccountId;
-        _history = HistoryFor(_accountId);
-        _lastFailure = null;
-        ShowLastKnownUsage();
-        UpdateAccountMenu();
-        UpdateLoginMenuState();
-    }
-
-    private UsageAlerts AlertsFor(SavedAccount account)
-    {
-        if (!_alerts.TryGetValue(account.Key, out var alerts))
-        {
-            _alerts[account.Key] = alerts = new UsageAlerts(
-                () => AccountStore.LoadNotifiedLimitResets(account.Key),
-                notified => AccountStore.SaveNotifiedLimitResets(account.Key, notified));
-        }
-        return alerts;
-    }
-
-    /// <summary>The usage fetched last for the active account this run, else its newest
-    /// history record (a window whose reset has passed counts as empty again), marked by
-    /// its time in the status line; the refresh that follows replaces it.</summary>
-    private void ShowLastKnownUsage()
-    {
-        if (!IsLoggedIn)
-        {
-            ApplyResult(new UsageFetchResult(UsageFetchStatus.NotLoggedIn, null));
-            return;
-        }
-
-        if ((_lastSnapshots.GetValueOrDefault(_active!.Key) ?? SnapshotFromHistory(_history.Records)) is { } snapshot)
-        {
-            ApplySnapshot(snapshot, live: false);
-            return;
-        }
-
-        ClearUsageDisplay();
-        _currentIconKind = IconKind.Unavailable;
-        SetIcon(TrayIconFactory.CreateUnavailableIcon(TrayPalette, HasUpdate));
-        _statusItem.Text = Strings.FlyoutRefreshing;
-        SetNotifyIconText(Strings.TooltipLoadingAccount(ActiveName));
-    }
-
-    /// <summary>After <see cref="ApplyStaticMenuTexts"/> has emptied the usage texts: fills
-    /// them again, in the language that's now set, with what's already known - including that
-    /// the last fetch failed. Doesn't fetch.</summary>
-    private void ShowCurrentStateAgain()
-    {
-        ShowLastKnownUsage();
-        if (_lastFailure is { } failure)
-            ApplyResult(failure);
-        RedrawBackgroundIcons();
-        UpdateViews();
-    }
-
-    /// <summary>Makes the account the active one. It's only fetched right away if its values
-    /// aren't recent - e.g. a monitored account fetched in the background a minute ago is
-    /// just shown (#18).</summary>
-    private async Task SwitchAccountAsync(SavedAccount account)
-    {
-        if (account == _active && account.HasToken)
-            return;
-        var fetchedRecently = FetchedRecently(account);
-        if (account != _active)
-        {
-            ActivateAccount(account);
-            UpdateViews();
-        }
-
-        if (!account.HasToken)
-            await LoginAsync(account);
-        else if (!fetchedRecently)
-            await RefreshUnlessWaitingAsync();
-    }
-
-    /// <summary>Whether the account has been rate limited and isn't to be fetched yet.</summary>
-    private bool IsWaiting(SavedAccount? account) =>
-        account is not null && _backoffs.WaitingUntil(account.Key, DateTimeOffset.Now + BackoffSlack) is not null;
-
-    /// <summary>After a switch: fetches the account that's now active - or, if it's still
-    /// waiting after being rate limited, shows that next to its last known values.</summary>
-    private async Task RefreshUnlessWaitingAsync()
-    {
-        if (!IsWaiting(_active))
-        {
-            await RefreshAsync();
-            return;
-        }
-        ApplyResult(UsageFetchResult.ForRateLimiting());
-        UpdateViews();
-    }
-
-    /// <summary>Successfully fetched within the poll interval, and the last fetch didn't
-    /// fail since.</summary>
-    private bool FetchedRecently(SavedAccount account) =>
-        !IsWaiting(account)
-        && _lastSnapshots.TryGetValue(account.Key, out var snapshot)
-        && DateTimeOffset.Now - snapshot.FetchedAt < PollInterval
-        && (!_backgroundAccounts.TryGetValue(account.Key, out var background) || background.Status == UsageFetchStatus.Ok);
-
-    private void OnRenameAccountClicked()
-    {
-        if (_active is not { } account)
-            return;
-        if (!RenameAccountDialog.Ask(account.Label ?? Strings.AccountUnnamed, account.ShortName, out var shortName))
-            return;
-
-        account.ShortName = shortName;
-        AccountStore.Save(account);
-        UpdateAccountMenu();
-        if (_currentIconKind == IconKind.Usage && _lastUsageSnapshot is { } snapshot)
-            ApplyUsageTooltip(snapshot);
-        UpdateViews();
-    }
-
-    /// <summary>Removes the active account (its token; the history stays) and switches to
-    /// the next one that's signed in, else the next one, else "not logged in".</summary>
-    private async Task RemoveActiveAccountAsync()
-    {
-        if (_active is not { } account)
-            return;
-        var answer = MessageBox.Show(Strings.ConfirmRemoveAccount(ActiveName), Strings.AppTitle,
-            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-        if (answer != DialogResult.Yes)
-            return;
-
-        RemoveAccountEntry(account);
-        ActivateAccount(_accounts.FirstOrDefault(a => a.HasToken) ?? _accounts.FirstOrDefault());
-        UpdateViews();
-        await RefreshUnlessWaitingAsync();
-    }
-
-    private void RemoveAccountEntry(SavedAccount account)
-    {
-        AccountStore.Remove(account.Key);
-        _accounts.Remove(account);
-        _alerts.Remove(account.Key);
-        _lastSnapshots.Remove(account.Key);
-        _resolvedAccounts.Remove(account.Key);
-        _backoffs.Remove(account.Key);
-        _miniDashboardSettings.RemoveAccount(account.Key);
-        SyncBackgroundAccounts();
-    }
+    // ---------------------------------------------------------------- menu
 
     /// <summary>The "Logged in as …" entry; its submenu is rebuilt when it opens.</summary>
     private void UpdateAccountMenu()
     {
         _accountMenu.Visible = _active is not null;
         if (_active is not null)
-            _accountMenu.Text = _active.HasToken ? Strings.UserLabel(ActiveName) : ActiveName + Strings.AccountLoginRequiredSuffix;
+            _accountMenu.Text = _active.NeedsLogin ? _active.Name + Strings.AccountLoginRequiredSuffix : Strings.UserLabel(_active.Name);
         if (!_accountMenu.HasDropDownItems)
             RebuildAccountMenuItems();
-        // Names and the active account, as the deck's settings panel lists them (#25).
-        PublishDeckStatus();
     }
 
     private void RebuildAccountMenuItems()
@@ -722,8 +320,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
         var items = new List<ToolStripItem>();
         foreach (var account in _accounts)
         {
-            var name = AccountMenuName(account);
-            if (!account.HasToken)
+            var name = AccountMenuName(account.Account);
+            if (account.NeedsLogin)
                 name += Strings.AccountLoginRequiredSuffix;
             var item = new ToolStripMenuItem(name) { Checked = account == _active, Enabled = !_loginInProgress };
             item.Click += async (_, _) => await SwitchAccountAsync(account);
@@ -743,18 +341,11 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     // ---------------------------------------------------------------- history, menus
 
-    private void ResetForecasts()
-    {
-        _sessionForecast = UsageForecast.None;
-        _weeklyForecast = UsageForecast.None;
-        ApplyForecastMenuTexts();
-    }
-
     private void OnExportHistoryClicked(object? sender, EventArgs e) =>
-        ExportCsv(_history.Records, Strings.HistoryExportDialogTitle, "AIQuota-history", UsageHistoryCsv.Write);
+        ExportCsv(HistoryOf(_active).Records, Strings.HistoryExportDialogTitle, "AIQuota-history", UsageHistoryCsv.Write);
 
     private void OnExportDailyClicked(object? sender, EventArgs e) =>
-        ExportCsv(_history.DailyUsage, Strings.HistoryExportDailyDialogTitle, "AIQuota-daily", UsageHistoryCsv.WriteDaily);
+        ExportCsv(HistoryOf(_active).DailyUsage, Strings.HistoryExportDailyDialogTitle, "AIQuota-daily", UsageHistoryCsv.WriteDaily);
 
     /// <summary>Asks where to save <paramref name="rows"/> and writes them there with <paramref
     /// name="write"/> - or says that there's nothing to export yet.</summary>
@@ -802,9 +393,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
     }
 
     private HeatmapState BuildHeatmapState() => new(
-        Days: _history.DailyUsage,
-        LoggedIn: IsLoggedIn,
-        AccountLabel: _active?.DisplayName,
+        Days: HistoryOf(_active).DailyUsage,
+        LoggedIn: _active is { NeedsLogin: false },
+        AccountLabel: _active?.Account.DisplayName,
         Greyscale: GreyscaleActive);
 
     private void OnClearHistoryClicked(object? sender, EventArgs e)
@@ -815,15 +406,11 @@ public sealed partial class UsageTrayContext : ApplicationContext
             return;
 
         // Deletes every account's files; the cached instances are dropped and reloaded empty.
-        _history.Clear();
+        HistoryOf(_active).Clear();
         _histories.Clear();
-        _history = HistoryFor(_accountId);
-        ResetForecasts();
-        foreach (var background in _backgroundAccounts.Values)
-            (background.SessionForecast, background.WeeklyForecast) = (UsageForecast.None, UsageForecast.None);
-        if (_currentIconKind == IconKind.Usage && _lastUsageSnapshot is { } snapshot)
-            ApplyUsageTooltip(snapshot);
-        UpdateViews();
+        foreach (var account in _accounts)
+            UpdateForecasts(account, DateTimeOffset.Now);
+        ShowEverything();
     }
 
     private void OnToggleStartup(object? sender, EventArgs e)
@@ -843,27 +430,11 @@ public sealed partial class UsageTrayContext : ApplicationContext
             e.Category == Microsoft.Win32.UserPreferenceCategory.Accessibility)
         {
             ApplyAccessibilityMenuState();
-            RedrawIconForCurrentState();
-            UpdateViews();
+            RedrawAll();
         }
     }
 
-    private void OnNotifyIconMouseClick(object? sender, MouseEventArgs e)
-    {
-        if (e.Button != MouseButtons.Left)
-            return;
-        // A click on another account's icon (#18) switched accounts in MouseDown: show that
-        // account rather than closing the flyout of the previous one.
-        if (_switchedByIconClick)
-        {
-            _switchedByIconClick = false;
-            Flyout.Open(Cursor.Position);
-            return;
-        }
-        Flyout.Toggle(Cursor.Position);
-    }
-
-    private UsageFlyout Flyout => _flyout ??= new UsageFlyout(BuildActiveViewState, RefreshAsync, ShowMiniDashboard, ShowHeatmap)
+    private UsageFlyout Flyout => _flyout ??= new UsageFlyout(() => BuildViewState(_active), RefreshAsync, ShowMiniDashboard, ShowHeatmap)
     {
         CreateAccountItems = () => CreateAccountItems(withManagement: false),
         SwitchAccount = key => _ = SwitchAccountByKeyAsync(key),
@@ -882,7 +453,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// it's open, so it reopens on the next start.</summary>
     private void ShowMiniDashboard()
     {
-        _miniDashboard ??= new MiniDashboard(BuildActiveViewState, RefreshAsync,
+        _miniDashboard ??= new MiniDashboard(() => BuildViewState(_active), RefreshAsync,
             openFlyout: OpenFlyoutAtIcon,
             close: CloseMiniDashboard,
             _miniDashboardSettings, settings => settings.Save())
@@ -952,8 +523,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
         ExitThread();
     }
 
-    /// <summary>Re-reads the state of the flyout and the mini dashboard, if they have been
-    /// created - each only repaints while it's open.</summary>
+    /// <summary>Re-reads the state of every window that has been created - each only repaints
+    /// while it's open.</summary>
     private void UpdateViews()
     {
         _flyout?.UpdateState();
@@ -962,29 +533,12 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _overview?.UpdateState();
     }
 
-    private AccountViewState BuildActiveViewState() => new(
-        LoggedIn: IsLoggedIn,
-        AccountLabel: _active?.DisplayName,
-        StatusText: _statusItem.Text ?? "",
-        IsRefreshing: _refreshInProgress,
-        Snapshot: _lastUsageSnapshot,
-        ShowPaceMarker: _showWeeklyPaceItem.Checked,
-        SessionForecast: _sessionForecast,
-        WeeklyForecast: _weeklyForecast,
-        History: _history.Records,
-        Greyscale: GreyscaleActive,
-        HasError: _currentIconKind == IconKind.Warning,
-        OtherAccounts: BuildOtherAccountStates(),
-        AccountKey: _active?.Key,
-        CanSwitchAccount: MultipleAccounts,
-        AccountOrder: _active is null ? 0 : _accounts.IndexOf(_active));
-
     private void OnToggleSessionRing(object? sender, EventArgs e)
     {
         var enable = !_showSessionRingItem.Checked;
         Preferences.SessionRing.IsEnabled = enable;
         _showSessionRingItem.Checked = enable;
-        RedrawIconForCurrentState();
+        RedrawAll();
     }
 
     /// <summary>Shows or hides the weekly pace marker on the tray icon and deck keys, and the
@@ -994,16 +548,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         var enable = !_showWeeklyPaceItem.Checked;
         Preferences.WeeklyPace.IsEnabled = enable;
         _showWeeklyPaceItem.Checked = enable;
-        RedrawIconForCurrentState();
-
-        if (_lastUsageSnapshot is { } snapshot)
-        {
-            ApplyWeeklyMenuText(snapshot);
-            // Leave an error tooltip alone - only the usage tooltip shows the pace.
-            if (_currentIconKind == IconKind.Usage)
-                ApplyUsageTooltip(snapshot);
-        }
-        UpdateViews();
+        ShowEverything();
     }
 
     /// <summary>Switches the accessibility mode (greyscale palette) and redraws the tray icon,
@@ -1013,8 +558,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _accessibilityModeEnabled = !_accessibilityModeEnabled;
         Preferences.AccessibilityMode.IsEnabled = _accessibilityModeEnabled;
         ApplyAccessibilityMenuState();
-        RedrawIconForCurrentState();
-        UpdateViews();
+        RedrawAll();
     }
 
     /// <summary>The menu entry shows the saved choice, or - while Windows High Contrast forces
@@ -1069,8 +613,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         {
             _availableUpdate = null;
             _newVersionAvailableItem.Visible = false;
-            RedrawIconForCurrentState();
-            ApplyTooltipText();
+            RenderIcons();
         }
     }
 
@@ -1089,8 +632,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _availableUpdate = newVersion;
             _newVersionAvailableItem.Text = Strings.MenuNewVersionAvailable(newVersion.Version);
             _newVersionAvailableItem.Visible = true;
-            RedrawIconForCurrentState();
-            ApplyTooltipText();
+            RenderIcons();
 
             if (isNewlyDetected)
                 _notifier.ShowNewVersion(newVersion.Version);
@@ -1119,7 +661,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
         _updateInProgress = true;
         _newVersionAvailableItem.Enabled = false;
-        SetNotifyIconText(Strings.TooltipUpdating);
+        SetBusyTooltip(Strings.TooltipUpdating);
         try
         {
             await SelfUpdater.PrepareAsync(update, CancellationToken.None);
@@ -1131,7 +673,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             _newVersionAvailableItem.Enabled = true;
             _updateInProgress = false;
-            await RefreshAsync();
+            SetBusyTooltip(null);
         }
     }
 
@@ -1139,202 +681,56 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// account's sign-in has expired; hidden otherwise.</summary>
     private void UpdateLoginMenuState()
     {
-        _loginItem.Visible = !IsLoggedIn;
-        _loginItem.Text = _active is null ? Strings.MenuLogin : Strings.MenuLoginAgain(ActiveName);
+        _loginItem.Visible = _active is null or { NeedsLogin: true };
+        _loginItem.Text = _active is null ? Strings.MenuLogin : Strings.MenuLoginAgain(_active.Name);
         _loginItem.Enabled = !_loginInProgress;
     }
 
-    /// <summary>Fetches the active account's usage. If the account is switched while a fetch
-    /// runs, that fetch's result is discarded and the new account is fetched right after,
-    /// unless it's waiting after being rate limited.</summary>
-    private async Task RefreshAsync()
+    /// <summary>Shows the active account's usage, status and login state in the menu.</summary>
+    private void ShowActiveInMenu()
     {
-        if (_refreshInProgress)
-            return;
-        _refreshInProgress = true;
-        try
-        {
-            int generation;
-            do
-            {
-                generation = _generation;
-                await RefreshOnceAsync(generation);
-            }
-            while (generation != _generation && !IsWaiting(_active));
+        var usage = ActiveUsage;
+        var weeklyPacePercent = usage is null ? null : ShownWeeklyPacePercent(usage, DateTimeOffset.Now);
 
-            // Switched to an account that's waiting: not fetched, so say why.
-            if (generation != _generation)
-                ApplyResult(UsageFetchResult.ForRateLimiting());
-        }
-        finally
-        {
-            _refreshInProgress = false;
-            UpdateViews();
-        }
-    }
+        _sessionItem.Text = usage is null ? Strings.MenuSessionEmpty : Strings.SessionLabel(usage.SessionPercent,
+            usage.SessionNotStarted ? Strings.SessionNotStartedSuffix : Strings.FormatReset(usage.SessionResetsAt));
+        _weeklyItem.Text = usage is null ? Strings.MenuWeeklyEmpty
+            : Strings.WeeklyLabel(usage.WeeklyPercent, Strings.FormatReset(usage.WeeklyResetsAt)) + Strings.PaceSuffix(weeklyPacePercent);
+        ShowForecast(_sessionForecastItem, usage is null ? UsageForecast.None : _active!.SessionForecast);
+        ShowForecast(_weeklyForecastItem, usage is null ? UsageForecast.None : _active!.WeeklyForecast);
 
-    private async Task RefreshOnceAsync(int generation)
-    {
-        if (_hasUsageSnapshot)
-        {
-            _currentIconKind = IconKind.Refreshing;
-            SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, TrayValues, refreshing: true, HasUpdate));
-        }
-        UpdateViews();
-
-        if (_active is not { } account)
-        {
-            ApplyResult(new UsageFetchResult(UsageFetchStatus.NotLoggedIn, null));
-            return;
-        }
-
-        var result = await _usageApi.FetchAsync(account.Key, CancellationToken.None);
-        // Also when the account isn't the active one any more: it may go on in the background.
-        _backoffs.Record(account.Key, result.RateLimited, result.RetryAfter, DateTimeOffset.Now);
-        if (generation != _generation)
-        {
-            if (_backgroundAccounts.TryGetValue(account.Key, out var background))
-            {
-                ShowIfWaiting(background);
-                RenderBackgroundIcon(background);
-                PublishDeckStatus();
-            }
-            return;
-        }
-
-        // The account is resolved before the result is applied, so the very first fetch
-        // already lands in the right account's history and feeds the forecast.
-        if (result.Status == UsageFetchStatus.Ok)
-        {
-            await ResolveAccountAsync(account, generation);
-            if (generation != _generation)
-                return;
-        }
-
-        if (result is { Status: UsageFetchStatus.Ok, Snapshot: { } snapshot })
-            _history.Append(UsageHistoryRecord.FromSnapshot(snapshot));
-
-        ApplyResult(result);
-    }
-
-    /// <summary>Fetches the account's label (shown in the menu and flyout) and ID (keys the
-    /// usage history) once per run. On failure both stay as they were and the next successful
-    /// usage fetch tries again; without an ID, fetches aren't recorded in the history.</summary>
-    private async Task ResolveAccountAsync(SavedAccount account, int generation)
-    {
-        if (_resolvedAccounts.Contains(account.Key))
-            return;
-        if (await _usageApi.FetchAccountAsync(account.Key, CancellationToken.None) is not { } info)
-            return;
-        if (generation != _generation || !_accounts.Contains(account))
-            return;
-
-        _resolvedAccounts.Add(account.Key);
-        ApplyAccountInfo(account, info);
-        UpdateLoginMenuState();
-    }
-
-    /// <summary>Empties the usage shown in the menu, icon state and forecasts.</summary>
-    private void ClearUsageDisplay()
-    {
-        _hasUsageSnapshot = false;
-        _lastCreditPercent = null;
-        _lastSessionResetsAt = null;
-        _lastWeeklyResetsAt = null;
-        _lastUsageSnapshot = null;
-        _sessionItem.Text = Strings.MenuSessionEmpty;
-        _weeklyItem.Text = Strings.MenuWeeklyEmpty;
-        _creditsItem.Visible = false;
-        ApplyLimitMenuItems([], []);
-        ResetForecasts();
-    }
-
-    /// <summary>"Error fetching data (…)", for <see cref="UsageFetchResult.ErrorText"/>.</summary>
-    private static string FetchErrorText(Func<string>? error) => Strings.FetchError(error?.Invoke() ?? "");
-
-    private void ApplyResult(UsageFetchResult result)
-    {
-        _lastFailure = result.Status == UsageFetchStatus.NetworkError ? result : null;
-        switch (result.Status)
-        {
-            case UsageFetchStatus.NotLoggedIn:
-            case UsageFetchStatus.AuthExpired:
-                // No account at all, or the active one has no (valid) token any more: it stays
-                // in the account list as "login required", the other accounts aren't affected.
-                if (result.Status == UsageFetchStatus.AuthExpired && _active is not null)
-                    TokenStore.Clear(_active.Key);
-                var needsLogin = _active is not null;
-                _currentIconKind = IconKind.Unavailable;
-                SetIcon(TrayIconFactory.CreateUnavailableIcon(TrayPalette, HasUpdate));
-                SetNotifyIconText(needsLogin ? Strings.TooltipAuthExpired : Strings.TooltipNotLoggedIn);
-                ClearUsageDisplay();
-                _statusItem.Text = needsLogin ? Strings.StatusPleaseReauth : Strings.StatusPromptLogin;
-                UpdateLoginMenuState();
-                UpdateAccountMenu();
-                return;
-
-            case UsageFetchStatus.NetworkError:
-                _currentIconKind = IconKind.Warning;
-                SetIcon(TrayIconFactory.CreateWarningIcon(TrayPalette, HasUpdate));
-                var error = FetchErrorText(result.ErrorText);
-                _statusItem.Text = error;
-                SetNotifyIconText(error);
-                return;
-        }
-
-        ApplySnapshot(result.Snapshot!, live: true);
-    }
-
-    /// <summary>Shows a usage snapshot in the icon, tooltip, menu and forecasts. <paramref
-    /// name="live"/>: just fetched (remembered per account, may notify); otherwise the last
-    /// known values shown right after switching accounts.</summary>
-    private void ApplySnapshot(UsageSnapshot snapshot, bool live)
-    {
-        if (live && _active is not null)
-            _lastSnapshots[_active.Key] = snapshot;
-        _hasUsageSnapshot = true;
-        _lastSessionPercent = snapshot.SessionPercent;
-        _lastWeeklyPercent = snapshot.WeeklyPercent;
-        _lastSessionResetsAt = snapshot.SessionResetsAt;
-        _lastWeeklyResetsAt = snapshot.WeeklyResetsAt;
-        _lastUsageSnapshot = snapshot;
-
-        var creditPercent = snapshot.CreditPercent;
-        _lastCreditPercent = creditPercent;
-
-        UpdateForecasts(snapshot);
-
-        _currentIconKind = IconKind.Usage;
-        SetIcon(TrayIconFactory.CreateUsageIcon(TrayPalette, TrayValues, updateAvailable: HasUpdate));
-
-        ApplyUsageTooltip(snapshot);
-
-        _sessionItem.Text = Strings.SessionLabel(snapshot.SessionPercent,
-            SessionNotStarted ? Strings.SessionNotStartedSuffix : Strings.FormatReset(snapshot.SessionResetsAt));
-        ApplyWeeklyMenuText(snapshot);
-
-        if (snapshot is { CreditUsed: { } creditUsed, CreditLimit: { } creditLimit, CreditCurrency: { } creditCurrency })
-        {
-            _creditsItem.Text = Strings.CreditsLabel(creditUsed, creditLimit, creditCurrency);
-            _creditsItem.Visible = true;
-        }
-        else
-        {
-            _creditsItem.Visible = false;
-        }
+        var credits = usage is { CreditUsed: { } used, CreditLimit: { } limit, CreditCurrency: { } currency }
+            ? Strings.CreditsLabel(used, limit, currency)
+            : null;
+        _creditsItem.Text = credits;
+        _creditsItem.Visible = credits is not null;
 
         ShowLimitMenuItems();
+        _statusItem.Text = StatusTextOf(_active);
+        UpdateLoginMenuState();
+        UpdateAccountMenu();
+    }
 
-        _statusItem.Text = Strings.StatusUpdated(snapshot.FetchedAt);
+    /// <summary>The active account's last known usage; null while it needs a login.</summary>
+    private UsageSnapshot? ActiveUsage => _active is { NeedsLogin: false } ? _active.Snapshot : null;
 
-        if (live)
-            Notify(snapshot);
+    /// <summary>A forecast as an indented line under its session/week menu entry: "limit in ~X"
+    /// or "on track to reset first", hidden when there's no forecast.</summary>
+    private static void ShowForecast(ToolStripMenuItem item, UsageForecast forecast)
+    {
+        item.Text = forecast.Kind switch
+        {
+            ForecastKind.Limit => Strings.ForecastLimitIn(forecast.TimeToLimit),
+            ForecastKind.ResetFirst => Strings.ForecastResetFirst,
+            _ => "",
+        };
+        item.Visible = forecast.Kind != ForecastKind.None;
     }
 
     /// <summary>The additional limits of the last known usage, and its limit resets that
     /// haven't ended yet.</summary>
     private void ShowLimitMenuItems() => ApplyLimitMenuItems(
-        _lastUsageSnapshot?.AdditionalLimits ?? [], _lastUsageSnapshot?.LimitResets?.Offers(DateTimeOffset.Now) ?? []);
+        ActiveUsage?.AdditionalLimits ?? [], ActiveUsage?.LimitResets?.Offers(DateTimeOffset.Now) ?? []);
 
     /// <summary>One disabled menu line per additional limit (e.g. a model's weekly limit):
     /// limits of the session window right under the session entries, all others under the
@@ -1374,215 +770,6 @@ public sealed partial class UsageTrayContext : ApplicationContext
         InsertAfter(_weeklyForecastItem, limits.Where(l => !l.IsSessionGroup), resetOffers.Where(o => !o.IsSessionKind));
     }
 
-    /// <summary>Recomputes the session and week burn-rate forecasts from the history (which
-    /// already includes <paramref name="snapshot"/>) and shows them in the menu. No session
-    /// forecast while no session is running.</summary>
-    private void UpdateForecasts(UsageSnapshot snapshot)
-    {
-        (_sessionForecast, _weeklyForecast) = ComputeForecasts(_history.Records, snapshot, DateTimeOffset.Now);
-        ApplyForecastMenuTexts();
-    }
-
-    /// <summary>The session and week burn-rate forecasts of an account from its history - for
-    /// the active account and the ones monitored in the background alike.</summary>
-    private static (UsageForecast Session, UsageForecast Week) ComputeForecasts(
-        IReadOnlyList<UsageHistoryRecord> records, UsageSnapshot snapshot, DateTimeOffset now)
-    {
-        var session = snapshot.SessionResetsAt is null
-            ? UsageForecast.None
-            : BurnRateForecaster.Forecast(
-                records.Select(r => new UsagePoint(r.Time, r.Session, r.SessionResetsAt)),
-                snapshot.SessionResetsAt, BurnRateForecaster.Session, now);
-        var week = BurnRateForecaster.Forecast(
-            records.Select(r => new UsagePoint(r.Time, r.Week, r.WeekResetsAt)),
-            snapshot.WeeklyResetsAt, BurnRateForecaster.Week, now);
-        return (session, week);
-    }
-
-    /// <summary>Shows each forecast as an indented line under its session/week menu entry:
-    /// "limit in ~X" or "on track to reset first", hidden when there's no forecast.</summary>
-    private void ApplyForecastMenuTexts()
-    {
-        static void Apply(ToolStripMenuItem item, UsageForecast forecast)
-        {
-            item.Text = forecast.Kind switch
-            {
-                ForecastKind.Limit => Strings.ForecastLimitIn(forecast.TimeToLimit),
-                ForecastKind.ResetFirst => Strings.ForecastResetFirst,
-                _ => "",
-            };
-            item.Visible = forecast.Kind != ForecastKind.None;
-        }
-
-        Apply(_sessionForecastItem, _sessionForecast);
-        Apply(_weeklyForecastItem, _weeklyForecast);
-    }
-
-    /// <summary>Sets the usage tooltip, with the weekly pace when the marker is on and the
-    /// time until a forecast limit. Shorter variants are kept as fallbacks for when everything
-    /// together (plus the "update available" line) would exceed <see cref="MaxTooltipLength"/>:
-    /// first the pace is dropped, then the forecast - rather than cutting off the end.</summary>
-    private void ApplyUsageTooltip(UsageSnapshot snapshot)
-    {
-        string Summary(int? pacePercent, bool withForecast) => Strings.TooltipSummary(
-            snapshot.SessionPercent, snapshot.SessionResetsAt, snapshot.WeeklyPercent, snapshot.WeeklyResetsAt,
-            snapshot.FetchedAt, _lastCreditPercent, pacePercent,
-            withForecast ? _sessionForecast.LimitIn : null,
-            withForecast ? _weeklyForecast.LimitIn : null,
-            MultipleAccounts ? ActiveName : null);
-
-        SetNotifyIconText(
-            Summary(WeeklyPacePercent, withForecast: true),
-            Summary(null, withForecast: true),
-            Summary(null, withForecast: false));
-    }
-
-    private void ApplyWeeklyMenuText(UsageSnapshot snapshot) =>
-        _weeklyItem.Text = Strings.WeeklyLabel(snapshot.WeeklyPercent, Strings.FormatReset(snapshot.WeeklyResetsAt))
-            + Strings.PaceSuffix(WeeklyPacePercent);
-
-    /// <summary>Sets the active account's tray icon (with one icon per account, its own).</summary>
-    private void SetIcon(Icon icon)
-    {
-        var notifyIcon = ActiveNotifyIcon;
-        var old = notifyIcon.Icon;
-        notifyIcon.Icon = icon;
-        old?.Dispose();
-        PublishDeckStatus();
-    }
-
-    /// <summary>Projects the same state the tray icon was just redrawn from into a
-    /// <see cref="DeckStatusSnapshot"/>, for <see cref="StreamDockBridge"/> to serve to the
-    /// Stream Dock plugin - called from <see cref="SetIcon"/> so the two stay in sync.</summary>
-    private DeckStatusSnapshot BuildDeckStatusSnapshot() => new(
-        LoggedIn: _currentIconKind != IconKind.Unavailable,
-        IsWarning: _currentIconKind == IconKind.Warning,
-        IsRefreshing: _currentIconKind == IconKind.Refreshing,
-        SessionPercent: _lastSessionPercent,
-        WeeklyPercent: _lastWeeklyPercent,
-        CreditPercent: _lastCreditPercent,
-        SessionRemainingFraction: ComputeSessionRemainingFraction(),
-        SessionNotStarted: SessionNotStarted,
-        ShowSessionRing: _showSessionRingItem.Checked,
-        WeeklyPaceFraction: WeeklyPaceFraction,
-        Greyscale: GreyscaleActive,
-        SessionResetsAt: _hasUsageSnapshot ? _lastSessionResetsAt : null,
-        ShowSessionPace: _showWeeklyPaceItem.Checked,
-        SessionProjectedPercent: _sessionForecast.ProjectedPercent,
-        WeeklyProjectedPercent: _weeklyForecast.ProjectedPercent);
-
-    /// <summary>Regenerates whichever icon is currently shown, for when something it depends
-    /// on changes independently of the next usage refresh: update availability (e.g. the
-    /// periodic background version check), a display setting, the theme or the palette.</summary>
-    private void RedrawIconForCurrentState()
-    {
-        var palette = TrayPalette;
-        var icon = _currentIconKind switch
-        {
-            IconKind.Warning => TrayIconFactory.CreateWarningIcon(palette, HasUpdate),
-            IconKind.Usage or IconKind.Refreshing => TrayIconFactory.CreateUsageIcon(palette, TrayValues, _currentIconKind == IconKind.Refreshing, HasUpdate),
-            _ => TrayIconFactory.CreateUnavailableIcon(palette, HasUpdate),
-        };
-        SetIcon(icon);
-        RedrawBackgroundIcons();
-    }
-
-    /// <summary>The active account's usage for its tray icon.</summary>
-    private TrayIconValues TrayValues => new(_lastSessionPercent, _lastWeeklyPercent, _lastCreditPercent, SessionRingFraction, SessionNotStarted, WeeklyPaceFraction);
-
-    /// <summary><see cref="ComputeSessionRemainingFraction"/> for the countdown ring drawn
-    /// around the tray icon; null when the ring is turned off in the menu.</summary>
-    private double? SessionRingFraction => _showSessionRingItem.Checked ? ComputeSessionRemainingFraction() : null;
-
-    /// <summary>Fraction of the 5-hour session window still left before <see cref="_lastSessionResetsAt"/>,
-    /// for the session countdown (tray ring, Stream Dock keys); null when there's no session data
-    /// yet (not logged in, or no usage fetched yet). The API omits a reset time whenever no
-    /// session is currently running (no message sent since the last one expired) - that means
-    /// the full 5 hours are available the moment one starts, so the countdown shows completely
-    /// full (drawn dimmed, see <see cref="SessionNotStarted"/>) rather than disappearing.</summary>
-    private double? ComputeSessionRemainingFraction()
-    {
-        if (!_hasUsageSnapshot)
-            return null;
-
-        if (_lastSessionResetsAt is not { } resetsAt)
-            return 1.0;
-
-        var remaining = resetsAt - DateTimeOffset.Now;
-        return Math.Clamp(remaining / UsageWindows.Session, 0.0, 1.0);
-    }
-
-    /// <summary>Elapsed fraction of the current 7-day window, i.e. where usage would be by now
-    /// if the weekly quota were spread evenly - drawn as the weekly pace marker (tray icon,
-    /// Stream Dock keys). Null when the marker is turned off in the menu, or there's no weekly
-    /// reset time (not logged in, no usage fetched yet, or the API omitted it).</summary>
-    private double? WeeklyPaceFraction
-    {
-        get
-        {
-            if (!_showWeeklyPaceItem.Checked || !_hasUsageSnapshot || _lastWeeklyResetsAt is not { } resetsAt)
-                return null;
-
-            return UsageWindows.WeeklyPaceFraction(resetsAt, DateTimeOffset.Now);
-        }
-    }
-
-    /// <summary><see cref="WeeklyPaceFraction"/> as a whole percentage, for the tooltip and menu.</summary>
-    private int? WeeklyPacePercent => WeeklyPaceFraction is { } fraction ? (int)Math.Round(fraction * 100) : null;
-
-    /// <summary>Records the tooltip text for the current state and applies it, appending
-    /// the "update available" line when applicable so it survives later re-application via
-    /// <see cref="ApplyTooltipText"/> (e.g. when update availability changes).</summary>
-    /// <param name="candidates">The text, most detailed first, optionally followed by
-    /// shorter variants: the first one that fits in <see cref="MaxTooltipLength"/> together
-    /// with the update line is shown, else the last one, truncated.</param>
-    private void SetNotifyIconText(params string[] candidates)
-    {
-        _tooltipCandidates = candidates;
-        ApplyTooltipText();
-    }
-
-    private void ApplyTooltipText()
-    {
-        ActiveNotifyIcon.Text = FitTooltip(_tooltipCandidates);
-    }
-
-    /// <summary>The first candidate that fits in <see cref="MaxTooltipLength"/> together with
-    /// the update line, else the last one, truncated.</summary>
-    private string FitTooltip(IReadOnlyList<string> candidates)
-    {
-        var text = candidates.Select(WithUpdateLine).FirstOrDefault(t => t.Length <= MaxTooltipLength)
-            ?? WithUpdateLine(candidates[^1]);
-        return Truncate(text, MaxTooltipLength);
-    }
-
-    private string WithUpdateLine(string text) =>
-        _availableUpdate is { } update
-            ? $"{text}\n{Strings.TooltipUpdateAvailable(update.Version)}"
-            : text;
-
-    /// <summary>Notifies about the active account's usage.</summary>
-    private void Notify(UsageSnapshot snapshot)
-    {
-        if (_active is not null)
-            Notify(snapshot, _active, _sessionForecast);
-    }
-
-    /// <summary>Shows the notifications an account's just fetched usage calls for - the active
-    /// one's or one's monitored in the background (#18), with its name if there are several.</summary>
-    private void Notify(UsageSnapshot snapshot, SavedAccount account, UsageForecast sessionForecast)
-    {
-        var now = DateTimeOffset.Now;
-        foreach (var alert in AlertsFor(account).Evaluate(snapshot, sessionForecast, now))
-        {
-            var text = Strings.NotificationText(alert, now);
-            _notifier.ShowUsageAlert(alert, MultipleAccounts ? $"{account.DisplayName ?? Strings.AccountUnnamed}: {text}" : text, account.Key);
-        }
-    }
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength];
-
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -1595,10 +782,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
             _miniDashboard?.Dispose();
             _heatmap?.Dispose();
             _overview?.Dispose();
-            DisposeBackgroundMonitoring();
-            _notifyIcon.Visible = false;
-            _notifyIcon.Icon?.Dispose();
-            _notifyIcon.Dispose();
+            _backgroundTimer.Dispose();
+            DisposeIcons();
         }
         base.Dispose(disposing);
     }

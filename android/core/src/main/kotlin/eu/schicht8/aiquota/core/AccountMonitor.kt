@@ -346,7 +346,7 @@ class AccountMonitor(
 
         /** When to fetch after a result: the poll interval, or after rate limiting ([strikes]
          * times in a row, this one included) the longer of Retry-After and an exponential
-         * backoff - a port of BackgroundAccount.DelayAfter. */
+         * backoff - the rule of the Windows app's RateLimitBackoffs. */
         fun delayAfter(result: UsageFetchResult, strikes: Int, pollInterval: Duration): Duration {
             if (!result.rateLimited) return pollInterval
             val backoff = minOf(MAX_BACKOFF, pollInterval.multipliedBy(1L shl strikes.coerceIn(1, 10)))

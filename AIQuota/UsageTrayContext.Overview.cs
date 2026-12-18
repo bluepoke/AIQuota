@@ -10,9 +10,6 @@ public sealed partial class UsageTrayContext
     private readonly OverviewSettings _overviewSettings = OverviewSettings.Load();
     private FullScreenOverview? _overview;
 
-    /// <summary>When the poll timer next fetches the active account.</summary>
-    private DateTimeOffset _nextPollAt;
-
     /// <summary>Opens the overview on the mini dashboard's monitor (or brings it to the front)
     /// and hides the mini dashboard until it's closed.</summary>
     private void ShowFullScreenOverview()
@@ -41,38 +38,18 @@ public sealed partial class UsageTrayContext
     /// each with its history, daily values and next fetch.</summary>
     private OverviewState BuildOverviewState()
     {
-        var active = BuildActiveViewState();
-        DateTimeOffset? nextActiveFetch = _active is null ? null : _backoffs.WaitingUntil(_active.Key, _nextPollAt) ?? _nextPollAt;
-        var accounts = new List<OverviewAccount>
-        {
-            new(active, _history.Records, _history.DailyUsage, active.LoggedIn ? nextActiveFetch : null),
-        };
-        foreach (var other in active.Others)
-        {
-            var account = _accounts.FirstOrDefault(a => a.Key == other.AccountKey);
-            var history = HistoryFor(account?.AccountId);
-            DateTimeOffset? nextFetch = other.LoggedIn && other.AccountKey is { } key && _backgroundAccounts.TryGetValue(key, out var background)
-                ? background.NextFetchAt
-                : null;
-            accounts.Add(new OverviewAccount(other, history.Records, history.DailyUsage, nextFetch));
-        }
-        return new OverviewState([.. accounts.OrderBy(a => a.State.AccountOrder)], GreyscaleActive);
+        // Without any account: one tile that says nobody is logged in.
+        var accounts = _accounts.Where(a => a.Role is AccountRole.Active or AccountRole.Monitored).DefaultIfEmpty(_active)
+            .Select(a => new OverviewAccount(BuildViewState(a), HistoryOf(a).Records, HistoryOf(a).DailyUsage, NextFetchOf(a)));
+        return new OverviewState([.. accounts], GreyscaleActive);
     }
 
-    /// <summary>The overview's Refresh: the active account, and every monitored account that's
-    /// signed in, not being fetched and not waiting out a rate limit (#18).</summary>
-    private async Task RefreshAllAsync()
+    private DateTimeOffset? NextFetchOf(AccountState? account)
     {
-        var now = DateTimeOffset.Now;
-        var fetches = new List<Task> { RefreshAsync() };
-        foreach (var background in _backgroundAccounts.Values.ToList())
-        {
-            if (background.DeckOnly || !background.Account.HasToken || background.IsFetching)
-                continue;
-            if (_backoffs.WaitingUntil(background.Account.Key, now) is not null)
-                continue;
-            fetches.Add(FetchBackgroundAsync(background));
-        }
-        await Task.WhenAll(fetches);
+        if (account is null or { NeedsLogin: true })
+            return null;
+        return account == _active
+            ? _backoffs.WaitingUntil(account.Key, _nextPollAt) ?? _nextPollAt
+            : account.NextFetchAt;
     }
 }

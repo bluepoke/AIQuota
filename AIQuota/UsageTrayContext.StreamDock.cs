@@ -27,11 +27,11 @@ public sealed partial class UsageTrayContext
     /// thread). An account that isn't active and isn't polled yet starts being polled.</summary>
     private void OnDeckAccountRequested(string accountKey)
     {
-        if (_streamDockBridge is null || _accounts.All(a => a.Key != accountKey))
+        if (_streamDockBridge is null || FindAccount(accountKey) is not { } account)
             return;
         _deckRequests[accountKey] = DateTimeOffset.Now;
-        if (accountKey != _active?.Key && !_backgroundAccounts.ContainsKey(accountKey))
-            SyncBackgroundAccounts();
+        if (account.Role == AccountRole.Idle)
+            SyncAccounts();
     }
 
     /// <summary>Forgets accounts no key asked for within <see cref="DeckRequestTimeout"/>, and
@@ -41,12 +41,11 @@ public sealed partial class UsageTrayContext
         var now = DateTimeOffset.Now;
         foreach (var key in _deckRequests.Where(p => now - p.Value >= DeckRequestTimeout).Select(p => p.Key).ToList())
             _deckRequests.Remove(key);
-        if (_backgroundAccounts.Values.Any(b => b.DeckOnly && !_deckRequests.ContainsKey(b.Account.Key)))
-            SyncBackgroundAccounts();
+        if (_accounts.Any(a => a.Role == AccountRole.DeckOnly && !_deckRequests.ContainsKey(a.Key)))
+            SyncAccounts();
     }
 
-    /// <summary>A short press on a key: refreshes its account - the active one through the
-    /// tray's own refresh, another one right away in the background.</summary>
+    /// <summary>A short press on a key: refreshes its account, without one the active one.</summary>
     private async Task RefreshDeckAccountAsync(string? accountKey)
     {
         if (accountKey is null || accountKey == _active?.Key)
@@ -56,60 +55,56 @@ public sealed partial class UsageTrayContext
         }
 
         OnDeckAccountRequested(accountKey);
-        if (_backgroundAccounts.TryGetValue(accountKey, out var background) && !background.IsFetching && background.Account.HasToken)
-            await FetchBackgroundAsync(background);
+        if (FindAccount(accountKey) is { Role: not AccountRole.Idle, Account.HasToken: true } account)
+            await FetchAsync(account);
     }
 
     private void StopDeckRequests()
     {
         _deckRequests.Clear();
-        SyncBackgroundAccounts();
+        SyncAccounts();
     }
 
     /// <summary>Hands the bridge what the keys show now: the active account's snapshot, one
     /// per polled account and the account list. Called after everything that changes any of
-    /// them - a new icon, a background fetch, the account list or a display setting.</summary>
+    /// them - a fetch, the account list or a display setting.</summary>
     private void PublishDeckStatus()
     {
-        var active = BuildDeckStatusSnapshot();
-        var byAccount = new Dictionary<string, DeckStatusSnapshot>();
-        if (_active is not null)
-            byAccount[_active.Key] = active;
-        foreach (var background in _backgroundAccounts.Values)
-            byAccount[background.Account.Key] = BuildDeckStatusSnapshot(background);
-
+        var byAccount = _accounts
+            .Where(a => a.Role != AccountRole.Idle)
+            .ToDictionary(a => a.Key, BuildDeckStatusSnapshot);
         var accounts = _accounts
-            .Select(a => new DeckAccount(a.Key, AccountMenuName(a), a.DisplayName ?? Strings.AccountUnnamed, a == _active))
+            .Select(a => new DeckAccount(a.Key, AccountMenuName(a.Account), a.Name, a == _active))
             .ToList();
-        DeckStatusHolder.Current = new DeckState(active, byAccount, accounts);
+        DeckStatusHolder.Current = new DeckState(BuildDeckStatusSnapshot(_active), byAccount, accounts);
     }
 
-    /// <summary>A background account's counterpart of <see cref="BuildDeckStatusSnapshot()"/>:
-    /// the same state its own tray icon is drawn from (see <see cref="RenderBackgroundIcon"/>) -
-    /// "?" while it needs a login or has no values yet, the warning after a failed fetch.</summary>
-    private DeckStatusSnapshot BuildDeckStatusSnapshot(BackgroundAccount background)
+    /// <summary>What an account's keys show - the same as its tray icon (see <see
+    /// cref="IconKindOf"/>), in particular "?" while it needs a login or has no values yet.</summary>
+    private DeckStatusSnapshot BuildDeckStatusSnapshot(AccountState? account)
     {
-        if (!background.Account.HasToken || background.Snapshot is not { } snapshot)
+        var kind = IconKindOf(account);
+        if (account is null || kind == IconKind.Unavailable)
             return DeckStatusHolder.LoggedOut with { Greyscale = GreyscaleActive };
 
-        var paceOn = _showWeeklyPaceItem.Checked;
+        // None if the first fetch failed.
+        var usage = account.Snapshot;
+        var now = DateTimeOffset.Now;
         return new DeckStatusSnapshot(
             LoggedIn: true,
-            IsWarning: background.Status == UsageFetchStatus.NetworkError && !background.IsFetching,
-            IsRefreshing: background.IsFetching,
-            SessionPercent: snapshot.SessionPercent,
-            WeeklyPercent: snapshot.WeeklyPercent,
-            CreditPercent: snapshot.CreditPercent,
-            SessionRemainingFraction: SessionRemainingFraction(snapshot),
-            SessionNotStarted: snapshot.SessionResetsAt is null,
+            IsWarning: kind == IconKind.Warning,
+            IsRefreshing: kind == IconKind.Refreshing,
+            SessionPercent: usage?.SessionPercent ?? 0,
+            WeeklyPercent: usage?.WeeklyPercent ?? 0,
+            CreditPercent: usage?.CreditPercent,
+            SessionRemainingFraction: usage?.SessionRemainingFraction(now),
+            SessionNotStarted: usage is { SessionNotStarted: true },
             ShowSessionRing: _showSessionRingItem.Checked,
-            WeeklyPaceFraction: paceOn && snapshot.WeeklyResetsAt is { } weekReset
-                ? UsageWindows.WeeklyPaceFraction(weekReset, DateTimeOffset.Now)
-                : null,
+            WeeklyPaceFraction: usage is null ? null : ShownWeeklyPace(usage, now),
             Greyscale: GreyscaleActive,
-            SessionResetsAt: snapshot.SessionResetsAt,
-            ShowSessionPace: paceOn,
-            SessionProjectedPercent: background.SessionForecast.ProjectedPercent,
-            WeeklyProjectedPercent: background.WeeklyForecast.ProjectedPercent);
+            SessionResetsAt: usage?.SessionResetsAt,
+            ShowSessionPace: _showWeeklyPaceItem.Checked,
+            SessionProjectedPercent: account.SessionForecast.ProjectedPercent,
+            WeeklyProjectedPercent: account.WeeklyForecast.ProjectedPercent);
     }
 }
