@@ -35,11 +35,10 @@ public sealed class StreamDockBridge : IDisposable
 
     private const string ClientHeaderName = "X-AIQuota-Client";
 
-    private readonly HttpListener _listener = new();
+    private readonly LocalHttpServer _server;
     private readonly Func<string?, Task> _requestRefresh;
     private readonly Action<string> _accountRequested;
     private readonly SynchronizationContext _uiContext;
-    private CancellationTokenSource? _cts;
 
     /// <param name="requestRefresh">Refreshes an account (null: the active one); run on the
     /// UI thread.</param>
@@ -50,55 +49,12 @@ public sealed class StreamDockBridge : IDisposable
         _requestRefresh = requestRefresh;
         _accountRequested = accountRequested;
         _uiContext = uiContext;
-        _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+        _server = new LocalHttpServer(Port, HandleAsync);
     }
 
-    public bool IsRunning => _cts is not null;
-
-    public void Start()
-    {
-        if (IsRunning)
-            return;
-        _cts = new CancellationTokenSource();
-        _listener.Start();
-        _ = AcceptLoopAsync(_cts.Token);
-    }
-
-    public void Stop()
-    {
-        if (_cts is not { } cts)
-            return;
-        _cts = null;
-        cts.Cancel();
-        _listener.Stop();
-        cts.Dispose();
-    }
-
-    private async Task AcceptLoopAsync(CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            HttpListenerContext context;
-            try
-            {
-                context = await _listener.GetContextAsync().WaitAsync(cancellationToken);
-            }
-            catch (Exception) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (HttpListenerException)
-            {
-                return;
-            }
-            catch (ObjectDisposedException)
-            {
-                return;
-            }
-
-            _ = HandleAsync(context);
-        }
-    }
+    /// <summary>Starts serving the keys, if it isn't already. False while another program holds
+    /// <see cref="Port"/> - it can be tried again later.</summary>
+    public bool TryStart() => _server.TryStart();
 
     private async Task HandleAsync(HttpListenerContext context)
     {
@@ -176,9 +132,5 @@ public sealed class StreamDockBridge : IDisposable
         context.Response.Close();
     }
 
-    public void Dispose()
-    {
-        Stop();
-        ((IDisposable)_listener).Dispose();
-    }
+    public void Dispose() => _server.Dispose();
 }

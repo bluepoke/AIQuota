@@ -1,5 +1,6 @@
 using System.Globalization;
 using AIQuota.History;
+using AIQuota.StreamDock;
 
 namespace AIQuota.Localization;
 
@@ -716,6 +717,11 @@ public static class Strings
         return T($"Ungenutzter {name} verfällt {when} (noch {grant.ResetsLeft}). Einlösen in Claude Code mit /limit-reset.",
                  $"Unused {name} ends {when} ({grant.ResetsLeft} left). Use it in Claude Code with /limit-reset.");
     }
+
+    /// <summary>Windows shows about four lines of a notification, so it's kept short.</summary>
+    public static string NotificationStreamDockPortInUse => T(
+        $"Stream-Dock-Tasten funktionieren nicht: Ein anderes Programm (oder AI Quota eines anderen Windows-Benutzers) belegt Port {StreamDockBridge.Port}. Sobald er frei ist, geht es von selbst weiter.",
+        $"Stream Dock keys don't work: another program (or another Windows user's AI Quota) is using port {StreamDockBridge.Port}. They'll work again by themselves once it's free.");
 
     public static string ToastNewVersionTitle => T("Update verfügbar", "Update available");
     public static string ToastOpenUsagePage => T("Nutzungsseite öffnen", "Open usage page");

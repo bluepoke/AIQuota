@@ -118,6 +118,16 @@ internal sealed class ToastNotifier : INotifier
             () => _fallback.ShowNewVersion(version));
     }
 
+    public void ShowStreamDockPortInUse()
+    {
+        Show("stream-dock", expiresAt: null,
+            builder => builder
+                .AddText(Strings.AppTitle)
+                .AddText(Strings.NotificationStreamDockPortInUse)
+                .AddButton(new ToastButtonDismiss(Strings.ToastDismiss)),
+            _fallback.ShowStreamDockPortInUse);
+    }
+
     private static void Show(string tag, DateTimeOffset? expiresAt, Action<ToastContentBuilder> build, Action fallback)
     {
         try

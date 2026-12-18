@@ -26,4 +26,7 @@ internal interface INotifier
     void ShowUsageAlert(UsageAlert alert, string text, string accountKey);
 
     void ShowNewVersion(string version);
+
+    /// <summary>The Stream Dock keys can't be served, since another program holds the port.</summary>
+    void ShowStreamDockPortInUse();
 }

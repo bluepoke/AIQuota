@@ -396,6 +396,8 @@ public sealed partial class UsageTrayContext
     private void OnBackgroundTimerTick(object? sender, EventArgs e)
     {
         ExpireDeckRequests();
+        // Does nothing while it runs; its port may have been in use so far.
+        _streamDockBridge?.TryStart();
         var now = DateTimeOffset.Now;
         foreach (var account in _accounts.Where(a => a.IsPolledInBackground).ToList())
         {

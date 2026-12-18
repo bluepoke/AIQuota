@@ -588,7 +588,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (_streamDockBridge is not null)
             return;
         _streamDockBridge = new StreamDockBridge(RefreshDeckAccountAsync, OnDeckAccountRequested, _uiContext);
-        _streamDockBridge.Start();
+        // Tried again on every background tick, without further notifications.
+        if (!_streamDockBridge.TryStart())
+            _notifier.ShowStreamDockPortInUse();
         PublishDeckStatus();
     }
 

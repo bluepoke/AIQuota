@@ -45,4 +45,11 @@ internal sealed class BalloonNotifier : INotifier
         _lastWasNewVersion = true;
         _notifyIcon.ShowBalloonTip(TimeoutMs, Strings.AppTitle, Strings.NotificationNewVersionBalloon(version), ToolTipIcon.Info);
     }
+
+    public void ShowStreamDockPortInUse()
+    {
+        _lastWasNewVersion = false;
+        _lastAccountKey = null;
+        _notifyIcon.ShowBalloonTip(TimeoutMs, Strings.AppTitle, Strings.NotificationStreamDockPortInUse, ToolTipIcon.Warning);
+    }
 }
