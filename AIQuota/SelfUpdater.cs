@@ -26,7 +26,8 @@ public static class SelfUpdater
         var currentExePath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Could not determine the running executable's path.");
 
-        var downloadUrl = ChooseAssetUrl(update);
+        var downloadUrl = update.AssetUrl
+            ?? throw new InvalidOperationException("This release has no zip for this build.");
 
         var stagingDir = Path.Combine(Path.GetTempPath(), "AIQuota-update-" + Guid.NewGuid());
         Directory.CreateDirectory(stagingDir);
@@ -115,15 +116,6 @@ public static class SelfUpdater
         }
     }
 
-    private static string ChooseAssetUrl(NewVersionInfo update)
-    {
-        var preferred = IsSelfContained() ? update.SelfContainedAssetUrl : update.FrameworkDependentAssetUrl;
-        return preferred
-            ?? update.SelfContainedAssetUrl
-            ?? update.FrameworkDependentAssetUrl
-            ?? throw new InvalidOperationException("This release has no downloadable zip asset.");
-    }
-
     /// <summary>Whether the running build bundles the .NET runtime (self-contained) or uses
     /// the shared one installed on the machine (framework-dependent), so the update keeps the
     /// same variant. The exe's size no longer tells them apart reliably - the Windows SDK
@@ -133,7 +125,7 @@ public static class SelfUpdater
     /// runtime's folder (e.g. C:\Program Files\dotnet\shared\Microsoft.NETCore.App\9.0.x).</summary>
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("SingleFile", "IL3000",
         Justification = "Intended: an empty location means the core library is bundled into the single-file exe, i.e. self-contained.")]
-    private static bool IsSelfContained()
+    internal static bool IsSelfContained()
     {
         var coreLibPath = typeof(object).Assembly.Location;
         return string.IsNullOrEmpty(coreLibPath)

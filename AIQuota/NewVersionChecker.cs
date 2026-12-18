@@ -4,11 +4,11 @@ using System.Text.Json;
 namespace AIQuota;
 
 /// <summary>
-/// A newer published release than the one currently running. <see cref="SelfContainedAssetUrl"/>
-/// and <see cref="FrameworkDependentAssetUrl"/> are the direct download URLs for the two zip
-/// variants published by the release workflow for the running build's runtime identifier -
-/// either can be missing if the release doesn't (yet) have that asset. Without either
-/// (<see cref="CanInstallInApp"/> false), the update can't be installed from within the app and
+/// Describes a newer Windows release: its version, the one that's running (<see
+/// cref="PreviousVersion"/>) and its release page. <see cref="AssetUrl"/> is the direct download
+/// URL of the zip for the running build - the same runtime identifier and the same variant, with
+/// or without the .NET runtime. Without it (<see cref="CanInstallInApp"/> false; the release
+/// doesn't, or doesn't yet, have that zip), the update can't be installed from within the app and
 /// the user is sent to <see cref="ReleaseUrl"/> instead.
 /// <see cref="Changelog"/> is the "yyyy-MM-dd: subject" commit log between <see cref="PreviousVersion"/>
 /// and <see cref="Version"/>, oldest first, or null if it couldn't be fetched.
@@ -18,10 +18,9 @@ public sealed record NewVersionInfo(
     string PreviousVersion,
     string ReleaseUrl,
     string? Changelog,
-    string? SelfContainedAssetUrl,
-    string? FrameworkDependentAssetUrl)
+    string? AssetUrl)
 {
-    public bool CanInstallInApp => SelfContainedAssetUrl is not null || FrameworkDependentAssetUrl is not null;
+    public bool CanInstallInApp => AssetUrl is not null;
 }
 
 /// <summary>
@@ -71,8 +70,7 @@ public static class NewVersionChecker
                 previousVersion,
                 release.ReleaseUrl ?? $"{AppInfo.RepositoryUrl}/releases/tag/v{latestVersion}",
                 changelog,
-                release.SelfContainedAssetUrl,
-                release.FrameworkDependentAssetUrl);
+                release.AssetUrlFor(SelfUpdater.IsSelfContained()));
         }
         catch (HttpRequestException)
         {

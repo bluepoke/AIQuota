@@ -24,6 +24,19 @@ public class WindowsReleaseSelectorTest
         Assert.Equal(DownloadUrl("v2.1.0", FrameworkDependentZip), selected.FrameworkDependentAssetUrl);
     }
 
+    /// <summary>The framework-dependent exe doesn't start on a PC without .NET, so a release
+    /// without the running variant's zip can't be installed from within the app.</summary>
+    [Fact]
+    public void NeverOffersTheOtherVariantsZip()
+    {
+        var complete = Select(Release("v2.1.0", FrameworkDependentZip, SelfContainedZip))!;
+        Assert.Equal(DownloadUrl("v2.1.0", SelfContainedZip), complete.AssetUrlFor(selfContained: true));
+        Assert.Equal(DownloadUrl("v2.1.0", FrameworkDependentZip), complete.AssetUrlFor(selfContained: false));
+
+        Assert.Null(Select(Release("v2.1.0", FrameworkDependentZip))!.AssetUrlFor(selfContained: true));
+        Assert.Null(Select(Release("v2.1.0", SelfContainedZip))!.AssetUrlFor(selfContained: false));
+    }
+
     public static TheoryData<string[]> AssetOrders()
     {
         var data = new TheoryData<string[]>();

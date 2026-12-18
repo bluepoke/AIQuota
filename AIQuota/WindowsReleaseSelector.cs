@@ -11,7 +11,13 @@ public sealed record WindowsRelease(
     string Version,
     string? ReleaseUrl,
     string? SelfContainedAssetUrl,
-    string? FrameworkDependentAssetUrl);
+    string? FrameworkDependentAssetUrl)
+{
+    /// <summary>The zip that keeps the running build's variant, or null if the release doesn't
+    /// have it.</summary>
+    public string? AssetUrlFor(bool selfContained) =>
+        selfContained ? SelfContainedAssetUrl : FrameworkDependentAssetUrl;
+}
 
 /// <summary>
 /// Picks the newest Windows release from the GitHub "list releases" response
