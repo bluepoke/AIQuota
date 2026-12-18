@@ -48,27 +48,32 @@ internal static class UpdateScript
             Wait-Process -Id {{p.ProcessId}} -Timeout 30 -ErrorAction SilentlyContinue
 
             Write-Host 'Installing the new version...'
+            # Copied next to the installed exe first and then swapped in one step: copying over
+            # it directly would leave no working exe if it breaks off, e.g. on a full disk.
+            $target = '{{Escape(p.TargetExe)}}'
             $copied = $false
             for ($i = 0; $i -lt 20; $i++) {
                 try {
-                    Copy-Item -LiteralPath '{{Escape(p.SourceExe)}}' -Destination '{{Escape(p.TargetExe)}}' -Force -ErrorAction Stop
+                    Copy-Item -LiteralPath '{{Escape(p.SourceExe)}}' -Destination "$target.new" -Force -ErrorAction Stop
+                    [System.IO.File]::Replace("$target.new", $target, [NullString]::Value)
                     $copied = $true
                     break
                 } catch {
                     Start-Sleep -Milliseconds 500
                 }
             }
+            Remove-Item -LiteralPath "$target.new" -Force -ErrorAction SilentlyContinue
 
             if ($copied) {
                 Write-Host 'Update installed. Starting AIQuota...'
-                Start-Process -FilePath '{{Escape(p.TargetExe)}}' -ArgumentList '{{p.RelaunchArgument}}'
+                Start-Process -FilePath $target -ArgumentList '{{p.RelaunchArgument}}'
                 Write-Host 'Update complete.'
             } else {
-                Write-Host 'Update failed: could not replace AIQuota.exe (it may still be in use).' -ForegroundColor Red
+                Write-Host 'Update failed: could not replace AIQuota.exe (it may still be in use, or the disk may be full).' -ForegroundColor Red
                 Write-Host 'You can retry the update from the AIQuota tray menu, or update manually from:'
                 Write-Host '{{p.ManualDownloadUrl}}'
                 # The app has already exited: bring the installed version back.
-                Start-Process -FilePath '{{Escape(p.TargetExe)}}' -ArgumentList '{{p.RelaunchArgument}}'
+                Start-Process -FilePath $target -ArgumentList '{{p.RelaunchArgument}}'
             }
 
             Write-Host ''
