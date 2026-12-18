@@ -51,21 +51,31 @@ internal static class UpdateScript
             Wait-Process -Id {{p.ProcessId}} -Timeout 30 -ErrorAction SilentlyContinue
 
             Write-Host 'Installing the new version...'
-            # Copied next to the installed exe first and then swapped in one step: copying over
-            # it directly would leave no working exe if it breaks off, e.g. on a full disk.
+            # Copied next to the installed exe first and then swapped: copying over it directly
+            # would leave no working exe if it breaks off, e.g. on a full disk.
             $target = '{{Escape(p.TargetExe)}}'
             $copied = $false
             for ($i = 0; $i -lt 20; $i++) {
                 try {
                     Copy-Item -LiteralPath '{{Escape(p.SourceExe)}}' -Destination "$target.new" -Force -ErrorAction Stop
-                    [System.IO.File]::Replace("$target.new", $target, [NullString]::Value)
+                    Set-ItemProperty -LiteralPath $target -Name IsReadOnly -Value $false
+                    # Fails while the app is still running - renaming its exe wouldn't.
+                    [System.IO.File]::Open($target, 'Open', 'ReadWrite', 'None').Dispose()
+                    Remove-Item -LiteralPath "$target.old" -Force -ErrorAction SilentlyContinue
+                    [System.IO.File]::Move($target, "$target.old")
+                    try {
+                        [System.IO.File]::Move("$target.new", $target)
+                    } catch {
+                        [System.IO.File]::Move("$target.old", $target)
+                        throw
+                    }
                     $copied = $true
                     break
                 } catch {
                     Start-Sleep -Milliseconds 500
                 }
             }
-            Remove-Item -LiteralPath "$target.new" -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$target.new", "$target.old" -Force -ErrorAction SilentlyContinue
 
             if ($copied) {
                 Write-Host 'Update installed. Starting AIQuota...'
