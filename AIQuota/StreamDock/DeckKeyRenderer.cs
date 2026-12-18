@@ -10,8 +10,8 @@ namespace AIQuota.StreamDock;
 /// <see cref="DeckKeyStyle"/>s. The combined style is the Android app's Icon widget - the
 /// session, the week and the credits as concentric rings, see <see cref="DeckKeyRings"/>. The
 /// single-value styles (Session/Week/Credit) are their own layout, reusing the tray icon's
-/// colours and "session not started" look; their sizes are the tray icon's constants (drawn
-/// at a fixed 32px canvas) multiplied by <see cref="Scale"/> where they share a shape.
+/// colours and "session not started" look; their "?" and the warning are the tray icon's
+/// (see <see cref="StatusGlyphs"/>), enlarged by <see cref="Scale"/>.
 /// Always dark, since a deck key isn't affected by the Windows taskbar theme - i.e. always
 /// the dark variant of the <see cref="UsagePalette"/> (standard or, in accessibility mode,
 /// greyscale - see <see cref="DeckStatusSnapshot.Greyscale"/>). In greyscale, a level above

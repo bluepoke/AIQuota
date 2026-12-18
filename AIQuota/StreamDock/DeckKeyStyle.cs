@@ -8,7 +8,8 @@ public enum DeckKeyStyle
     /// plus - when the plan reports them - the usage credits as a third ring in the centre.</summary>
     Combined,
 
-    /// <summary>The 5-hour session as one large bar, with its countdown underneath.</summary>
+    /// <summary>The 5-hour session as one large bar, with its countdown underneath unless that's
+    /// turned off.</summary>
     Session,
 
     /// <summary>The 7-day (weekly) usage as one large bar.</summary>

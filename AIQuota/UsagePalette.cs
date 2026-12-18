@@ -70,18 +70,18 @@ internal sealed record UsagePalette
     public required Color TextOnTrack { get; init; }
     public required Color TextOnFill { get; init; }
 
-    /// <summary>Warning icon (network error): triangle fill, optional outline, and "!".</summary>
+    /// <summary>Warning icon or Stream Dock key (network error): triangle fill, optional outline, and "!".</summary>
     public required Color WarningFill { get; init; }
     public Color? WarningOutline { get; init; }
     public required Color WarningGlyph { get; init; }
 
-    /// <summary>"Unavailable" icon (not logged in, nothing fetched yet): the ring and the
+    /// <summary>"Unavailable" icon or Stream Dock key (not logged in, nothing fetched yet): the ring and the
     /// "?" in it.</summary>
     public required Color UnavailableRing { get; init; }
     public required Color UnavailableGlyph { get; init; }
 
-    /// <summary>While a fetch is in flight: the layer that dims the tray icon, and the refresh
-    /// arrow drawn over it. The same for every palette, since the layer brings its own
+    /// <summary>While a fetch is in flight: the layer that dims the tray icon or the Stream Dock
+    /// key, and the refresh arrow drawn over it on the tray icon. The same for every palette, since the layer brings its own
     /// background.</summary>
     public Color RefreshDim { get; } = Color.FromArgb(150, 20, 20, 20);
     public Color RefreshGlyph { get; } = Color.White;

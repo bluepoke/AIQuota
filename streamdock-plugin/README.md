@@ -134,7 +134,8 @@ controller"** (off by default, since it opens a local port).
 If another program already uses the port - or AIQuota of another Windows user who is
 signed in at the same time - AIQuota says so in a notification and runs without the
 bridge. It tries again every 15 seconds, so the keys start working by themselves once
-the port is free.
+the port is free. While it's another user's AIQuota that has the port, that one answers
+the keys: they show that user's accounts.
 
 ## Setup
 

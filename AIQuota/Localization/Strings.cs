@@ -725,8 +725,8 @@ public static class Strings
 
     /// <summary>Windows shows about four lines of a notification, so it's kept short.</summary>
     public static string NotificationStreamDockPortInUse => T(
-        $"Stream-Dock-Tasten funktionieren nicht: Ein anderes Programm (oder AI Quota eines anderen Windows-Benutzers) belegt Port {StreamDockBridge.Port}. Sobald er frei ist, geht es von selbst weiter.",
-        $"Stream Dock keys don't work: another program (or another Windows user's AI Quota) is using port {StreamDockBridge.Port}. They'll work again by themselves once it's free.");
+        $"Stream-Dock-Tasten funktionieren nicht: Port {StreamDockBridge.Port} lässt sich nicht öffnen, vermutlich belegt ihn ein anderes Programm (oder AI Quota eines anderen Windows-Benutzers). Sobald er frei ist, geht es von selbst weiter.",
+        $"Stream Dock keys don't work: port {StreamDockBridge.Port} can't be opened, probably because another program (or another Windows user's AI Quota) is using it. They'll work again by themselves once it's free.");
 
     public static string ToastNewVersionTitle => T("Update verfügbar", "Update available");
     public static string ToastOpenUsagePage => T("Nutzungsseite öffnen", "Open usage page");

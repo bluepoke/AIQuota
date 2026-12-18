@@ -20,7 +20,8 @@ public sealed partial class UsageTrayContext
     private static readonly TimeSpan BackoffSlack = TimeSpan.FromSeconds(30);
 
     /// <summary>How often due background fetches are looked for; each account itself is
-    /// fetched every <see cref="PollInterval"/>.</summary>
+    /// fetched every <see cref="PollInterval"/>. Also how often the Stream Dock bridge's port is
+    /// tried again while it's in use.</summary>
     private static readonly TimeSpan BackgroundTick = TimeSpan.FromSeconds(15);
 
     /// <summary>First fetches of newly monitored accounts are this far apart, so they don't
@@ -47,7 +48,7 @@ public sealed partial class UsageTrayContext
     /// <summary>Fetches the active account.</summary>
     private readonly System.Windows.Forms.Timer _timer;
 
-    /// <summary>Fetches the accounts polled in the background that are due.</summary>
+    /// <summary>See <see cref="OnBackgroundTimerTick"/>.</summary>
     private readonly System.Windows.Forms.Timer _backgroundTimer;
 
     /// <summary>When the poll timer next fetches the active account.</summary>
@@ -393,6 +394,8 @@ public sealed partial class UsageTrayContext
         await RefreshUnlessWaitingAsync();
     }
 
+    /// <summary>Fetches the accounts polled in the background that are due, after bringing up to
+    /// date what the Stream Dock needs.</summary>
     private void OnBackgroundTimerTick(object? sender, EventArgs e)
     {
         ExpireDeckRequests();

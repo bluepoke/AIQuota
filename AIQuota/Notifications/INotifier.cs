@@ -3,7 +3,7 @@ namespace AIQuota.Notifications;
 /// <summary>What the user chose on a notification, handled by <see cref="UsageTrayContext"/>.</summary>
 internal enum NotificationAction
 {
-    /// <summary>Clicked a usage notification itself (not a button): open the tray flyout.</summary>
+    /// <summary>Clicked a notification itself (not a button): open the tray flyout.</summary>
     OpenFlyout,
 
     /// <summary>"Open usage page": claude.ai's usage settings in the browser.</summary>

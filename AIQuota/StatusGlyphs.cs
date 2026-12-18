@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 namespace AIQuota;
 
 /// <summary>What's drawn instead of usage, on the tray icon and - scaled up - on a Stream Dock
-/// key: "?" and the warning triangle.</summary>
+/// key: "?" and the warning triangle. (The combined key has its own "?", in empty rings.)</summary>
 internal static class StatusGlyphs
 {
     /// <summary>The square canvas the glyphs are laid out on, in pixels at scale 1.</summary>

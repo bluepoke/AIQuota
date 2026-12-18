@@ -262,7 +262,7 @@ is on track to hit its limit within 30 minutes (see [Usage history and forecast]
 
 ### Notifications
 
-Usage warnings and the new-version notice are Windows notifications with buttons:
+AI Quota uses Windows notifications with buttons:
 
 | Notification | Example | Buttons |
 |---|---|---|
@@ -273,10 +273,11 @@ Usage warnings and the new-version notice are Windows notifications with buttons
 | [Limit reset](#limit-resets) available | `Limit reset available: 1 weekly reset · use by Sun 18:00. Use it in Claude Code with /limit-reset.` | **Open usage page**, **Dismiss** |
 | Unused limit reset ends within 24 hours | `Unused weekly reset ends Sun 18:00 (1 left). Use it in Claude Code with /limit-reset.` | **Open usage page**, **Dismiss** |
 | New version | `AI Quota v1.5.0 is available` | **Install…**, **Later** |
+| [Stream Dock](#stream-dock-controller-support) port in use | `Stream Dock keys don't work: port 51477 can't be opened, probably because another program (or another Windows user's AI Quota) is using it. …` | **Dismiss** |
 
 - **Open usage page** opens [claude.ai/settings/usage](https://claude.ai/settings/usage) in
   your browser. **Install…** opens the same update confirmation as the menu entry.
-- Clicking a usage notification itself (not a button) opens the [flyout](#tray-flyout).
+- Clicking a notification itself (not a button) opens the [flyout](#tray-flyout).
 - Each kind replaces its previous notification in the notification center instead of
   stacking up, and usage warnings disappear from there once their window resets.
 - Windows' notification settings apply: AI Quota is listed under **Settings → System →

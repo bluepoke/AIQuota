@@ -4,7 +4,7 @@ namespace AIQuota.Notifications;
 
 /// <summary>Legacy tray balloon tips - the fallback when toasts can't be registered or shown
 /// (see <see cref="ToastNotifier"/>), so warnings are never lost. Balloons have no buttons:
-/// clicking the new-version balloon opens the update confirmation, clicking a usage warning
+/// clicking the new-version balloon opens the update confirmation, clicking any other
 /// opens the flyout.</summary>
 internal sealed class BalloonNotifier : INotifier
 {
@@ -20,7 +20,7 @@ internal sealed class BalloonNotifier : INotifier
     /// click (the menu entry still offers the update).</summary>
     private bool _lastWasNewVersion;
 
-    /// <summary>The account of the most recent usage balloon, for the same reason.</summary>
+    /// <summary>The account the most recent balloon is about, if any - for the same reason.</summary>
     private string? _lastAccountKey;
 
     public BalloonNotifier(NotifyIcon notifyIcon, Action<NotificationAction, string?> onAction)
