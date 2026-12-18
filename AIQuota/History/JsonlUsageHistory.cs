@@ -52,6 +52,13 @@ public sealed class JsonlUsageHistory : IUsageHistory
     private List<DailyUsageRecord> _daily = [];
     /// <summary>Lines were appended to the daily file since it was last compacted.</summary>
     private bool _dailyHasExtraLines;
+    /// <summary>The daily file exists but couldn't be read (e.g. locked by another program):
+    /// <see cref="_daily"/> is incomplete, so the file must not be written until it has been
+    /// read. Tried again with every sample.</summary>
+    private bool _dailyUnreadable;
+    /// <summary>Samples that came while the daily file was unreadable, each with the one
+    /// before it - added to their days once it has been read.</summary>
+    private readonly List<(UsageHistoryRecord? Previous, UsageHistoryRecord Record)> _missedByDaily = [];
     private DateTimeOffset _lastTrim;
 
     /// <param name="directory">Where the history files live; defaults to
@@ -86,6 +93,8 @@ public sealed class JsonlUsageHistory : IUsageHistory
         // Emptied first: Load() trims, which must not write the previous account's days.
         _daily = [];
         _dailyHasExtraLines = false;
+        _dailyUnreadable = false;
+        _missedByDaily.Clear();
         Load();
         LoadDaily();
     }
@@ -121,6 +130,8 @@ public sealed class JsonlUsageHistory : IUsageHistory
         _records = [];
         _daily = [];
         _dailyHasExtraLines = false;
+        _dailyUnreadable = false;
+        _missedByDaily.Clear();
         try
         {
             if (Directory.Exists(_directory))
@@ -194,24 +205,48 @@ public sealed class JsonlUsageHistory : IUsageHistory
         if (_dailyFilePath is null || (previous is not null && record.Time < previous.Time))
             return;
 
+        if (!_dailyUnreadable)
+        {
+            SaveDay(AddToDay(previous, record));
+            return;
+        }
+
+        _missedByDaily.Add((previous, record));
+        LoadDaily();
+        foreach (var missed in _missedByDaily)
+        {
+            var day = AddToDay(missed.Previous, missed.Record);
+            if (!_dailyUnreadable)
+                SaveDay(day);
+        }
+        if (!_dailyUnreadable)
+            _missedByDaily.Clear();
+    }
+
+    private DailyUsageRecord AddToDay(UsageHistoryRecord? previous, UsageHistoryRecord record)
+    {
         var date = DailyUsageAggregator.DayOf(record.Time, _zone);
         var index = _daily.FindLastIndex(d => d.Date == date);
         var day = DailyUsageAggregator.Add(index >= 0 ? _daily[index] : null, previous, record, _zone);
         if (index >= 0)
         {
             _daily[index] = day;
+            _dailyHasExtraLines = true;
         }
         else
         {
             _daily.Add(day);
             _daily.Sort((a, b) => a.Date.CompareTo(b.Date));
         }
+        return day;
+    }
 
+    private void SaveDay(DailyUsageRecord day)
+    {
         try
         {
             Directory.CreateDirectory(_directory);
-            File.AppendAllText(_dailyFilePath, SerializeDaily(day) + "\n", Utf8NoBom);
-            _dailyHasExtraLines |= index >= 0;
+            File.AppendAllText(_dailyFilePath!, SerializeDaily(day) + "\n", Utf8NoBom);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -225,6 +260,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
     {
         _daily = [];
         _dailyHasExtraLines = false;
+        _dailyUnreadable = false;
         if (_dailyFilePath is null)
             return;
 
@@ -233,6 +269,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
             if (_records.Count > 0)
             {
                 _daily = DailyUsageAggregator.Build(_records, _zone);
+                _missedByDaily.Clear(); // already among the records
                 TrimDaily(rewriteAnyway: true);
             }
             return;
@@ -264,6 +301,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Trace.TraceWarning($"AIQuota: could not read daily usage {_dailyFilePath}: {ex.Message}");
+            _dailyUnreadable = true;
             return;
         }
 
@@ -271,9 +309,12 @@ public sealed class JsonlUsageHistory : IUsageHistory
     }
 
     /// <summary>Drops days beyond <see cref="DailyRetention"/> and compacts the daily file to
-    /// one line per day if anything changed.</summary>
+    /// one line per day if anything changed - never before the file has been read, which
+    /// would replace it with only the days since.</summary>
     private void TrimDaily(bool rewriteAnyway)
     {
+        if (_dailyUnreadable)
+            return;
         var cutoff = DateOnly.FromDateTime((_now() - DailyRetention).Date);
         var removed = _daily.RemoveAll(d => d.Date < cutoff);
         if (removed > 0 || rewriteAnyway || _dailyHasExtraLines)

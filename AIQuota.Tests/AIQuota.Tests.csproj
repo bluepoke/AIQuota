@@ -16,6 +16,14 @@
     <Compile Include="..\AIQuota\OverviewLayout.cs" Link="Linked\OverviewLayout.cs" />
     <Compile Include="..\AIQuota\UpdateScript.cs" Link="Linked\UpdateScript.cs" />
     <Compile Include="..\AIQuota\Auth\TokenRefreshFailure.cs" Link="Linked\TokenRefreshFailure.cs" />
+    <Compile Include="..\AIQuota\UsageSnapshot.cs" Link="Linked\UsageSnapshot.cs" />
+    <Compile Include="..\AIQuota\UsageLimits.cs" Link="Linked\UsageLimits.cs" />
+    <Compile Include="..\AIQuota\LimitResets.cs" Link="Linked\LimitResets.cs" />
+    <Compile Include="..\AIQuota\History\IUsageHistory.cs" Link="Linked\IUsageHistory.cs" />
+    <Compile Include="..\AIQuota\History\JsonlUsageHistory.cs" Link="Linked\JsonlUsageHistory.cs" />
+    <Compile Include="..\AIQuota\History\UsageHistoryRecord.cs" Link="Linked\UsageHistoryRecord.cs" />
+    <Compile Include="..\AIQuota\History\DailyUsageAggregator.cs" Link="Linked\DailyUsageAggregator.cs" />
+    <Compile Include="..\AIQuota\History\DailyUsageRecord.cs" Link="Linked\DailyUsageRecord.cs" />
   </ItemGroup>
 
   <ItemGroup>

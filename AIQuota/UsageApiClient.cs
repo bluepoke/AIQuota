@@ -40,21 +40,6 @@ public sealed record UsageApiResponse(
     // LimitResetParser.
     [property: JsonPropertyName("cedar_ember")] JsonElement? LimitResets = null);
 
-public sealed record UsageSnapshot(
-    int SessionPercent,
-    int WeeklyPercent,
-    DateTimeOffset? SessionResetsAt,
-    DateTimeOffset? WeeklyResetsAt,
-    DateTimeOffset FetchedAt,
-    decimal? CreditUsed = null,
-    decimal? CreditLimit = null,
-    string? CreditCurrency = null,
-    double? SessionUtilization = null,
-    double? WeeklyUtilization = null,
-    IReadOnlyList<UsageLimitInfo>? AdditionalLimits = null,
-    // Null when the response had no (readable) limit reset status.
-    LimitResetStatus? LimitResets = null);
-
 /// <summary>The signed-in account, from the profile endpoint.</summary>
 /// <param name="Id">Stable identifier (the account UUID, else the email) - keys the local
 /// usage history; null if the profile carries neither.</param>
