@@ -602,7 +602,7 @@ an hour-by-hour countdown underneath), the week, or the usage credits - as one l
 bar, so you can spread them over several keys. A key can also flash once its value
 reaches a threshold you set (90% by default); hold the key to stop it. If the local port the keys
 are served on is in use by another program, a notification says so, and the keys start
-working once it's free. This needs a small companion plugin
+working once it's free. The keys need a small companion plugin
 installed in the controller's host app - see [`streamdock-plugin/README.md`](streamdock-plugin/README.md)
 for how it works and how to install it.
 
