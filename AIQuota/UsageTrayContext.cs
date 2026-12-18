@@ -896,6 +896,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
         OpenUsagePage = OpenUsagePage,
     };
 
+    /// <summary>Opens the flyout next to the active account's tray icon, when something other
+    /// than a click on it asks for it - at the cursor if the icon can't be located.</summary>
+    private void OpenFlyoutAtIcon() => Flyout.Open(TrayIconLocator.CenterOf(ActiveNotifyIcon) ?? Cursor.Position);
+
     /// <summary>claude.ai's usage settings in the browser.</summary>
     private static void OpenUsagePage() =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UsagePageUrl) { UseShellExecute = true });
@@ -905,7 +909,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void ShowMiniDashboard()
     {
         _miniDashboard ??= new MiniDashboard(BuildFlyoutState, RefreshAsync,
-            openFlyout: () => Flyout.Open(Cursor.Position),
+            openFlyout: OpenFlyoutAtIcon,
             close: CloseMiniDashboard,
             _miniDashboardSettings, settings => settings.Save())
         {
@@ -947,7 +951,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 var switchTask = accountKey is not null && accountKey != _active?.Key
                     ? SwitchAccountByKeyAsync(accountKey)
                     : Task.CompletedTask;
-                Flyout.Open(Cursor.Position);
+                OpenFlyoutAtIcon();
                 await switchTask;
                 break;
         }
