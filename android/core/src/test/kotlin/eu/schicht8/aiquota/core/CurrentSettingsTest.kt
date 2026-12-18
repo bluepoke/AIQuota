@@ -42,7 +42,7 @@ class CurrentSettingsTest {
 
         val both = AppSettings(notifications = false, accessibilityMode = true)
         assertEquals(both, store.saved)
-        assertEquals(both, settings.value.value)
+        assertEquals(both, settings.flow.value)
     }
 
     @Test

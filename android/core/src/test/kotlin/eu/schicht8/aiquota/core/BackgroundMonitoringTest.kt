@@ -205,6 +205,36 @@ class BackgroundMonitoringTest {
     }
 
     @Test
+    fun `a background run in a fresh process leaves out what was fetched just now, too`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        usage.results["work"] = ok(20)
+        monitor().fetchDue()
+        usage.fetched.clear()
+
+        now = now.plus(Duration.ofMinutes(1))
+        monitor().fetchInBackground()
+        assertEquals(emptyList(), usage.fetched)
+
+        now = now.plus(Duration.ofMinutes(5))
+        monitor().fetchInBackground()
+        assertEquals(listOf("work"), usage.fetched)
+    }
+
+    @Test
+    fun `a background run right after a login fetches the account`() = runTest {
+        savedAccount("work", "Work", minutesAgo = 20)
+        usage.results["work"] = UsageFetchResult(UsageFetchStatus.AuthExpired)
+        val monitor = monitor()
+        monitor.fetchDue()
+        usage.fetched.clear()
+
+        monitor.addLogin("work", TokenSet("new", null, null, null), AccountInfo("id-work", "Work"))
+        monitor.fetchInBackground()
+
+        assertEquals(listOf("work"), usage.fetched)
+    }
+
+    @Test
     fun `a shorter poll interval applies at once, not only after the fetch already scheduled`() = runTest {
         savedAccount("work", "Work", minutesAgo = 10)
         usage.results["work"] = ok(20)
@@ -239,6 +269,24 @@ class BackgroundMonitoringTest {
         assertEquals(listOf("a", "b"), monitor.states.value.map { it.account.key })
         assertEquals(listOf("a", "b"), usage.fetched)
         assertEquals(listOf("a", "b"), accounts.loadAll().map { it.key })
+    }
+
+    @Test
+    fun `an account's profile is asked again when it couldn't be saved`() = runTest {
+        accounts.save(SavedAccount("work", accountId = null, label = null, shortName = null, addedAt = now))
+        tokens.save("work", TokenSet("access-work", null, null, null))
+        usage.results["work"] = ok(20)
+        usage.profiles["work"] = AccountInfo("id-work", "Work")
+        val monitor = monitor()
+        usage.onFetch = { accountsReadable = false }
+        monitor.fetchDue()
+
+        usage.onFetch = { accountsReadable = true }
+        now = now.plus(Duration.ofMinutes(5))
+        monitor.fetchDue()
+
+        assertEquals("id-work", monitor.states.value.single().account.accountId)
+        assertEquals(listOf(20.0), monitor.history("work").map { it.session })
     }
 
     @Test

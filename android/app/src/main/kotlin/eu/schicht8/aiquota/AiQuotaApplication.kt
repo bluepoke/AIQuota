@@ -66,7 +66,7 @@ class AppGraph(private val context: Context) {
     private val tokens = EncryptedFileTokenStore(File(context.noBackupFilesDir, "tokens"), KeystoreTokenCipher())
     private val accounts = JsonFileAccountStore(File(context.filesDir, "accounts.json"))
     private val currentSettings = CurrentSettings(JsonFileSettingsStore(File(context.filesDir, "settings.json")), ::applySettings)
-    val settings: StateFlow<AppSettings> = currentSettings.value
+    val settings: StateFlow<AppSettings> = currentSettings.flow
 
     private val claudeCodeVersion = ClaudeCodeVersion(
         transport,

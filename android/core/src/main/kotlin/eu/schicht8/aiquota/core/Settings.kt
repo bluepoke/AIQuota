@@ -53,16 +53,16 @@ class CurrentSettings(
     private val store: SettingsStore,
     private val onChange: (before: AppSettings, after: AppSettings) -> Unit = { _, _ -> },
 ) {
-    private val _value = MutableStateFlow(store.load())
-    val value: StateFlow<AppSettings> = _value.asStateFlow()
+    private val _flow = MutableStateFlow(store.load())
+    val flow: StateFlow<AppSettings> = _flow.asStateFlow()
 
     /** Changes, saves and applies the settings (blocking) - one change at a time, so an earlier
      * one can't be saved over a later one. */
     @Synchronized
     fun update(change: (AppSettings) -> AppSettings) {
-        val before = _value.value
+        val before = _flow.value
         val after = change(before)
-        _value.value = after
+        _flow.value = after
         store.save(after)
         onChange(before, after)
     }

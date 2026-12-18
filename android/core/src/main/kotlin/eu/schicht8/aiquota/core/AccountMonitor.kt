@@ -26,11 +26,14 @@ data class AccountState(
     val sessionForecast: UsageForecast = UsageForecast.NONE,
     val weeklyForecast: UsageForecast = UsageForecast.NONE,
     val nextFetchAt: Instant,
-    /** The last fetch since the process started, successful or not. */
+    /** The last fetch - after a restart, the last successful one. Null to not count it. */
     val lastFetchAt: Instant? = null,
     /** Consecutive rate-limited fetches; each doubles the wait. */
     val rateLimitStrikes: Int = 0,
-)
+) {
+    /** Whether the account must not be asked yet after rate limiting. */
+    fun isBackingOff(now: Instant): Boolean = rateLimitStrikes > 0 && now < nextFetchAt
+}
 
 /** What a login has to tell the user about where it went (see [AccountMonitor.addLogin]);
  * names are null when not known. */
@@ -110,40 +113,30 @@ class AccountMonitor(
     }
 
     /** Fetches every account with a token whose next fetch is due, all at once. */
-    suspend fun fetchDue() {
-        val now = clock()
-        fetchAll { now >= it.nextFetchAt }
-    }
+    suspend fun fetchDue() = fetchAll { account, now -> now >= account.nextFetchAt }
 
     /** The background job's run, which Android already spaces by its interval: fetches every
      * account with a token now - except one that's backing off after rate limiting, or that the
      * app has fetched within the last [FETCHED_JUST_NOW]. The poll interval doesn't count: a
      * run skipped because it's a little early would leave a gap of two intervals. */
-    suspend fun fetchInBackground() {
-        val now = clock()
-        fetchAll {
-            now >= it.nextFetchAt ||
-                it.rateLimitStrikes == 0 && (it.lastFetchAt == null || now >= it.lastFetchAt.plus(FETCHED_JUST_NOW))
-        }
+    suspend fun fetchInBackground() = fetchAll { account, now ->
+        // A fetch "in the future" (the clock was set back) doesn't count as just now.
+        val fetchedJustNow = account.lastFetchAt != null && now >= account.lastFetchAt && now < account.lastFetchAt.plus(FETCHED_JUST_NOW)
+        !account.isBackingOff(now) && !fetchedJustNow
     }
 
     /** Pull to refresh: fetches every account with a token now - except one that's backing off
      * after rate limiting, which would only make that longer. */
-    suspend fun refreshAll() {
-        val now = clock()
-        fetchAll { it.rateLimitStrikes == 0 || now >= it.nextFetchAt }
-    }
+    suspend fun refreshAll() = fetchAll { account, now -> !account.isBackingOff(now) }
 
     /** A widget's refresh button (#20): fetches one account now - unless it's backing off after
      * rate limiting. */
-    suspend fun refresh(key: String) {
-        val now = clock()
-        fetchAll { it.account.key == key && (it.rateLimitStrikes == 0 || now >= it.nextFetchAt) }
-    }
+    suspend fun refresh(key: String) = fetchAll { account, now -> account.account.key == key && !account.isBackingOff(now) }
 
-    private suspend fun fetchAll(select: (AccountState) -> Boolean) {
+    private suspend fun fetchAll(select: (AccountState, now: Instant) -> Boolean) {
         tryLoadAccounts()
-        val due = startFetching { it.hasToken && !it.isFetching && select(it) }
+        val now = clock()
+        val due = startFetching { it.hasToken && !it.isFetching && select(it, now) }
         coroutineScope { due.forEach { launch { fetch(it) } } }
     }
 
@@ -173,7 +166,7 @@ class AccountMonitor(
 
         tokens.save(account.key, newTokens)
         val resolved = if (info != null) applyAccountInfo(account, info).also { resolvedAccounts += it.key } else account
-        updateState(resolved.key) { it.copy(hasToken = true, status = null, error = null, rateLimitStrikes = 0, nextFetchAt = clock()) }
+        updateState(resolved.key) { it.copy(hasToken = true, status = null, error = null, rateLimitStrikes = 0, nextFetchAt = clock(), lastFetchAt = null) }
         persisted[resolved.key]?.let { saved ->
             persisted[resolved.key] = saved.copy(backoffUntil = null, rateLimitStrikes = 0)
             stateStore.save(resolved.key, persisted.getValue(resolved.key))
@@ -278,8 +271,8 @@ class AccountMonitor(
                 val info = usage.fetchAccount(key)
                 account = state(key)?.account ?: return
                 if (info != null) {
-                    resolvedAccounts += key
                     account = applyAccountInfo(account, info)
+                    resolvedAccounts += key
                     // Merged into a saved twin, which is fetched on its own.
                     if (account.key != key) return
                 }
@@ -373,6 +366,7 @@ class AccountMonitor(
             account, hasToken = tokens.exists(account.key), snapshot = snapshot,
             sessionForecast = session, weeklyForecast = week,
             nextFetchAt = saved?.backoffUntil?.takeIf { it > now } ?: now,
+            lastFetchAt = snapshot?.fetchedAt,
             rateLimitStrikes = saved?.rateLimitStrikes ?: 0,
         )
     }

@@ -81,7 +81,7 @@ object UsageAlerts {
         fun text(text: String) = if (accountName != null) "$accountName: $text" else text
 
         /** A threshold is notified once per window, and re-armed once usage is below it again.
-         * Returns the warning now [shown], if any. */
+         * Returns the warning to keep, null if there is none. */
         fun threshold(percent: Int, resetsAt: Instant?, shown: ShownWarning?, alert: () -> UsageAlert): ShownWarning? {
             if (percent < WARN_THRESHOLD_PERCENT) return null
             if (shown == null || isNewWindow(shown, resetsAt, now)) alerts += alert()

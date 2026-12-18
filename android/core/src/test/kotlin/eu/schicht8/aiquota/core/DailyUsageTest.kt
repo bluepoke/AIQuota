@@ -62,11 +62,11 @@ class DailyHistoryFileTest {
     private var now = Instant.parse("2026-11-24T10:00:00Z")
     private val weekReset = Instant.parse("2026-11-27T09:00:00Z")
 
-    private var dailyReadable = true
+    private val unreadable = mutableSetOf<String>()
     private fun dailyFile() = java.io.File(dir, JsonlUsageHistory.fileNameFor("account-1") + ".daily.jsonl")
-    private fun history() = JsonlUsageHistory(
-        dir, "account-1", clock = { now }, zone = berlin,
-        readText = { if (it != dailyFile() || dailyReadable) it.readText() else throw java.io.IOException("I/O error") },
+    private fun history(zone: ZoneId = berlin) = JsonlUsageHistory(
+        dir, "account-1", clock = { now }, zone = zone,
+        readText = { if (it.name !in unreadable) it.readText() else throw java.io.IOException("I/O error") },
     )
 
     private fun record(time: String, week: Double) = UsageHistoryRecord(Instant.parse(time), 10.0, null, week, weekReset)
@@ -126,7 +126,7 @@ class DailyHistoryFileTest {
     @Test
     fun `a daily file that can't be read is left alone until it can, then gets the samples since`() {
         dailyFile().writeText(lastYear)
-        dailyReadable = false
+        unreadable += dailyFile().name
         val history = history()
         history.append(record("2026-11-24T08:00:00Z", 10.0))
         now = now.plusSeconds(2 * 86_400) // the daily clean-up is due
@@ -135,7 +135,7 @@ class DailyHistoryFileTest {
         assertEquals(listOf(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 26)), history.daily.map { it.date }, "shown meanwhile")
         assertEquals(lastYear, dailyFile().readText())
 
-        dailyReadable = true
+        unreadable.clear()
         history.append(record("2026-11-26T09:00:00Z", 15.0))
 
         val expected = listOf(
@@ -150,16 +150,33 @@ class DailyHistoryFileTest {
     @Test
     fun `samples of an earlier run that couldn't read the daily file are added from the raw history`() {
         dailyFile().writeText(lastYear)
-        dailyReadable = false
+        unreadable += dailyFile().name
         history().apply {
             append(record("2026-11-24T08:00:00Z", 10.0))
             append(record("2026-11-24T09:00:00Z", 13.0))
         }
 
-        dailyReadable = true
+        // A run that can read the daily file, but not from when on it lacks samples.
+        unreadable.clear()
+        unreadable += dailyFile().name.replace(".daily.jsonl", ".daily.missing")
+        history().append(record("2026-11-24T10:00:00Z", 15.0))
+        unreadable.clear()
 
-        val today = DailyUsageRecord(LocalDate.of(2026, 11, 24), 3.0, 10.0, (1 shl 9) or (1 shl 10), weekReset)
+        val today = DailyUsageRecord(LocalDate.of(2026, 11, 24), 5.0, 10.0, (1 shl 9) or (1 shl 10) or (1 shl 11), weekReset)
         assertEquals(listOf(savedLastYear, today), history().daily)
+        assertEquals(listOf(savedLastYear, today), history().daily, "added only once")
+    }
+
+    @Test
+    fun `a new time zone doesn't count saved usage again on another day`() {
+        history(ZoneId.of("America/Los_Angeles")).apply {
+            append(record("2026-11-24T04:00:00Z", 10.0))
+            append(record("2026-11-24T05:00:00Z", 30.0))
+        }
+
+        val days = history(berlin).daily
+
+        assertEquals(listOf(LocalDate.of(2026, 11, 23) to 20.0), days.map { it.date to it.weekPoints })
     }
 
     @Test

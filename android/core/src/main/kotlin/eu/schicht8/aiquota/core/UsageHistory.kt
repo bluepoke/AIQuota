@@ -14,6 +14,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeParseException
 
 /** One successful usage fetch, as stored in the local history. Percentages are the API's raw
  * 0-100 values, so burn rates computed from them aren't skewed by rounding. */
@@ -69,7 +70,8 @@ data class UsageHistoryRecord(
  *
  * Storage problems never break the app: write failures are ignored, unreadable lines skipped
  * (and the file rewritten clean). A daily file that can't be read at all is left alone until it
- * can. [readText] reads a file, or throws an [IOException].
+ * can; meanwhile `<hash>.daily.missing` says from when on it lacks the samples of the raw
+ * history. [readText] reads a file, or throws an [IOException].
  */
 class JsonlUsageHistory(
     directory: File,
@@ -80,25 +82,26 @@ class JsonlUsageHistory(
 ) {
     private val file = File(directory, fileNameFor(accountId) + ".jsonl")
     private val dailyFile = File(directory, fileNameFor(accountId) + ".daily.jsonl")
+    private val dailyMissingFile = File(directory, fileNameFor(accountId) + ".daily.missing")
     private val records = mutableListOf<UsageHistoryRecord>()
     private val days = mutableListOf<DailyUsageRecord>()
 
     /** Lines were appended to the daily file since it was last compacted. */
     private var dailyHasExtraLines = false
 
-    /** The daily file exists but couldn't be read: [days] is incomplete, so the file must not be
-     * written until it has been read. Tried again with every sample. */
+    /** The daily file exists but it, or [dailyMissingFile], couldn't be read: [days] is
+     * incomplete, so the file must not be written until it has been read. Tried again with
+     * every sample. */
     private var dailyUnreadable = false
 
-    /** Samples that came while the daily file was unreadable, each with the one before it -
-     * added to their days once it has been read. */
-    private val missedByDaily = mutableListOf<Pair<UsageHistoryRecord?, UsageHistoryRecord>>()
+    /** The first sample the daily file lacks, because it was unreadable then - in this run or an
+     * earlier one ([dailyMissingFile]). That one and later ones are added once it can be read. */
+    private var dailyMissingSince: Instant? = null
     private var lastTrim: Instant = Instant.MIN
 
     init {
         load()
         loadDaily()
-        catchUpDaily()
     }
 
     /** All records, oldest first. */
@@ -160,9 +163,26 @@ class JsonlUsageHistory(
             saveDay(addToDay(previous, record))
             return
         }
-        missedByDaily += previous to record
+        if (dailyMissingSince == null) saveDailyMissingSince(record.time)
         loadDaily()
-        catchUpDaily()
+    }
+
+    /** Throws an [IOException] if it can't be read. */
+    private fun readDailyMissingSince(): Instant? = try {
+        if (dailyMissingFile.exists()) Instant.parse(readText(dailyMissingFile)) else null
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
+    private fun saveDailyMissingSince(time: Instant) {
+        dailyMissingSince = time
+        // An earlier run's, which couldn't be read yet, goes further back.
+        if (dailyMissingFile.exists()) return
+        try {
+            writeAtomically(dailyMissingFile, time.toString().toByteArray(Charsets.UTF_8))
+        } catch (_: IOException) {
+            // Kept in memory: only lost if the process ends before the daily file can be read.
+        }
     }
 
     private fun addToDay(previous: UsageHistoryRecord?, record: UsageHistoryRecord): DailyUsageRecord {
@@ -188,47 +208,48 @@ class JsonlUsageHistory(
         }
     }
 
-    /** Adds what the daily file as just read doesn't have, because it couldn't be read before:
-     * this run's samples, and those of earlier runs that ended before it could, from the raw
-     * history. As long as it's still unreadable, this run's samples are only shown. */
-    private fun catchUpDaily() {
-        val lastSaved = days.lastOrNull()?.date
-        for ((previous, record) in missedByDaily) addToDay(previous, record)
-        if (dailyUnreadable) return
-
-        var changed = missedByDaily.isNotEmpty()
-        missedByDaily.clear()
-        // Only the last day that was saved, which may be incomplete, and later ones.
-        for (raw in DailyUsageAggregator.build(records, zone)) {
-            if (lastSaved == null || raw.date < lastSaved) continue
-            val index = days.indexOfFirst { it.date == raw.date }
-            val day = if (index < 0) raw else DailyUsageAggregator.merge(days[index], raw)
-            if (index < 0) days += day
-            else if (day != days[index]) days[index] = day
-            else continue
-            changed = true
+    /** Adds the samples the daily file lacks to the days as just read. As long as it's still
+     * unreadable, they're only shown. */
+    private fun addMissingDaily() {
+        val since = dailyMissingSince ?: return
+        records.forEachIndexed { index, record ->
+            val previous = records.getOrNull(index - 1)
+            if (record.time >= since && (previous == null || record.time >= previous.time)) addToDay(previous, record)
         }
-        if (!changed) return
-        days.sortBy { it.date }
+        if (dailyUnreadable) return
         trimDaily(rewriteAnyway = true)
+        forgetDailyMissing()
     }
 
-    /** Reads the daily file - the last line of each date wins - or, if there is none yet,
-     * backfills it from the raw history. */
+    private fun forgetDailyMissing() {
+        dailyMissingSince = null
+        dailyMissingFile.delete()
+    }
+
+    /** Reads the daily file, and adds the samples it lacks - or, if there is none yet, backfills
+     * it from the raw history. */
     private fun loadDaily() {
         days.clear()
         dailyHasExtraLines = false
         dailyUnreadable = false
-        if (!dailyFile.exists()) {
+        if (dailyFile.exists()) {
+            readDaily()
+            addMissingDaily()
+        } else {
             if (records.isNotEmpty()) {
                 days += DailyUsageAggregator.build(records, zone)
-                missedByDaily.clear() // already among the records
                 trimDaily(rewriteAnyway = true)
             }
-            return
+            forgetDailyMissing()
         }
+    }
+
+    /** Reads the daily file's days - the last line of each date wins - and from when on it lacks
+     * samples. */
+    private fun readDaily() {
         var needsRewrite: Boolean
         try {
+            dailyMissingSince = listOfNotNull(dailyMissingSince, readDailyMissingSince()).minOrNull()
             val content = readText(dailyFile)
             needsRewrite = content.isNotEmpty() && !content.endsWith("\n")
             val byDate = mutableMapOf<LocalDate, DailyUsageRecord>()

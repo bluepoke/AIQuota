@@ -43,9 +43,10 @@ data class UsagePoint(val time: Instant, val percent: Double, val resetsAt: Inst
  */
 object BurnRateForecaster {
     /** [lookback]: how far back samples are used. [maxGap]: walking back from the newest
-     * sample, stop at the first gap longer than this. [minSpan]: minimum time between the
-     * oldest and newest sample used. [sparseLookback]: how far back it goes for the first
-     * [minSamples], when [lookback] doesn't hold that many. */
+     * sample, stop at the first gap longer than this - nor may the newest one be older, if
+     * that's more than [lookback]. [minSpan]: minimum time between the oldest and newest
+     * sample used. [sparseLookback]: how far back it goes for [minSamples] over [minSpan],
+     * when [lookback] doesn't hold that many. */
     data class Settings(
         val lookback: Duration,
         val maxGap: Duration,
@@ -85,17 +86,16 @@ object BurnRateForecaster {
         if (latest.percent >= 100 || Duration.between(latest.time, now) > maxOf(settings.lookback, settings.maxGap)) return UsageForecast.NONE
 
         val used = mutableListOf(latest)
+        fun enough() = used.size >= settings.minSamples && Duration.between(used.last().time, latest.time) >= settings.minSpan
         for (i in window.size - 2 downTo 0) {
             val point = window[i]
-            val lookback = if (used.size < settings.minSamples) settings.sparseLookback else settings.lookback
+            val lookback = if (enough()) settings.lookback else settings.sparseLookback
             if (Duration.between(point.time, latest.time) > lookback ||
                 Duration.between(point.time, used.last().time) > settings.maxGap
             ) break
             used += point
         }
-        if (used.size < settings.minSamples || Duration.between(used.last().time, latest.time) < settings.minSpan) {
-            return UsageForecast.NONE
-        }
+        if (!enough()) return UsageForecast.NONE
 
         val ratePerMinute = slope(used, latest.time)
         if (ratePerMinute <= 0) return UsageForecast.NONE

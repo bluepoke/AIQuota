@@ -665,10 +665,11 @@ While the app is open, each account is fetched every 5 minutes; while it's close
 background job fetches all accounts every 15 minutes (Android may delay it to save battery).
 Every fetch is recorded in the account's history on the phone, and notifies as on Windows:
 at 90%, shortly before the session limit, and for limit resets - one notification channel
-per kind. The session forecast allows for the longer intervals: when the last 30 minutes hold
-fewer than 3 values, it goes back as far as 3 fetches take. With background updates every 60
-or 120 minutes there's none while the app is closed. Settings: language, theme,
-accessibility mode, pace markers, both update intervals and notifications.
+per kind. The [session forecast](#usage-history-and-forecast) allows for the longer intervals:
+when the last 30 minutes don't hold enough values it goes back further, and a gap only starts
+it over when it's longer than one and a half intervals (and 15 minutes). With background
+updates every 60 or 120 minutes there's none while the app is closed. Settings: language,
+theme, accessibility mode, pace markers, both update intervals and notifications.
 
 #### Home screen widgets
 

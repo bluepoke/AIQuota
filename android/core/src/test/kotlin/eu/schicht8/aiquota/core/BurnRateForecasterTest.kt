@@ -74,6 +74,19 @@ class BurnRateForecasterTest {
     }
 
     @Test
+    fun `keeps the forecast when the app is opened after background updates every 30 minutes`() {
+        val settings = BurnRateForecaster.sessionSettings(listOf(Duration.ofMinutes(5), Duration.ofMinutes(30)))
+        val reset = at(200)
+        val points = listOf(0L, 30L, 60L, 61L, 66L, 71L).map { UsagePoint(at(it), it.toDouble(), reset) }
+
+        for (count in 3..points.size) {
+            val seen = points.take(count)
+            val forecast = BurnRateForecaster.forecast(seen, reset, settings, seen.last().time)
+            assertEquals(Duration.ofMinutes(100).minus(Duration.between(at(0), seen.last().time)), forecast.limitIn, "after ${seen.last()}")
+        }
+    }
+
+    @Test
     fun `treats reset times a few minutes apart as the same window`() {
         val reset = at(200)
         val points = listOf(
