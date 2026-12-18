@@ -985,7 +985,7 @@ internal sealed class UsageFlyout : Form
             var b = points[i];
             if (b.Time - a.Time > ChartGap || !SameWindow(a.WeekResetsAt, b.WeekResetsAt))
                 continue;
-            using var pen = new Pen(_usage.ForPercent((int)Math.Round(b.Week)), S(2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            using var pen = new Pen(_usage.ForPercent(b.Week), S(2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawLine(pen, _chartPoints[i - 1].Point, _chartPoints[i].Point);
         }
 
@@ -995,7 +995,7 @@ internal sealed class UsageFlyout : Form
             var connectedBefore = i > 0 && points[i].Time - points[i - 1].Time <= ChartGap && SameWindow(points[i - 1].WeekResetsAt, points[i].WeekResetsAt);
             var connectedAfter = i < points.Count - 1 && points[i + 1].Time - points[i].Time <= ChartGap && SameWindow(points[i].WeekResetsAt, points[i + 1].WeekResetsAt);
             if (!connectedBefore && !connectedAfter)
-                FillDot(g, _chartPoints[i].Point, S(1.5f), _usage.ForPercent((int)Math.Round(points[i].Week)));
+                FillDot(g, _chartPoints[i].Point, S(1.5f), _usage.ForPercent(points[i].Week));
         }
 
         // Current pace (ring on the pace line) and current value (dot) at the right edge.

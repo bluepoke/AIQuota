@@ -81,7 +81,7 @@ internal static class UsageRingRenderer
                 var previousClip = g.Clip;
                 g.SetClip(sector, CombineMode.Intersect);
                 // A short arc with butt ends is a wedge whose sides point at the centre.
-                using var pen = new Pen(Dimmed(palette.ForPercent((int)Math.Round(projected)), colors), stroke + 2 * dp);
+                using var pen = new Pen(Dimmed(palette.ForPercent(projected), colors), stroke + 2 * dp);
                 var period = degrees(StripePeriodDp * dp);
                 var stripe = degrees(StripeDp * dp);
                 for (var angle = MathF.Floor((valueSweep - stripe) / period) * period; angle < projectedSweep; angle += period)

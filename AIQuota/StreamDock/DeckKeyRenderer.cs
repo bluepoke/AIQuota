@@ -190,7 +190,7 @@ internal static class DeckKeyRenderer
         var spacing = DeckKeyRings.Dp(Size, DeckKeyRings.StripePeriodDp) * MathF.Sqrt(2f);
         var previousClip = g.Clip;
         g.SetClip(area, CombineMode.Intersect);
-        using var pen = new Pen(palette.ForPercent((int)Math.Round(projected)), stripe);
+        using var pen = new Pen(palette.ForPercent(projected), stripe);
         for (var x = bar.X - bar.Height; x < bar.Right + spacing; x += spacing)
             g.DrawLine(pen, x, bar.Bottom, x + bar.Height, bar.Y);
         g.Clip = previousClip;

@@ -657,7 +657,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
             if (bar.Percent is not { } percent)
                 continue;
             var left = columns[i].X;
-            var level = usage.ForPercent((int)Math.Round(percent));
+            var level = usage.ForPercent(percent);
             var selected = HoverBar is { } hover && hover.Key == key && hover.Index == i;
 
             if (bar.ProjectedPercent is { } projected)
@@ -666,7 +666,7 @@ internal sealed class OverviewTileRenderer(OverviewPalette palette, UsagePalette
                 using var outer = Shape(left, projected, topRadius);
                 var previousClip = g.Clip;
                 g.SetClip(outer, CombineMode.Intersect);
-                DrawStripes(g, new RectangleF(left, plot.Y, barWidth, plot.Height), usage.ForPercent((int)Math.Round(Math.Clamp(projected, 0, 100))));
+                DrawStripes(g, new RectangleF(left, plot.Y, barWidth, plot.Height), usage.ForPercent(projected));
                 g.Clip = previousClip;
                 if (percent > 0)
                 {

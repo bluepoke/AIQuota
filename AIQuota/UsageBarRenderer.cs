@@ -208,7 +208,7 @@ internal sealed class UsageBarRenderer(FlyoutPalette palette, UsagePalette usage
         var level = Math.Clamp(projected, 0, 100);
         var width = Math.Min(Math.Max(rect.Width * (float)(level / 100), rect.Height), rect.Width);
         var projectionRect = new RectangleF(rect.X, rect.Y, width, rect.Height);
-        var color = usage.ForPercent((int)Math.Ceiling(level));
+        var color = usage.ForPercent(level);
 
         using var path = RoundedRect(projectionRect, radius);
         var previousClip = g.Clip;

@@ -92,6 +92,10 @@ internal sealed record UsagePalette
         _ => Low,
     };
 
+    /// <summary>The level colour of a percentage with decimals - a forecast or a sample of the
+    /// history: that of the whole percentage it's shown as, so every renderer agrees.</summary>
+    public Color ForPercent(double percent) => ForPercent((int)Math.Round(Math.Clamp(percent, 0, 100)));
+
     /// <summary>The palette for the given mode and background.</summary>
     public static UsagePalette For(bool greyscale, bool isLight) => (greyscale, isLight) switch
     {
