@@ -157,7 +157,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     /// <summary>The saved accessibility-mode choice; the mode is also on while Windows High
     /// Contrast is (see <see cref="GreyscaleActive"/>).</summary>
-    private bool _accessibilityModeEnabled = AccessibilityModePreference.IsEnabled();
+    private bool _accessibilityModeEnabled = Preferences.AccessibilityMode.IsEnabled;
 
     private bool HasUpdate => _availableUpdate is not null;
 
@@ -171,8 +171,12 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// <summary>The active account's short name or label.</summary>
     private string ActiveName => _active?.DisplayName ?? Strings.AccountUnnamed;
 
+    /// <summary>Windows High Contrast is on, which turns the accessibility mode on regardless
+    /// of the saved choice.</summary>
+    private static bool AccessibilityModeForced => SystemInformation.HighContrast;
+
     /// <summary>Whether the tray icon, flyout and deck keys use the greyscale palette.</summary>
-    private bool GreyscaleActive => AccessibilityModePreference.IsActive(_accessibilityModeEnabled);
+    private bool GreyscaleActive => _accessibilityModeEnabled || AccessibilityModeForced;
 
     /// <summary>The palette the tray icon is drawn with: standard or greyscale, for the
     /// current taskbar theme.</summary>
@@ -217,15 +221,15 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _loginItem.Click += async (_, _) => await LoginAsync(_active);
         _startupItem = new ToolStripMenuItem { CheckOnClick = false, Checked = StartupManager.IsEnabled() };
         _startupItem.Click += OnToggleStartup;
-        _showSessionRingItem = new ToolStripMenuItem { CheckOnClick = false, Checked = SessionRingPreference.IsEnabled() };
+        _showSessionRingItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.SessionRing.IsEnabled };
         _showSessionRingItem.Click += OnToggleSessionRing;
-        _showWeeklyPaceItem = new ToolStripMenuItem { CheckOnClick = false, Checked = WeeklyPacePreference.IsEnabled() };
+        _showWeeklyPaceItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.WeeklyPace.IsEnabled };
         _showWeeklyPaceItem.Click += OnToggleWeeklyPace;
         _accessibilityModeItem = new ToolStripMenuItem { CheckOnClick = false };
         _accessibilityModeItem.Click += OnToggleAccessibilityMode;
-        _streamDockItem = new ToolStripMenuItem { CheckOnClick = false, Checked = StreamDockPreference.IsEnabled() };
+        _streamDockItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.StreamDockBridge.IsEnabled };
         _streamDockItem.Click += OnToggleStreamDock;
-        _checkForNewVersionItem = new ToolStripMenuItem { CheckOnClick = false, Checked = NewVersionPreference.IsEnabled() };
+        _checkForNewVersionItem = new ToolStripMenuItem { CheckOnClick = false, Checked = Preferences.CheckForNewVersion.IsEnabled };
         _checkForNewVersionItem.Click += OnToggleNewVersionCheck;
         // Only the zip build registers itself for notifications; the MSIX package's
         // registration goes away with the package.
@@ -1029,7 +1033,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void OnToggleSessionRing(object? sender, EventArgs e)
     {
         var enable = !_showSessionRingItem.Checked;
-        SessionRingPreference.SetEnabled(enable);
+        Preferences.SessionRing.IsEnabled = enable;
         _showSessionRingItem.Checked = enable;
         RedrawIconForCurrentState();
     }
@@ -1039,7 +1043,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void OnToggleWeeklyPace(object? sender, EventArgs e)
     {
         var enable = !_showWeeklyPaceItem.Checked;
-        WeeklyPacePreference.SetEnabled(enable);
+        Preferences.WeeklyPace.IsEnabled = enable;
         _showWeeklyPaceItem.Checked = enable;
         RedrawIconForCurrentState();
 
@@ -1058,7 +1062,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void OnToggleAccessibilityMode(object? sender, EventArgs e)
     {
         _accessibilityModeEnabled = !_accessibilityModeEnabled;
-        AccessibilityModePreference.SetEnabled(_accessibilityModeEnabled);
+        Preferences.AccessibilityMode.IsEnabled = _accessibilityModeEnabled;
         ApplyAccessibilityMenuState();
         RedrawIconForCurrentState();
         UpdateFlyout();
@@ -1068,7 +1072,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     /// the mode on - checked and disabled, with a note saying why.</summary>
     private void ApplyAccessibilityMenuState()
     {
-        var forced = AccessibilityModePreference.ForcedBySystem;
+        var forced = AccessibilityModeForced;
         _accessibilityModeItem.Checked = forced || _accessibilityModeEnabled;
         _accessibilityModeItem.Enabled = !forced;
         _accessibilityModeItem.Text = forced ? Strings.MenuAccessibilityModeForced : Strings.MenuAccessibilityMode;
@@ -1077,7 +1081,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void OnToggleStreamDock(object? sender, EventArgs e)
     {
         var enable = !_streamDockItem.Checked;
-        StreamDockPreference.SetEnabled(enable);
+        Preferences.StreamDockBridge.IsEnabled = enable;
         _streamDockItem.Checked = enable;
 
         if (enable)
@@ -1105,7 +1109,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private void OnToggleNewVersionCheck(object? sender, EventArgs e)
     {
         var enable = !_checkForNewVersionItem.Checked;
-        NewVersionPreference.SetEnabled(enable);
+        Preferences.CheckForNewVersion.IsEnabled = enable;
         _checkForNewVersionItem.Checked = enable;
 
         if (enable)
@@ -1123,7 +1127,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
 
     private async Task CheckForNewVersionAsync()
     {
-        if (_newVersionCheckInProgress || !NewVersionPreference.IsEnabled())
+        if (_newVersionCheckInProgress || !Preferences.CheckForNewVersion.IsEnabled)
             return;
         _newVersionCheckInProgress = true;
         try

@@ -44,7 +44,7 @@ public sealed class SavedAccount
 /// </summary>
 public static class AccountStore
 {
-    private const string KeyPath = @"Software\AIQuota\Accounts";
+    internal const string KeyPath = @"Software\AIQuota\Accounts";
 
     /// <summary>All saved accounts, oldest first.</summary>
     public static List<SavedAccount> LoadAll()
@@ -69,7 +69,7 @@ public static class AccountStore
                 AddedAt = key.GetValue("AddedAt") is long ticks && ticks > 0
                     ? new DateTimeOffset(ticks, TimeSpan.Zero)
                     : DateTimeOffset.MinValue,
-                MonitorInBackground = key.GetValue("MonitorInBackground") is int monitor && monitor != 0,
+                MonitorInBackground = key.GetSwitch("MonitorInBackground"),
             });
         }
         accounts.Sort((a, b) => a.AddedAt.CompareTo(b.AddedAt));
@@ -106,7 +106,7 @@ public static class AccountStore
         SetOrDelete(key, "Label", account.Label);
         SetOrDelete(key, "ShortName", account.ShortName);
         key.SetValue("AddedAt", account.AddedAt.UtcTicks, RegistryValueKind.QWord);
-        key.SetValue("MonitorInBackground", account.MonitorInBackground ? 1 : 0, RegistryValueKind.DWord);
+        key.SetSwitch("MonitorInBackground", account.MonitorInBackground);
     }
 
     /// <summary>The limit reset notifications (#21) already shown for an account, e.g.
@@ -123,20 +123,6 @@ public static class AccountStore
         // Only for an account that's still saved: CreateSubKey would bring a removed one back.
         using var key = Registry.CurrentUser.OpenSubKey($@"{KeyPath}\{accountKey}", writable: true);
         key?.SetValue("NotifiedLimitResets", notified.Order(StringComparer.Ordinal).ToArray(), RegistryValueKind.MultiString);
-    }
-
-    /// <summary>One tray icon per monitored account instead of a single one (#18); off by
-    /// default.</summary>
-    public static bool LoadIconPerAccount()
-    {
-        using var root = Registry.CurrentUser.OpenSubKey(KeyPath, writable: false);
-        return root?.GetValue("IconPerAccount") is int value && value != 0;
-    }
-
-    public static void SaveIconPerAccount(bool enabled)
-    {
-        using var root = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
-        root.SetValue("IconPerAccount", enabled ? 1 : 0, RegistryValueKind.DWord);
     }
 
     /// <summary>Removes the account and its token. Its usage history stays on disk.</summary>

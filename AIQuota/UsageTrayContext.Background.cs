@@ -32,7 +32,7 @@ public sealed partial class UsageTrayContext
     private readonly System.Windows.Forms.Timer _backgroundTimer = new() { Interval = (int)BackgroundTick.TotalMilliseconds };
 
     private readonly ToolStripMenuItem _iconPerAccountItem = new() { CheckOnClick = false };
-    private bool _iconPerAccount = AccountStore.LoadIconPerAccount();
+    private bool _iconPerAccount = Preferences.IconPerAccount.IsEnabled;
 
     /// <summary>With one icon per account: which icon belongs to which account. <see
     /// cref="_notifyIcon"/> is bound to one of them (it's never disposed - the balloon
@@ -320,7 +320,7 @@ public sealed partial class UsageTrayContext
     private void OnToggleIconPerAccount()
     {
         _iconPerAccount = !_iconPerAccount;
-        AccountStore.SaveIconPerAccount(_iconPerAccount);
+        Preferences.IconPerAccount.IsEnabled = _iconPerAccount;
         _iconPerAccountItem.Checked = _iconPerAccount;
         SyncAccountIcons();
     }

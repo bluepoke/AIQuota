@@ -85,18 +85,18 @@ internal sealed class MiniDashboardSettings
         if (key is null)
             return settings;
 
-        settings.IsOpen = key.GetValue("Open") is int open && open != 0;
+        settings.IsOpen = key.GetSwitch("Open");
         settings.Positions = LoadPositions(key.GetValue("X") is int x && key.GetValue("Y") is int y ? new Point(x, y) : null);
         if (key.GetValue("Width") is int width)
             settings.LogicalWidth = Math.Clamp(width, MinLogicalWidth, MaxLogicalWidth);
-        settings.Expanded = key.GetValue("Expanded") is int expanded && expanded != 0;
+        settings.Expanded = key.GetSwitch("Expanded");
         if (key.GetValue("Bars") is string[] bars && bars.Length > 0)
             settings.Bars = [.. bars.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct()];
         if (key.GetValue("Opacity") is int opacity && OpacitySteps.Contains(opacity))
             settings.OpacityPercent = opacity;
-        settings.TopMost = key.GetValue("TopMost") is not int topMost || topMost != 0;
-        settings.Locked = key.GetValue("Locked") is int locked && locked != 0;
-        settings.ShowAllAccounts = key.GetValue("ShowAllAccounts") is int showAll && showAll != 0;
+        settings.TopMost = key.GetSwitch("TopMost", defaultValue: true);
+        settings.Locked = key.GetSwitch("Locked");
+        settings.ShowAllAccounts = key.GetSwitch("ShowAllAccounts");
 
         using var barsKey = Registry.CurrentUser.OpenSubKey(BarsKeyPath, writable: false);
         foreach (var account in barsKey?.GetValueNames() ?? [])
@@ -123,7 +123,7 @@ internal sealed class MiniDashboardSettings
     public void Save()
     {
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
-        key.SetValue("Open", IsOpen ? 1 : 0, RegistryValueKind.DWord);
+        key.SetSwitch("Open", IsOpen);
         if (Positions.LastUsed is { } position)
         {
             key.SetValue("X", position.X, RegistryValueKind.DWord);
@@ -135,12 +135,12 @@ internal sealed class MiniDashboardSettings
                 positionsKey.SetValue(layout, $"{at.X},{at.Y}");
         }
         key.SetValue("Width", LogicalWidth, RegistryValueKind.DWord);
-        key.SetValue("Expanded", Expanded ? 1 : 0, RegistryValueKind.DWord);
+        key.SetSwitch("Expanded", Expanded);
         key.SetValue("Bars", Bars.ToArray(), RegistryValueKind.MultiString);
         key.SetValue("Opacity", OpacityPercent, RegistryValueKind.DWord);
-        key.SetValue("TopMost", TopMost ? 1 : 0, RegistryValueKind.DWord);
-        key.SetValue("Locked", Locked ? 1 : 0, RegistryValueKind.DWord);
-        key.SetValue("ShowAllAccounts", ShowAllAccounts ? 1 : 0, RegistryValueKind.DWord);
+        key.SetSwitch("TopMost", TopMost);
+        key.SetSwitch("Locked", Locked);
+        key.SetSwitch("ShowAllAccounts", ShowAllAccounts);
 
         using var barsKey = Registry.CurrentUser.CreateSubKey(BarsKeyPath, writable: true);
         foreach (var (account, bars) in _accountBars)
