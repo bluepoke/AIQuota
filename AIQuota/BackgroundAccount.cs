@@ -23,7 +23,8 @@ internal sealed class BackgroundAccount(SavedAccount account)
     /// <summary>Result of the last fetch; null before the first one.</summary>
     public UsageFetchStatus? Status { get; set; }
 
-    public string? Error { get; set; }
+    /// <summary>See <see cref="UsageFetchResult.ErrorText"/>.</summary>
+    public Func<string>? ErrorText { get; set; }
 
     public bool IsFetching { get; set; }
 

@@ -56,11 +56,13 @@ public enum UsageFetchStatus
 
 /// <param name="RateLimited">The API answered 429: the caller should wait longer than usual
 /// before asking for this account again - at least <paramref name="RetryAfter"/> if given.</param>
-public sealed record UsageFetchResult(UsageFetchStatus Status, UsageSnapshot? Snapshot, string? Error = null,
+/// <param name="ErrorText">What went wrong, in the language set when it's called - the result
+/// may still be shown after the user has changed it.</param>
+public sealed record UsageFetchResult(UsageFetchStatus Status, UsageSnapshot? Snapshot, Func<string>? ErrorText = null,
     bool RateLimited = false, TimeSpan? RetryAfter = null)
 {
     public static UsageFetchResult ForRateLimiting(TimeSpan? retryAfter = null) =>
-        new(UsageFetchStatus.NetworkError, null, "HTTP 429", RateLimited: true, RetryAfter: retryAfter);
+        new(UsageFetchStatus.NetworkError, null, () => "HTTP 429", RateLimited: true, RetryAfter: retryAfter);
 }
 
 /// <summary>
@@ -92,12 +94,13 @@ public sealed class UsageApiClient(OAuthClient oauth)
                 return new UsageFetchResult(UsageFetchStatus.AuthExpired, null);
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
                 throw new RateLimitedException(TokenRefreshFailure.RetryAfterOf(response));
+            var status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
-                return new UsageFetchResult(UsageFetchStatus.NetworkError, null, $"HTTP {(int)response.StatusCode}");
+                return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => $"HTTP {status}");
 
             var data = await response.Content.ReadFromJsonAsync<UsageApiResponse>(cancellationToken: cancellationToken);
             if (data is null)
-                return new UsageFetchResult(UsageFetchStatus.NetworkError, null, Strings.UsageEmptyResponse);
+                return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => Strings.UsageEmptyResponse);
 
             (MoneyAmount used, MoneyAmount limit)? spend = data.Spend is { Enabled: true, Used: { } used, Limit: { } limit } ? (used, limit) : null;
 
@@ -124,23 +127,23 @@ public sealed class UsageApiClient(OAuthClient oauth)
         }
         catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
         {
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, Strings.UsageNoInternet);
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => Strings.UsageNoInternet);
         }
         catch (HttpRequestException ex)
         {
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, ex.Message);
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => ex.Message);
         }
         catch (System.Net.Sockets.SocketException)
         {
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, Strings.UsageNoInternet);
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => Strings.UsageNoInternet);
         }
         catch (TaskCanceledException)
         {
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, Strings.UsageTimeout);
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => Strings.UsageTimeout);
         }
         catch (System.Text.Json.JsonException ex)
         {
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, Strings.UsageUnexpectedFormat(ex.Message));
+            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => Strings.UsageUnexpectedFormat(ex.Message));
         }
     }
 

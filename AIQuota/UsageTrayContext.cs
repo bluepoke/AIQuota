@@ -1319,8 +1319,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
             case UsageFetchStatus.NetworkError:
                 _currentIconKind = IconKind.Warning;
                 SetIcon(TrayIconFactory.CreateWarningIcon(TrayPalette, HasUpdate));
-                _statusItem.Text = Strings.FetchError(result.Error ?? "");
-                SetNotifyIconText(Strings.FetchError(result.Error ?? ""));
+                var error = Strings.FetchError(result.ErrorText?.Invoke() ?? "");
+                _statusItem.Text = error;
+                SetNotifyIconText(error);
                 return;
         }
 

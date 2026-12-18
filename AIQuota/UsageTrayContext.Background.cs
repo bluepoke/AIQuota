@@ -131,7 +131,7 @@ public sealed partial class UsageTrayContext
         if (_backoffs.WaitingUntil(background.Account.Key, DateTimeOffset.Now) is not { } waitingUntil)
             return;
         var limited = UsageFetchResult.ForRateLimiting();
-        (background.Status, background.Error, background.NextFetchAt) = (limited.Status, limited.Error, waitingUntil);
+        (background.Status, background.ErrorText, background.NextFetchAt) = (limited.Status, limited.ErrorText, waitingUntil);
     }
 
     /// <summary>Monitored in the background by the user's choice - not only for the deck.</summary>
@@ -193,7 +193,7 @@ public sealed partial class UsageTrayContext
 
             var now = DateTimeOffset.Now;
             background.Status = result.Status;
-            background.Error = result.Error;
+            background.ErrorText = result.ErrorText;
             background.NextFetchAt = _backoffs.WaitingUntil(account.Key, now) ?? now + PollInterval;
 
             switch (result.Status)
@@ -266,7 +266,7 @@ public sealed partial class UsageTrayContext
 
             var snapshot = background.Snapshot;
             var status = !account.HasToken ? Strings.StatusPleaseReauth
-                : background.Status == UsageFetchStatus.NetworkError ? Strings.FetchError(background.Error ?? "")
+                : background.Status == UsageFetchStatus.NetworkError ? Strings.FetchError(background.ErrorText?.Invoke() ?? "")
                 : background.Status is null || snapshot is null ? Strings.FlyoutRefreshing
                 : Strings.StatusUpdated(snapshot.FetchedAt);
             states.Add(new FlyoutState(
@@ -416,7 +416,7 @@ public sealed partial class UsageTrayContext
         else if (background.Status == UsageFetchStatus.NetworkError && !background.IsFetching)
         {
             icon = TrayIconFactory.CreateWarningIcon(palette, HasUpdate);
-            tooltip = [$"{name} – {Strings.FetchError(background.Error ?? "")}"];
+            tooltip = [$"{name} – {Strings.FetchError(background.ErrorText?.Invoke() ?? "")}"];
         }
         else if (background.Snapshot is not { } snapshot)
         {
