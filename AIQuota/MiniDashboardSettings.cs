@@ -19,8 +19,8 @@ internal sealed class MiniDashboardSettings
     /// <summary>Whether the window was open when the app last ran - it reopens on start.</summary>
     public bool IsOpen { get; set; }
 
-    /// <summary>Where the user put the window (top-left corner in screen pixels), per
-    /// arrangement of monitors. Saved under <c>MiniDashboard\Positions</c>, one value per
+    /// <summary>The window's place (top-left corner in screen pixels), per arrangement of
+    /// monitors. Saved under <c>MiniDashboard\Positions</c>, one value per
     /// arrangement, and the one used last as <c>X</c> and <c>Y</c>.</summary>
     public WindowPositions Positions { get; private set; } = new();
 

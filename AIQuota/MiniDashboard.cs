@@ -220,6 +220,7 @@ internal sealed class MiniDashboard : Form
         ApplyLayout();
         // Again, since the default depends on the window's size.
         Location = _settings.Positions.For(_monitorLayout) ?? DefaultLocation();
+        RememberPlace();
         EnsureOnScreen();
 
         Show();
@@ -303,7 +304,19 @@ internal sealed class MiniDashboard : Form
             Location = position;
             // Once more: on a monitor with another scaling, the first move resized the window.
             Location = position;
+            RememberPlace();
         }
+    }
+
+    private bool IsOnScreen => Screen.AllScreens.Any(s => s.WorkingArea.Contains(Bounds));
+
+    /// <summary>After the window was put in its place: remembers that for this arrangement of
+    /// monitors, although the user didn't move it here, so it's back after being moved in
+    /// another one. Not if it has to be corrected first (<see cref="EnsureOnScreen"/>).</summary>
+    private void RememberPlace()
+    {
+        if (IsOnScreen && _settings.Positions.Keep(_monitorLayout, Location))
+            SaveSettings();
     }
 
     /// <summary>Moves the window fully into the nearest working area unless it already lies
@@ -311,16 +324,10 @@ internal sealed class MiniDashboard : Form
     /// never replaces the place the user chose: it's back there once there's room again.</summary>
     private void EnsureOnScreen()
     {
-        var bounds = Bounds;
-        if (Screen.AllScreens.Any(s => s.WorkingArea.Contains(bounds)))
-        {
-            // Remembered although it wasn't moved in this arrangement, so it's back here after
-            // it was moved in another one.
-            if (_moveAnchor is null && CurrentMonitorLayout() == _monitorLayout && _settings.Positions.Keep(_monitorLayout, Location))
-                SaveSettings();
+        if (IsOnScreen)
             return;
-        }
 
+        var bounds = Bounds;
         var work = Screen.FromRectangle(bounds).WorkingArea;
         var x = Math.Clamp(bounds.X, work.Left, Math.Max(work.Left, work.Right - bounds.Width));
         var y = Math.Clamp(bounds.Y, work.Top, Math.Max(work.Top, work.Bottom - bounds.Height));
