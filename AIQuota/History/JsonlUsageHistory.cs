@@ -91,9 +91,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
         _filePath = accountId is null ? null : Path.Combine(_directory, FileNameFor(accountId) + ".jsonl");
         _dailyFilePath = accountId is null ? null : Path.Combine(_directory, FileNameFor(accountId) + ".daily.jsonl");
         // Emptied first: Load() trims, which must not write the previous account's days.
-        _daily = [];
-        _dailyHasExtraLines = false;
-        _dailyUnreadable = false;
+        ForgetDaily();
         _missedByDaily.Clear();
         Load();
         LoadDaily();
@@ -128,9 +126,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
     public void Clear()
     {
         _records = [];
-        _daily = [];
-        _dailyHasExtraLines = false;
-        _dailyUnreadable = false;
+        ForgetDaily();
         _missedByDaily.Clear();
         try
         {
@@ -254,13 +250,18 @@ public sealed class JsonlUsageHistory : IUsageHistory
         }
     }
 
-    /// <summary>Reads the current account's daily file - the last line of each date wins -
-    /// or, if there is none yet, backfills it from the raw history.</summary>
-    private void LoadDaily()
+    private void ForgetDaily()
     {
         _daily = [];
         _dailyHasExtraLines = false;
         _dailyUnreadable = false;
+    }
+
+    /// <summary>Reads the current account's daily file - the last line of each date wins -
+    /// or, if there is none yet, backfills it from the raw history.</summary>
+    private void LoadDaily()
+    {
+        ForgetDaily();
         if (_dailyFilePath is null)
             return;
 
@@ -297,6 +298,7 @@ public sealed class JsonlUsageHistory : IUsageHistory
                 }
             }
             _daily = [.. byDate.Values.OrderBy(d => d.Date)];
+            needsRewrite |= AddDaysMissedLastTime();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -306,6 +308,19 @@ public sealed class JsonlUsageHistory : IUsageHistory
         }
 
         TrimDaily(needsRewrite);
+    }
+
+    /// <summary>Adds later days that only the raw history has: the daily file was unreadable
+    /// until the app exited. Not while this run's own missed samples are still to be added
+    /// (see <see cref="AppendDaily"/>). Returns whether there were any.</summary>
+    private bool AddDaysMissedLastTime()
+    {
+        if (_missedByDaily.Count > 0 || _daily.Count == 0)
+            return false;
+        var last = _daily[^1].Date;
+        var missed = DailyUsageAggregator.Build(_records, _zone).Where(d => d.Date > last).ToList();
+        _daily.AddRange(missed);
+        return missed.Count > 0;
     }
 
     /// <summary>Drops days beyond <see cref="DailyRetention"/> and compacts the daily file to

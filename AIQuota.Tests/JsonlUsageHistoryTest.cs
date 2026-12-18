@@ -35,6 +35,24 @@ public sealed class JsonlUsageHistoryTest : IDisposable
         Assert.Equal([12, 9, 7], OpenHistory().DailyUsage.Select(d => d.WeekPoints));
     }
 
+    [Fact]
+    public void ADayIsAddedLaterWhenTheFileStayedLockedUntilTheAppExited()
+    {
+        var before = OpenHistory();
+        Record(before, Monday, week: 10);
+        Record(before, Monday.AddHours(3), week: 22);              // Monday: 12 points
+
+        using (LockDailyFile())
+        {
+            var history = OpenHistory();
+            Record(history, Monday.AddDays(1), week: 25);          // Tuesday: 3 points
+            Record(history, Monday.AddDays(1).AddHours(2), week: 30);  // and 5 more
+        }
+
+        Assert.Equal([12, 8], OpenHistory().DailyUsage.Select(d => d.WeekPoints));
+        Assert.Equal([12, 8], OpenHistory().DailyUsage.Select(d => d.WeekPoints));
+    }
+
     private JsonlUsageHistory OpenHistory()
     {
         var history = new JsonlUsageHistory(_directory, () => _now, TimeZoneInfo.Utc);
