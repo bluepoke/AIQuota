@@ -27,9 +27,29 @@ public class UsageLimitParserTest
 
         Assert.Equal(
         [
-            new UsageLimitInfo("weekly_scoped:opus", "weekly", "Opus", 41.4, DateTimeOffset.Parse("2026-11-30T09:00:00Z"), 50),
-            new UsageLimitInfo("weekly_scoped:claude code", "weekly", "Claude Code", 5, null),
-            new UsageLimitInfo("weekly_extra:", "weekly", "Extra", 3, null),
+            new UsageLimitInfo("weekly_scoped:opus", UsageLimitGroup.Weekly, "Opus", 41.4, DateTimeOffset.Parse("2026-11-30T09:00:00Z"), 50),
+            new UsageLimitInfo("weekly_scoped:claude code", UsageLimitGroup.Weekly, "Claude Code", 5, null),
+            new UsageLimitInfo("weekly_extra:", UsageLimitGroup.Weekly, "Extra", 3, null),
+        ], limits);
+    }
+
+    [Fact]
+    public void KeepsAReadableNameForAGroupItDoesNotKnow()
+    {
+        var limits = UsageLimitParser.ParseAdditional(
+            Json("""
+                [
+                  { "kind": "session_scoped", "group": "Session", "percent": 10, "scope": { "surface": "web" } },
+                  { "kind": "daily_burst", "group": "daily_burst", "percent": 20 },
+                  { "kind": "monthly_extra", "group": "monthly", "percent": 30 }
+                ]
+                """), null);
+
+        Assert.Equal(
+        [
+            new UsageLimitInfo("session_scoped:web", UsageLimitGroup.Session, "Web", 10, null),
+            new UsageLimitInfo("daily_burst:", UsageLimitGroup.Other, null, 20, null, OtherGroupName: "Daily Burst"),
+            new UsageLimitInfo("monthly_extra:", UsageLimitGroup.Other, "Extra", 30, null, OtherGroupName: "Monthly"),
         ], limits);
     }
 

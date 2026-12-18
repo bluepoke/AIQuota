@@ -525,11 +525,11 @@ public static class Strings
     /// the API's group name.</summary>
     public static string LimitLabel(UsageLimitInfo limit)
     {
-        var window = limit.Group.ToLowerInvariant() switch
+        var window = limit.Group switch
         {
-            "session" => FlyoutSessionTitle,
-            "weekly" => FlyoutWeekTitle,
-            _ => UsageLimitParser.TitleCase(limit.Group),
+            UsageLimitGroup.Session => FlyoutSessionTitle,
+            UsageLimitGroup.Weekly => FlyoutWeekTitle,
+            _ => limit.OtherGroupName ?? "",
         };
         return limit.Name is { } name ? $"{window} · {name}" : window;
     }

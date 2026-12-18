@@ -140,10 +140,10 @@ internal static class UsageSections
     /// <summary>Scale sections of a bar: one per hour of the session window, one per day of
     /// the weekly window (both from <see cref="UsageWindows"/>, so they follow if a window's
     /// length changes), quarters for everything else (credits, unknown windows).</summary>
-    public static int SectionsFor(string group) => group.ToLowerInvariant() switch
+    public static int SectionsFor(UsageLimitGroup group) => group switch
     {
-        "session" => UsageWindows.SessionHours,
-        "weekly" => UsageWindows.WeekDays,
+        UsageLimitGroup.Session => UsageWindows.SessionHours,
+        UsageLimitGroup.Weekly => UsageWindows.WeekDays,
         _ => 4,
     };
 }

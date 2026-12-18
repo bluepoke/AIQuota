@@ -3,27 +3,40 @@ using System.Text.Json;
 
 namespace AIQuota;
 
+/// <summary>The usage window a limit belongs to.</summary>
+public enum UsageLimitGroup
+{
+    Session,
+    Weekly,
+
+    /// <summary>A window the app doesn't know (see <see cref="UsageLimitInfo.OtherGroupName"/>).</summary>
+    Other,
+}
+
 /// <summary>A usage limit beyond the 5-hour session and the overall week - e.g. a weekly
 /// limit for one model - as reported in the usage response's <c>limits</c> list.</summary>
 /// <param name="Key">Stable identifier (kind plus scope), for menu items and notification
 /// tags; never shown.</param>
-/// <param name="Group">The window it belongs to, e.g. "session" or "weekly" - picks the
-/// label prefix and where it's shown.</param>
+/// <param name="Group">The window it belongs to - picks the label prefix and where it's
+/// shown.</param>
 /// <param name="Name">What it's scoped to, e.g. a model's display name ("Opus"); null for a
 /// limit that has no scope and no recognisable name.</param>
 /// <param name="AllowanceShareOfWeekly">How much of the overall weekly allowance this limit
 /// may use at most, in percent (e.g. 50), when the response says so.</param>
+/// <param name="OtherGroupName">The readable name of a window the app doesn't know, e.g.
+/// "Monthly"; null for the session and the week.</param>
 public sealed record UsageLimitInfo(
     string Key,
-    string Group,
+    UsageLimitGroup Group,
     string? Name,
     double Percent,
     DateTimeOffset? ResetsAt,
-    double? AllowanceShareOfWeekly = null)
+    double? AllowanceShareOfWeekly = null,
+    string? OtherGroupName = null)
 {
     public int RoundedPercent => (int)Math.Round(Math.Clamp(Percent, 0, 100));
 
-    public bool IsSessionGroup => string.Equals(Group, "session", StringComparison.OrdinalIgnoreCase);
+    public bool IsSessionGroup => Group == UsageLimitGroup.Session;
 }
 
 /// <summary>
@@ -66,11 +79,18 @@ internal static class UsageLimitParser
             if (scopeName is null && PrimaryKinds.Contains(kind))
                 continue;
 
-            var group = entry.GetString("group") is { Length: > 0 } g ? g : kind;
-            var name = scopeName ?? NameFromKind(kind, group);
+            var groupName = entry.GetString("group") is { Length: > 0 } g ? g : kind;
+            var group = groupName.ToLowerInvariant() switch
+            {
+                "session" => UsageLimitGroup.Session,
+                "weekly" => UsageLimitGroup.Weekly,
+                _ => UsageLimitGroup.Other,
+            };
+            var name = scopeName ?? NameFromKind(kind, groupName);
             var key = $"{kind}:{scopeName ?? ""}".ToLowerInvariant();
             result.Add(new UsageLimitInfo(key, group, name, percent, entry.GetDate("resets_at"),
-                shares.TryGetValue(entryIndex, out var share) ? share : null));
+                shares.TryGetValue(entryIndex, out var share) ? share : null,
+                group == UsageLimitGroup.Other ? TitleCase(groupName) : null));
         }
         return result;
     }
@@ -128,6 +148,6 @@ internal static class UsageLimitParser
         return result;
     }
 
-    public static string TitleCase(string text) =>
+    private static string TitleCase(string text) =>
         CultureInfo.InvariantCulture.TextInfo.ToTitleCase(text.Replace('_', ' ').Replace('-', ' ').Trim().ToLowerInvariant());
 }
