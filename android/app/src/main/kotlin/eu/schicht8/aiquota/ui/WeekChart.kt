@@ -137,8 +137,7 @@ fun WeekChart(
         }
 
         val description = strings.historyTitle + ": " + bars.joinToString(", ") { bar ->
-            val value = (if (bar.isForecast) bar.projectedPercent else bar.percent)?.roundToInt()?.let { "$it %" } ?: "–"
-            (if (bar.isForecast) "${strings.legendForecast} " else "") + "${label(bar)} $value"
+            strings.chartBarDescription(label(bar), if (bar.isForecast) bar.projectedPercent else bar.percent, bar.isForecast)
         }
         fun indexAt(x: Float, width: Float) = ((x / width) * bars.size).toInt().coerceIn(0, bars.lastIndex)
         Canvas(

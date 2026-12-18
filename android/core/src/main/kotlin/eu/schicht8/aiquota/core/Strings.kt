@@ -41,7 +41,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         "Log in with your Claude account to see its usage.",
     )
     val featureCountdown get() = t("Sitzung und Woche mit Reset-Countdown", "Session and week with reset countdown")
-    val featureNotify get() = t("Hinweis bei 90 % und vor dem Sitzungslimit", "Alerts at 90% and before the session limit")
+    val featureNotify get() = t("Hinweis bei 90% und vor dem Sitzungslimit", "Alerts at 90% and before the session limit")
     val featureWidgets get() = t("Widgets für den Startbildschirm", "Home screen widgets")
     val addingAccount get() = t("Konto wird hinzugefügt", "Adding account")
     val logInWithClaude get() = t("Mit Claude anmelden", "Log in with Claude")
@@ -182,8 +182,8 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
 
     // ------------------------------------------------------------------ overview (redesign)
 
-    /** "3 accounts · updated 09:31", without the time while nothing has been fetched yet. */
-    /** "3 Konten · Stand 09:31"; while [fetching], "3 Konten · Wird aktualisiert…". */
+    /** "3 accounts · updated 09:31", without the time while nothing has been fetched yet; while
+     * [fetching], "3 accounts · Refreshing…". */
     fun overviewSubtitle(accounts: Int, updated: Instant?, fetching: Boolean = false): String {
         val count = if (accounts == 1) t("1 Konto", "1 account") else t("$accounts Konten", "$accounts accounts")
         if (fetching) return "$count · $refreshing"
@@ -195,9 +195,9 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     val retry get() = t("Erneut", "Retry")
     /** "Wird aktualisiert… · zuletzt 09:26" - refreshing, with the shown values' time. */
     fun refreshingSince(time: Instant) = t("Wird aktualisiert… · zuletzt ${time.local().format(HM)}", "Refreshing… · last ${time.local().format(HM)}")
-    /** "Werte von 08:12 · 31 % / 40 %" - after a failed fetch: the last values (session / week). */
+    /** "Werte von 08:12 · 31% / 40%" - after a failed fetch: the last values (session / week). */
     fun staleValues(time: Instant, sessionPercent: Int, weekPercent: Int) =
-        t("Werte von ${time.local().format(HM)} · $sessionPercent % / $weekPercent %", "Values from ${time.local().format(HM)} · $sessionPercent% / $weekPercent%")
+        t("Werte von ${time.local().format(HM)} · $sessionPercent% / $weekPercent%", "Values from ${time.local().format(HM)} · $sessionPercent% / $weekPercent%")
 
     val forecastLegend get() = t("Schraffur = Prognose bis Reset", "Hatched = forecast until reset")
     val sessionTileLabel get() = t("Sitzung · 5 h", "Session · 5 h")
@@ -217,7 +217,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
      * verdict when [onTrack] is null. */
     fun paceChip(session: Boolean, pacePercent: Int, onTrack: Boolean?): String {
         val window = if (session) sessionName else weekTitle
-        val chip = t("Pace $window $pacePercent %", "$window pace $pacePercent%")
+        val chip = t("Pace $window $pacePercent%", "$window pace $pacePercent%")
         val verdict = onTrack?.let { if (it) t("gut im Plan", "on track") else t("über Plan", "above pace") }
         return verdict?.let { "$chip · $it" } ?: chip
     }
@@ -263,8 +263,8 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     /** "Forecast: session 52% · week 64%" - either part only when known. */
     fun forecastChip(sessionPercent: Int?, weekPercent: Int?): String {
         val parts = listOfNotNull(
-            sessionPercent?.let { t("Sitzung $it %", "session $it%") },
-            weekPercent?.let { t("Woche $it %", "week $it%") },
+            sessionPercent?.let { t("Sitzung $it%", "session $it%") },
+            weekPercent?.let { t("Woche $it%", "week $it%") },
         )
         return t("Prognose: ", "Forecast: ") + parts.joinToString(" · ")
     }
@@ -278,6 +278,17 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     /** "Use by Thu 23:00 · in 1d13h", or null without an end. */
     fun limitResetBannerDetail(offer: LimitResetOffer, now: Instant): String? = offer.firstEndsAt?.let { end ->
         t("Einlösbar bis ${shortDayTime(end, now)} · ${countdown(end, now)}", "Use by ${shortDayTime(end, now)} · ${countdown(end, now)}")
+    }
+
+    /** "62%" - in German, too, without a space, as in the Windows app. */
+    fun percent(value: Int): String = "$value%"
+    fun percent(value: Double): String = percent(value.roundHalfEven())
+
+    /** A bar of the 7-day chart for a screen reader: "Mon 62%", "Forecast Fri 64%", and "Tue –"
+     * without a value. [label]: the day. */
+    fun chartBarDescription(label: String, percent: Double?, forecast: Boolean): String {
+        val bar = "$label ${percent?.let(::percent) ?: "–"}"
+        return if (forecast) "$legendForecast $bar" else bar
     }
 
     val historySubtitle get() = t("Woche kumuliert", "Week, cumulative")
@@ -589,8 +600,8 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
     /** The selected day's heading, with " · today" for today. */
     fun heatmapSelectedDate(date: LocalDate, isToday: Boolean) = heatmapDate(date) + if (isToday) t(" · heute", " · today") else ""
 
-    /** A share in the heatmap's figures: "98 %" ("98%" in English). */
-    fun heatmapPercent(value: Double): String = value.roundHalfEven().let { t("$it %", "$it%") }
+    /** The selected day's active hours: "3 h" (below them: [heatmapActiveHours]). */
+    fun heatmapHours(hours: Int) = "$hours h"
 
     /** "2026", or "2025 – 2026" when the months span two years. */
     fun heatmapYears(from: Int, to: Int) = if (from == to) "$to" else "$from – $to"

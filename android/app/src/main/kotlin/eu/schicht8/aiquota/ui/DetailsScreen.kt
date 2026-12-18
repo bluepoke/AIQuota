@@ -130,7 +130,7 @@ fun DetailsScreen(app: AppContext, accountKey: String) {
                     val week = sections.first { it.key == UsageSections.WEEK_KEY }
                     HeroCard(state, snapshot, session, week, app, width, collecting = !weekChartHasData(history, app.now))
                     val further = sections.filter { it.key != UsageSections.SESSION_KEY && it.key != UsageSections.WEEK_KEY }
-                    if (further.isNotEmpty()) FurtherLimitsCard(further, strings.furtherLimitsTitle, width)
+                    if (further.isNotEmpty()) FurtherLimitsCard(further, strings, width)
                     snapshot.limitResets?.offers(app.now).orEmpty().forEach { LimitResetBanner(it, app, width) }
                     DetailsCard(width) {
                         WeekChart(history, snapshot, state.weeklyForecast.projectedPercent, app.now, strings)
@@ -275,15 +275,15 @@ private fun RingColumn(
 
 /** Additional limits and credits: label and percentage, a bar, one caption line. */
 @Composable
-private fun FurtherLimitsCard(sections: List<UsageSection>, title: String, modifier: Modifier) {
+private fun FurtherLimitsCard(sections: List<UsageSection>, strings: Strings, modifier: Modifier) {
     val t = LocalAiQuotaColors.current.tokens
     DetailsCard(modifier) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = t.text)
+        Text(strings.furtherLimitsTitle, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = t.text)
         sections.forEach { section ->
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(section.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.text)
-                    Text("${section.percent} %", style = AiQuotaText.number.copy(fontSize = 13.sp), color = t.text)
+                    Text(strings.percent(section.percent), style = AiQuotaText.number.copy(fontSize = 13.sp), color = t.text)
                 }
                 Spacer(Modifier.height(6.dp - UsageBarPainter.MARKER_MARGIN_DP.dp))
                 UsageBar(section, barHeightDp = UsageBarPainter.COMPACT_BAR_HEIGHT_DP)

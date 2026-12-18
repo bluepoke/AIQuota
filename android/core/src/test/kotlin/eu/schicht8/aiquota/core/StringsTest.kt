@@ -54,7 +54,7 @@ class StringsTest {
 
     @Test
     fun `pace chips say whether usage is on track`() {
-        assertEquals("Pace Woche 72 % · gut im Plan", german.paceChip(session = false, pacePercent = 72, onTrack = true))
+        assertEquals("Pace Woche 72% · gut im Plan", german.paceChip(session = false, pacePercent = 72, onTrack = true))
         assertEquals("Session pace 40% · above pace", english.paceChip(session = true, pacePercent = 40, onTrack = false))
     }
 
@@ -87,9 +87,23 @@ class StringsTest {
 
     @Test
     fun `the forecast chip names what is known`() {
-        assertEquals("Prognose: Sitzung 52 % · Woche 64 %", german.forecastChip(52, 64))
+        assertEquals("Prognose: Sitzung 52% · Woche 64%", german.forecastChip(52, 64))
         assertEquals("Forecast: week 64%", english.forecastChip(null, 64))
-        assertEquals("Pace Sitzung 14 %", german.paceChip(session = true, pacePercent = 14, onTrack = null))
+        assertEquals("Pace Sitzung 14%", german.paceChip(session = true, pacePercent = 14, onTrack = null))
+    }
+
+    @Test
+    fun `percentages have no space before the sign, rounded as in the Windows app`() {
+        assertEquals("62%", german.percent(62))
+        assertEquals("12%", german.percent(12.5))
+        assertEquals("14%", english.percent(13.5))
+    }
+
+    @Test
+    fun `a screen reader hears each bar of the week chart`() {
+        assertEquals("Mo 62%", german.chartBarDescription("Mo", 62.4, forecast = false))
+        assertEquals("Forecast Fri 64%", english.chartBarDescription("Fri", 64.0, forecast = true))
+        assertEquals("Di –", german.chartBarDescription("Di", null, forecast = false))
     }
 
     @Test
@@ -103,7 +117,7 @@ class StringsTest {
     fun `a card's status while refreshing and after a failed fetch keeps the last values' time`() {
         val fetched = Instant.parse("2026-11-24T07:12:00Z")
         assertEquals("Wird aktualisiert… · zuletzt 08:12", german.refreshingSince(fetched))
-        assertEquals("Werte von 08:12 · 31 % / 40 %", german.staleValues(fetched, 31, 40))
+        assertEquals("Werte von 08:12 · 31% / 40%", german.staleValues(fetched, 31, 40))
         assertEquals("Values from 08:12 · 31% / 40%", english.staleValues(fetched, 31, 40))
     }
 

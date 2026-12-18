@@ -144,11 +144,11 @@ private fun Figures(year: HeatmapYear, strings: Strings, modifier: Modifier) {
         FigureTile(strings.heatmapActiveDays, year.activeDays.toString(), strings.heatmapOfDays(year.totalDays), tile)
         FigureTile(
             strings.heatmapBusiestWeek,
-            busiest?.let(strings::heatmapPercent) ?: "–",
+            busiest?.let { strings.percent(it) } ?: "–",
             busiestStart?.let(strings::heatmapWeekRange),
             tile,
         )
-        FigureTile(strings.heatmapAvgDay, average?.let(strings::heatmapPercent) ?: "–", strings.heatmapOfWeek, tile)
+        FigureTile(strings.heatmapAvgDay, average?.let { strings.percent(it) } ?: "–", strings.heatmapOfWeek, tile)
     }
 }
 
@@ -284,9 +284,9 @@ private fun SelectedDay(year: HeatmapYear, date: LocalDate, today: LocalDate, st
         if (record != null) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val tile = Modifier.weight(1f).fillMaxHeight()
-                DayValue(strings.heatmapPercent(record.weekPoints), strings.heatmapOfWeek, tile)
-                DayValue(strings.heatmapPercent(record.sessionPeak), strings.heatmapSessionPeak, tile)
-                DayValue("${record.activeHours} h", strings.heatmapActiveHours, tile)
+                DayValue(strings.percent(record.weekPoints), strings.heatmapOfWeek, tile)
+                DayValue(strings.percent(record.sessionPeak), strings.heatmapSessionPeak, tile)
+                DayValue(strings.heatmapHours(record.activeHours), strings.heatmapActiveHours, tile)
             }
         } else {
             Text(strings.heatmapNoDataDay, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = t.textSecondary)
