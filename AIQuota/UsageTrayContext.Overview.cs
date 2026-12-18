@@ -42,7 +42,7 @@ public sealed partial class UsageTrayContext
     private OverviewState BuildOverviewState()
     {
         var active = BuildFlyoutState();
-        var nextActiveFetch = _activeBackoffUntil > _nextPollAt ? _activeBackoffUntil : _nextPollAt;
+        DateTimeOffset? nextActiveFetch = _active is null ? null : _backoffs.WaitingUntil(_active.Key, _nextPollAt) ?? _nextPollAt;
         var accounts = new List<OverviewAccount>
         {
             new(active, _history.Records, _history.DailyUsage, active.LoggedIn ? nextActiveFetch : null),
@@ -69,7 +69,7 @@ public sealed partial class UsageTrayContext
         {
             if (background.DeckOnly || !background.Account.HasToken || background.IsFetching)
                 continue;
-            if (background.RateLimitStrikes > 0 && now < background.NextFetchAt)
+            if (_backoffs.WaitingUntil(background.Account.Key, now) is not null)
                 continue;
             fetches.Add(FetchBackgroundAsync(background));
         }

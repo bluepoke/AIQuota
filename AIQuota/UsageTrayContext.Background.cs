@@ -110,6 +110,12 @@ public sealed partial class UsageTrayContext
                 background.NextFetchAt = nextFirstFetch;
                 nextFirstFetch += BackgroundStagger;
             }
+            // Rate limited while it was active: the wait goes on.
+            if (_backoffs.WaitingUntil(account.Key, now) is { } waitingUntil)
+            {
+                var limited = UsageFetchResult.ForRateLimiting();
+                (background.Status, background.Error, background.NextFetchAt) = (limited.Status, limited.Error, waitingUntil);
+            }
             if (background.Snapshot is { } shown)
                 (background.SessionForecast, background.WeeklyForecast) = ComputeForecasts(HistoryFor(account.AccountId).Records, shown, now);
             _backgroundAccounts[account.Key] = background;
@@ -132,7 +138,8 @@ public sealed partial class UsageTrayContext
         var now = DateTimeOffset.Now;
         foreach (var background in _backgroundAccounts.Values.ToList())
         {
-            if (!background.IsFetching && background.Account.HasToken && now >= background.NextFetchAt)
+            if (!background.IsFetching && background.Account.HasToken && now >= background.NextFetchAt
+                && _backoffs.WaitingUntil(background.Account.Key, now) is null)
                 _ = FetchBackgroundAsync(background);
         }
     }
@@ -155,6 +162,8 @@ public sealed partial class UsageTrayContext
         try
         {
             var result = await _usageApi.FetchAsync(account.Key, CancellationToken.None);
+            // Also when the account became active meanwhile: the wait is the account's.
+            _backoffs.Record(account.Key, result.RateLimited, result.RetryAfter, DateTimeOffset.Now);
             if (!IsCurrent(background))
                 return;
 
@@ -173,8 +182,7 @@ public sealed partial class UsageTrayContext
             var now = DateTimeOffset.Now;
             background.Status = result.Status;
             background.Error = result.Error;
-            background.RateLimitStrikes = result.RateLimited ? background.RateLimitStrikes + 1 : 0;
-            background.NextFetchAt = now + BackgroundAccount.DelayAfter(result, background.RateLimitStrikes, PollInterval);
+            background.NextFetchAt = _backoffs.WaitingUntil(account.Key, now) ?? now + PollInterval;
 
             switch (result.Status)
             {

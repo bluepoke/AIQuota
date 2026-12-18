@@ -57,7 +57,11 @@ public enum UsageFetchStatus
 /// <param name="RateLimited">The API answered 429: the caller should wait longer than usual
 /// before asking for this account again - at least <paramref name="RetryAfter"/> if given.</param>
 public sealed record UsageFetchResult(UsageFetchStatus Status, UsageSnapshot? Snapshot, string? Error = null,
-    bool RateLimited = false, TimeSpan? RetryAfter = null);
+    bool RateLimited = false, TimeSpan? RetryAfter = null)
+{
+    public static UsageFetchResult ForRateLimiting(TimeSpan? retryAfter = null) =>
+        new(UsageFetchStatus.NetworkError, null, "HTTP 429", RateLimited: true, RetryAfter: retryAfter);
+}
 
 /// <summary>
 /// Calls the same GET /api/oauth/usage endpoint the official Claude Code CLI uses to
@@ -116,7 +120,7 @@ public sealed class UsageApiClient(OAuthClient oauth)
         catch (RateLimitedException ex)
         {
             // By the usage endpoint, or already when refreshing the token for it.
-            return new UsageFetchResult(UsageFetchStatus.NetworkError, null, ex.Message, RateLimited: true, RetryAfter: ex.RetryAfter);
+            return UsageFetchResult.ForRateLimiting(ex.RetryAfter);
         }
         catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
         {

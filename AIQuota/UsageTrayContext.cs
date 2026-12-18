@@ -128,9 +128,13 @@ public sealed partial class UsageTrayContext : ApplicationContext
     private bool _refreshInProgress;
     private bool _loginInProgress;
 
-    /// <summary>After a 429 for the active account, the timer skips polls until then.</summary>
-    private DateTimeOffset _activeBackoffUntil;
-    private int _activeRateLimitStrikes;
+    /// <summary>Accounts waiting after a 429, the active one as well as those monitored in
+    /// the background.</summary>
+    private readonly RateLimitBackoffs _backoffs = new(PollInterval);
+
+    /// <summary>The poll timer ticks a moment before the poll interval is over for a fetch
+    /// it started, so a wait that ends this soon counts as over.</summary>
+    private static readonly TimeSpan BackoffSlack = TimeSpan.FromSeconds(30);
     private bool _newVersionCheckInProgress;
     private bool _updateInProgress;
 
@@ -321,8 +325,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _timer.Tick += async (_, _) =>
         {
             _nextPollAt = DateTimeOffset.Now + PollInterval;
-            // After a 429, wait as long as the API asked (see UsageFetchResult.RateLimited).
-            if (DateTimeOffset.Now >= _activeBackoffUntil)
+            if (!IsWaiting(_active))
                 await RefreshAsync();
         };
         _timer.Start();
@@ -618,7 +621,24 @@ public sealed partial class UsageTrayContext : ApplicationContext
         if (!account.HasToken)
             await LoginAsync(account);
         else if (!fetchedRecently)
+            await RefreshUnlessWaitingAsync();
+    }
+
+    /// <summary>Whether the account has been rate limited and isn't to be fetched yet.</summary>
+    private bool IsWaiting(SavedAccount? account) =>
+        account is not null && _backoffs.WaitingUntil(account.Key, DateTimeOffset.Now + BackoffSlack) is not null;
+
+    /// <summary>After a switch: fetches the account that's now active - or, if it's still
+    /// waiting after being rate limited, shows that next to its last known values.</summary>
+    private async Task RefreshUnlessWaitingAsync()
+    {
+        if (!IsWaiting(_active))
+        {
             await RefreshAsync();
+            return;
+        }
+        ApplyResult(UsageFetchResult.ForRateLimiting());
+        UpdateFlyout();
     }
 
     /// <summary>Successfully fetched within the poll interval, and the last fetch didn't
@@ -657,7 +677,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         RemoveAccountEntry(account);
         ActivateAccount(_accounts.FirstOrDefault(a => a.HasToken) ?? _accounts.FirstOrDefault());
         UpdateFlyout();
-        await RefreshAsync();
+        await RefreshUnlessWaitingAsync();
     }
 
     private void RemoveAccountEntry(SavedAccount account)
@@ -667,6 +687,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
         _alertStates.Remove(account.Key);
         _lastSnapshots.Remove(account.Key);
         _resolvedAccounts.Remove(account.Key);
+        _backoffs.Remove(account.Key);
         _miniDashboardSettings.RemoveAccount(account.Key);
         SyncBackgroundAccounts();
     }
@@ -1151,7 +1172,8 @@ public sealed partial class UsageTrayContext : ApplicationContext
     }
 
     /// <summary>Fetches the active account's usage. If the account is switched while a fetch
-    /// runs, that fetch's result is discarded and the new account is fetched right after.</summary>
+    /// runs, that fetch's result is discarded and the new account is fetched right after,
+    /// unless it's waiting after being rate limited.</summary>
     private async Task RefreshAsync()
     {
         if (_refreshInProgress)
@@ -1165,7 +1187,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
                 generation = _generation;
                 await RefreshOnceAsync(generation);
             }
-            while (generation != _generation);
+            while (generation != _generation && !IsWaiting(_active));
         }
         finally
         {
@@ -1190,14 +1212,10 @@ public sealed partial class UsageTrayContext : ApplicationContext
         }
 
         var result = await _usageApi.FetchAsync(account.Key, CancellationToken.None);
+        // Also when the account isn't the active one any more: it may go on in the background.
+        _backoffs.Record(account.Key, result.RateLimited, result.RetryAfter, DateTimeOffset.Now);
         if (generation != _generation)
             return;
-
-        // Rate limited: the timer skips polls for a while (doubling each time in a row).
-        _activeRateLimitStrikes = result.RateLimited ? _activeRateLimitStrikes + 1 : 0;
-        _activeBackoffUntil = result.RateLimited
-            ? DateTimeOffset.Now + BackgroundAccount.DelayAfter(result, _activeRateLimitStrikes, PollInterval) - TimeSpan.FromSeconds(30)
-            : DateTimeOffset.MinValue;
 
         // The account is resolved before the result is applied, so the very first fetch
         // already lands in the right account's history and feeds the forecast.

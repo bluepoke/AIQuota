@@ -10,9 +10,6 @@ namespace AIQuota;
 /// </summary>
 internal sealed class BackgroundAccount(SavedAccount account)
 {
-    /// <summary>The longest wait after repeated rate limiting (429).</summary>
-    public static readonly TimeSpan MaxBackoff = TimeSpan.FromHours(1);
-
     public SavedAccount Account { get; } = account;
 
     /// <summary>Polled only because a Stream Dock key shows it (#25), not because it's
@@ -32,26 +29,7 @@ internal sealed class BackgroundAccount(SavedAccount account)
 
     public DateTimeOffset NextFetchAt { get; set; }
 
-    /// <summary>Consecutive rate-limited fetches; each doubles the wait.</summary>
-    public int RateLimitStrikes { get; set; }
-
     public UsageForecast SessionForecast { get; set; } = UsageForecast.None;
 
     public UsageForecast WeeklyForecast { get; set; } = UsageForecast.None;
-
-    /// <summary>A server's Retry-After is honoured up to this.</summary>
-    public static readonly TimeSpan MaxRetryAfter = TimeSpan.FromHours(6);
-
-    /// <summary>When to fetch after a result: the poll interval, or after rate limiting
-    /// (<paramref name="rateLimitStrikes"/> times in a row, this one included) the longer of
-    /// <see cref="UsageFetchResult.RetryAfter"/> and an exponential backoff.</summary>
-    public static TimeSpan DelayAfter(UsageFetchResult result, int rateLimitStrikes, TimeSpan pollInterval)
-    {
-        if (!result.RateLimited)
-            return pollInterval;
-        var backoff = TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, pollInterval.Ticks << Math.Clamp(rateLimitStrikes, 1, 10)));
-        if (result.RetryAfter is { } retryAfter && retryAfter > backoff)
-            return retryAfter < MaxRetryAfter ? retryAfter : MaxRetryAfter;
-        return backoff;
-    }
 }
