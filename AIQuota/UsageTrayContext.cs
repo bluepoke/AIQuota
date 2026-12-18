@@ -1296,6 +1296,9 @@ public sealed partial class UsageTrayContext : ApplicationContext
         ResetForecasts();
     }
 
+    /// <summary>"Error fetching data (…)", for <see cref="UsageFetchResult.ErrorText"/>.</summary>
+    private static string FetchErrorText(Func<string>? error) => Strings.FetchError(error?.Invoke() ?? "");
+
     private void ApplyResult(UsageFetchResult result)
     {
         _lastFailure = result.Status == UsageFetchStatus.NetworkError ? result : null;
@@ -1320,7 +1323,7 @@ public sealed partial class UsageTrayContext : ApplicationContext
             case UsageFetchStatus.NetworkError:
                 _currentIconKind = IconKind.Warning;
                 SetIcon(TrayIconFactory.CreateWarningIcon(TrayPalette, HasUpdate));
-                var error = Strings.FetchError(result.ErrorText?.Invoke() ?? "");
+                var error = FetchErrorText(result.ErrorText);
                 _statusItem.Text = error;
                 SetNotifyIconText(error);
                 return;

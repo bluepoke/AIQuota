@@ -38,11 +38,9 @@ public sealed class UpdateFolderTest : IDisposable
     }
 
     /// <summary>E.g. the script of the update that has just started the app again.</summary>
-    [Fact]
+    [WindowsFact]
     public void AFolderInUseDoesntKeepTheOthers()
     {
-        if (!OperatingSystem.IsWindows())
-            return; // elsewhere, open files can be deleted
         var inUse = UpdateFolder.Create(_temp);
         for (var i = 0; i < 3; i++)
             UpdateFolder.Create(_temp);
@@ -51,5 +49,14 @@ public sealed class UpdateFolderTest : IDisposable
             UpdateFolder.RemoveAll(_temp);
 
         Assert.Equal([inUse], Directory.GetDirectories(_temp));
+    }
+
+    private sealed class WindowsFactAttribute : FactAttribute
+    {
+        public WindowsFactAttribute()
+        {
+            if (!OperatingSystem.IsWindows())
+                Skip = "Only Windows refuses to delete open files.";
+        }
     }
 }

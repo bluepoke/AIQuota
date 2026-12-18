@@ -266,7 +266,7 @@ public sealed partial class UsageTrayContext
 
             var snapshot = background.Snapshot;
             var status = !account.HasToken ? Strings.StatusPleaseReauth
-                : background.Status == UsageFetchStatus.NetworkError ? Strings.FetchError(background.ErrorText?.Invoke() ?? "")
+                : background.Status == UsageFetchStatus.NetworkError ? FetchErrorText(background.ErrorText)
                 : background.Status is null || snapshot is null ? Strings.FlyoutRefreshing
                 : Strings.StatusUpdated(snapshot.FetchedAt);
             states.Add(new FlyoutState(
@@ -416,7 +416,7 @@ public sealed partial class UsageTrayContext
         else if (background.Status == UsageFetchStatus.NetworkError && !background.IsFetching)
         {
             icon = TrayIconFactory.CreateWarningIcon(palette, HasUpdate);
-            tooltip = [$"{name} – {Strings.FetchError(background.ErrorText?.Invoke() ?? "")}"];
+            tooltip = [$"{name} – {FetchErrorText(background.ErrorText)}"];
         }
         else if (background.Snapshot is not { } snapshot)
         {

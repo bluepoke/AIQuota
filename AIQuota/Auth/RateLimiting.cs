@@ -2,6 +2,7 @@ using System.Net;
 
 namespace AIQuota.Auth;
 
+/// <summary>Reading a 429 answer - the same for the usage endpoint and the token refresh.</summary>
 public static class RateLimiting
 {
     /// <summary>The wait a response asks for in its <c>Retry-After</c> header, given as a
