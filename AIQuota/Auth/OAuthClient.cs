@@ -33,21 +33,24 @@ public sealed class OAuthClient
         timeoutCts.CancelAfter(TimeSpan.FromMinutes(5));
 
         var result = await listener.WaitForRedirectAsync(
-            redirect => redirect switch
-            {
-                { Error: { } error } => (Strings.LoopbackFailureTitle, error),
-                { Code: null } => (Strings.LoopbackFailureTitle, Strings.LoginInvalidResponse),
-                _ => (Strings.LoopbackSuccessTitle, Strings.LoopbackSuccessBody),
-            }, timeoutCts.Token);
+            redirect => ProblemWith(redirect, state) is { } problem
+                ? (Strings.LoopbackFailureTitle, problem)
+                : (Strings.LoopbackSuccessTitle, Strings.LoopbackSuccessBody),
+            timeoutCts.Token);
 
-        if (result.Error is not null)
-            throw new InvalidOperationException(Strings.LoginRejected(result.Error));
-        if (result.Code is null || result.State != state)
-            throw new InvalidOperationException(Strings.LoginInvalidResponse);
+        if (ProblemWith(result, state) is { } loginProblem)
+            throw new InvalidOperationException(loginProblem);
 
-        var tokenResponse = await ExchangeCodeAsync(result.Code, state, pkce.Verifier, redirectUri, cancellationToken);
+        var tokenResponse = await ExchangeCodeAsync(result.Code!, state, pkce.Verifier, redirectUri, cancellationToken);
         return ToTokenSet(tokenResponse);
     }
+
+    /// <summary>Why the redirect doesn't sign in - for the page in the browser and the app's
+    /// own message alike - or null if it does.</summary>
+    private static string? ProblemWith(AuthCodeResult redirect, string expectedState) =>
+        redirect.Error is { } error ? Strings.LoginRejected(error)
+        : redirect.Code is null || redirect.State != expectedState ? Strings.LoginInvalidResponse
+        : null;
 
     public static void OpenInBrowser(string url) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
