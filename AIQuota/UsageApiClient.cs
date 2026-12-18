@@ -93,7 +93,7 @@ public sealed class UsageApiClient(OAuthClient oauth)
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 return new UsageFetchResult(UsageFetchStatus.AuthExpired, null);
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-                throw new RateLimitedException(TokenRefreshFailure.RetryAfterOf(response));
+                return UsageFetchResult.ForRateLimiting(RateLimiting.RetryAfterOf(response));
             var status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
                 return new UsageFetchResult(UsageFetchStatus.NetworkError, null, () => $"HTTP {status}");
@@ -122,7 +122,7 @@ public sealed class UsageApiClient(OAuthClient oauth)
         }
         catch (RateLimitedException ex)
         {
-            // By the usage endpoint, or already when refreshing the token for it.
+            // Already when refreshing the token.
             return UsageFetchResult.ForRateLimiting(ex.RetryAfter);
         }
         catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)

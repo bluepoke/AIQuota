@@ -346,15 +346,13 @@ public sealed class JsonlUsageHistory : IUsageHistory
         if (path is null)
             return;
 
-        var tempPath = path + ".tmp";
         try
         {
             Directory.CreateDirectory(_directory);
             var builder = new StringBuilder();
             foreach (var line in lines)
                 builder.Append(line).Append('\n');
-            File.WriteAllText(tempPath, builder.ToString(), Utf8NoBom);
-            File.Move(tempPath, path, overwrite: true);
+            AtomicFile.Write(path, stream => stream.Write(Utf8NoBom.GetBytes(builder.ToString())));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

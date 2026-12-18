@@ -23,27 +23,7 @@ public sealed record TokenRefreshFailure(TokenRefreshFailureKind Kind, TimeSpan?
     {
         // "invalid_grant" is a 400 (RFC 6749, section 5.2).
         HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized => new(TokenRefreshFailureKind.Rejected),
-        HttpStatusCode.TooManyRequests => new(TokenRefreshFailureKind.RateLimited, RetryAfterOf(response)),
+        HttpStatusCode.TooManyRequests => new(TokenRefreshFailureKind.RateLimited, RateLimiting.RetryAfterOf(response)),
         _ => new(TokenRefreshFailureKind.Temporary),
     };
-
-    /// <summary>The wait a response asks for in its <c>Retry-After</c> header, given as a
-    /// number of seconds or a date; null without one or if it's already over.</summary>
-    public static TimeSpan? RetryAfterOf(HttpResponseMessage response)
-    {
-        var wait = response.Headers.RetryAfter switch
-        {
-            { Delta: { } delta } => delta,
-            { Date: { } date } => date - DateTimeOffset.UtcNow,
-            _ => (TimeSpan?)null,
-        };
-        return wait > TimeSpan.Zero ? wait : null;
-    }
-}
-
-/// <summary>A request was answered with 429. An <see cref="HttpRequestException"/>, so a
-/// caller that doesn't care treats it like any other network error.</summary>
-public sealed class RateLimitedException(TimeSpan? retryAfter) : HttpRequestException("HTTP 429", null, HttpStatusCode.TooManyRequests)
-{
-    public TimeSpan? RetryAfter { get; } = retryAfter;
 }
