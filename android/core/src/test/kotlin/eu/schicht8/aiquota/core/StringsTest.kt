@@ -105,6 +105,13 @@ class StringsTest {
     }
 
     @Test
+    fun `a failed login is explained without the server's English answer`() {
+        assertEquals("Anmeldung fehlgeschlagen: Anmeldung wurde abgelehnt", german.loginError(LoginError.Rejected("access_denied")))
+        assertEquals("Anmeldung fehlgeschlagen: Anmeldung wurde abgelehnt (server_error)", german.loginError(LoginError.Rejected("server_error")))
+        assertEquals("Login failed: Token exchange failed (HTTP 400)", english.loginError(LoginError.TokenExchangeFailed(400)))
+    }
+
+    @Test
     fun `percentages have no space before the sign, rounded as in the Windows app`() {
         assertEquals("62%", german.percent(62))
         assertEquals("12%", german.percent(12.5))

@@ -104,7 +104,7 @@ object AiQuotaText {
     /** Below the [appTitle]. */
     val subtitle = AiQuotaTypography.bodySmall.copy(fontSize = 13.sp)
 
-    /** The smallest text: legends, axis labels, captions of small tiles. */
+    /** The smallest text: the heatmap's legend and month names, weekdays, captions of small tiles. */
     val finePrint = AiQuotaTypography.bodySmall.copy(fontSize = 11.sp)
 
     /** A settings group's label - uppercase it at the call site, in `accent`. */

@@ -273,7 +273,7 @@ internal class WidgetRenderer(
             views.show(R.id.offer, true)
             views.setTextViewText(R.id.offer, "↺ " + strings.limitResetChip(offer, now))
             // Both ways: the launcher may keep the view, and with it the last colour.
-            setTextColor(views, R.id.offer, if (settings.accessibilityMode) R.color.widget_text else R.color.widget_accent)
+            setTextColor(views, R.id.offer, accentColor)
         }
         return views
     }
@@ -292,6 +292,9 @@ internal class WidgetRenderer(
             views.setTextViewText(R.id.message, strings.widgetNoAccounts)
             views.setTextViewText(R.id.open_app, strings.widgetOpenApp)
             views.setOnClickPendingIntent(R.id.open_app, WidgetIntents.openApp(context, null))
+            val neutral = settings.accessibilityMode
+            views.setInt(R.id.open_app, "setBackgroundResource", if (neutral) R.drawable.widget_pill_neutral else R.drawable.widget_pill)
+            setTextColor(views, R.id.open_app, if (neutral) R.color.widget_background else R.color.widget_on_accent)
             return views
         }
 
@@ -375,6 +378,7 @@ internal class WidgetRenderer(
         views.show(R.id.notice, true)
         val removed = account?.problem == WidgetProblem.AccountRemoved
         views.show(R.id.notice_icon, removed)
+        setColor(views, R.id.notice_icon, "setColorFilter", accentColor)
         views.setTextViewText(
             R.id.message,
             when {
@@ -448,10 +452,15 @@ internal class WidgetRenderer(
     }
 
     /** A text colour resolved by the launcher, so it follows the system theme (Android 12+). */
-    private fun setTextColor(views: RemoteViews, id: Int, colorRes: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setColor(id, "setTextColor", colorRes)
-        else views.setTextColor(id, context.getColor(colorRes))
+    private fun setTextColor(views: RemoteViews, id: Int, colorRes: Int) = setColor(views, id, "setTextColor", colorRes)
+
+    private fun setColor(views: RemoteViews, id: Int, method: String, colorRes: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) views.setColor(id, method, colorRes)
+        else views.setInt(id, method, context.getColor(colorRes))
     }
+
+    /** The accent on chips and icons, in accessibility mode the text colour. */
+    private val accentColor: Int get() = if (settings.accessibilityMode) R.color.widget_text else R.color.widget_accent
 
     /** The flyout's card palette, with the widget's own text colour for the pace marker. */
     private fun cardPalette(light: Boolean): CardPalette =

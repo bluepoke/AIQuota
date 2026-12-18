@@ -79,7 +79,7 @@ class LoopbackListener private constructor(private val server: ServerSocket, val
 
     private fun page(result: AuthCodeResult, strings: Strings, returnUrl: String?): String {
         val title = if (result.error == null) strings.loopbackSuccessTitle else strings.loopbackFailureTitle
-        val body = result.error ?: strings.loopbackSuccessBody
+        val body = result.error?.let(strings::loginRejected) ?: strings.loopbackSuccessBody
         val link = returnUrl?.let {
             "<p><a href='${html(it)}' style='display:inline-block;padding:12px 20px;border-radius:20px;background:#1a73e8;color:#fff;text-decoration:none'>${html(strings.loopbackReturnToApp)}</a></p>"
         } ?: ""

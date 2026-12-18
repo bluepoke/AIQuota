@@ -83,14 +83,14 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         "Sign-in link copied. Open it in the browser - this continues afterwards.",
     )
     fun loginFailed(message: String) = t("Anmeldung fehlgeschlagen: $message", "Login failed: $message")
-    fun loginRejected(error: String) = t("Anmeldung wurde abgelehnt: $error", "Login was declined: $error")
+    /** [error]: the server's error code; `access_denied` says nothing more than the text. */
+    fun loginRejected(error: String) = t("Anmeldung wurde abgelehnt", "Login was declined") + if (error == "access_denied") "" else " ($error)"
     val loginInvalidResponse get() = t(
         "Ungültige Antwort vom Login (Code oder State fehlt/stimmt nicht überein).",
         "Invalid response from login (missing or mismatched code/state).",
     )
     val loginTimedOut get() = t("Keine Anmeldung innerhalb von 5 Minuten.", "No sign-in within 5 minutes.")
-    fun tokenExchangeFailed(status: Int, text: String) =
-        t("Token-Austausch fehlgeschlagen ($status): $text", "Token exchange failed ($status): $text")
+    fun tokenExchangeFailed(status: Int) = t("Token-Austausch fehlgeschlagen (HTTP $status)", "Token exchange failed (HTTP $status)")
     val loopbackNoPort get() = t(
         "Konnte keinen lokalen Port für den OAuth-Redirect belegen.",
         "Could not bind a local port for the OAuth redirect.",
@@ -116,7 +116,7 @@ class Strings(val language: AppLanguage, val zone: ZoneId = ZoneId.systemDefault
         when (error) {
             is LoginError.Rejected -> loginRejected(error.error)
             LoginError.InvalidResponse -> loginInvalidResponse
-            is LoginError.TokenExchangeFailed -> tokenExchangeFailed(error.status, error.text)
+            is LoginError.TokenExchangeFailed -> tokenExchangeFailed(error.status)
             LoginError.NoPort -> loopbackNoPort
             is TimeoutCancellationException -> loginTimedOut
             else -> unexpectedError(error)

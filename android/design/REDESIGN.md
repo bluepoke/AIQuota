@@ -87,7 +87,8 @@ full-screen overview:
 | `accent` / `onAccent` | `text` / `background` |
 | Error text | the greyscale palette's high level |
 
-In the Details widget the limit-reset chip's text is `widget_text` instead of `widget_accent`.
+The widgets' limit-reset chip, icons and "Open app" button take `widget_text` instead of
+`widget_accent`; only the spinner shown before a widget is first drawn keeps the accent.
 
 Heatmap levels 0–4 (replace the strength-based green in `Heatmap.levelColor` for the
 standard palette; greyscale stays):
@@ -129,10 +130,10 @@ artboard values for the widget surface are only for the mockup: light `#F4F5F8`,
 | Compact numbers (`numberCompact`): ring countdown, percentages in lists | 13sp, 500, numbers font |
 | Overview subtitle (`subtitle`) | 13sp |
 | Caption / status | 12sp |
-| Fine print (`finePrint`): legends, weekdays and month names, captions of small tiles | 11sp |
+| Fine print (`finePrint`): the heatmap's legend and month names, the chart's weekdays, captions of small tiles | 11sp |
 | Settings group label | 12sp, 600, uppercase, 0.6sp tracking, `accent` |
 
-The widgets use the system font in 11–15sp.
+The widgets use the system font in 11–15sp; in the Icon widget's centre it scales with the rings.
 
 Percentages have no space before the sign, in German, too: "62%".
 
@@ -184,7 +185,7 @@ Percentages have no space before the sign, in German, too: "62%".
 - **Limit-reset banner** (info container): icon, `"{n} Komplett-Reset verfügbar"`,
   `"Einlösbar bis {day} {time} · in {d}"`, chevron; opens the usage page.
 - **"Letzte 7 Tage"** [S] card: keep `WeekChart`'s data, restyle: rounded bars (8dp top radius),
-  past days dimmed (`#3E8F60` dark / `#8FD3AA` light), today in the low colour, dashed diagonal
+  past days dimmed (`#3E8F60` dark / `#8FD3AA` light), today in its level's colour, dashed diagonal
   for even pace, **plus one extra bar after today: the week forecast**, hatched above today's
   value up to the projected value. Day labels below ("Heute" for today), legend: Nutzung /
   Prognose / Gleichmäßiges Tempo.

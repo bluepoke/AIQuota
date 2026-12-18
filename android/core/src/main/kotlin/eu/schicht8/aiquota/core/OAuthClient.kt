@@ -17,11 +17,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Why a login failed - formatted for display by [Strings.loginError]. */
 sealed class LoginError : Exception() {
+    /** [error]: the server's error code, e.g. `access_denied`. */
     data class Rejected(val error: String) : LoginError()
     data object InvalidResponse : LoginError() {
         private fun readResolve(): Any = InvalidResponse
     }
-    data class TokenExchangeFailed(val status: Int, val text: String) : LoginError()
+    data class TokenExchangeFailed(val status: Int) : LoginError()
     data object NoPort : LoginError() {
         private fun readResolve(): Any = NoPort
     }
@@ -77,8 +78,8 @@ class OAuthClient(
             put("state", request.state)
         }
         val response = post(body)
-        if (!response.isSuccess) throw LoginError.TokenExchangeFailed(response.status, response.body)
-        return toTokenSet(response.body, previousRefreshToken = null) ?: throw LoginError.TokenExchangeFailed(response.status, response.body)
+        if (!response.isSuccess) throw LoginError.TokenExchangeFailed(response.status)
+        return toTokenSet(response.body, previousRefreshToken = null) ?: throw LoginError.TokenExchangeFailed(response.status)
     }
 
     override suspend fun validAccessToken(accountKey: String): String? {
